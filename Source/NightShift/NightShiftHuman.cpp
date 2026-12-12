@@ -5,10 +5,15 @@
 #include "Math/RotationMatrix.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "ProceduralMeshComponent.h"
 
 ANightShiftHuman::ANightShiftHuman() {
     Body=CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("HumanBody"));
     SetRootComponent(Body);
+    RawVisual=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("OriginalSourceVisual"));
+    RawVisual->SetupAttachment(Body);
+    RawVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    RawVisual->SetVisibility(false);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Body->SetCastShadow(true);
     PrimaryActorTick.bCanEverTick=false;
@@ -32,11 +37,11 @@ void ANightShiftHuman::Rebuild() {
 bool ANightShiftHuman::Init(int32 Profile) {
     const FString Name=FString::Printf(TEXT("SK_Customer_%d"),Profile);
     const FString Path=FString::Printf(TEXT("/Game/GeneratedCustomers/%s.%s"),*Name,*Name);
-    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v5-ready.txt"))) {
-        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV5/SK_ElegantV5.SK_ElegantV5"));
-        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V5: using independently imported mesh and exact atlases"));
+    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v6-ready.txt"))) {
+        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV6/SK_ElegantV6.SK_ElegantV6"));
+        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V6: using independently imported mesh and exact atlases"));
     }
-    if(!Model && Profile==2) { UE_LOG(LogTemp,Error,TEXT("Elegant V5 missing: build setup must complete before play")); return false; }
+    if(!Model && Profile==2) { UE_LOG(LogTemp,Error,TEXT("Elegant V6 missing: build setup must complete before play")); return false; }
     if(!Model) Model=LoadObject<USkeletalMesh>(nullptr,*Path);
     if(!Model) return false;
     const auto& Ref=Model->GetRefSkeleton();
@@ -154,7 +159,12 @@ bool ANightShiftHuman::Init(int32 Profile) {
     Body->SetForcedLOD(1);
     if(Body->BoneSpaceTransforms.Num()!=Rest.Num()) return false;
     Body->SetRelativeScale3D(FVector(Scale));
-    if(Profile==2) CalibratePhoneContact();
+    if(Profile==2) {
+        if(!InitRawSource()) return false;
+        FindSourceTips();
+        CalibratePhoneContact();
+        UpdateRawSource(true);
+    }
     UE_LOG(LogTemp,Display,TEXT("NightShift: loaded skinned human %s (%d bones), eyelid indices L=%d/%d R=%d/%d"),*Path,Rest.Num(),UpperLid[0],LowerLid[0],UpperLid[1],LowerLid[1]);
     if(UpperLid[0]==INDEX_NONE || UpperLid[1]==INDEX_NONE) {
         UE_LOG(LogTemp,Warning,TEXT("NightShift: incomplete bilateral eyelid rig; no-blink anomaly unavailable."));
@@ -218,6 +228,7 @@ void ANightShiftHuman::Pose(FVector Ground,float Yaw,float Cycle,bool Walking,bo
         }
     }
     if(HandAnomaly) Local[Hand[1]].SetScale3D(Local[Hand[1]].GetScale3D()*1.55);
+    if(bRawSourceReady) { UpdateRawSource(); return; }
     Body->BoneSpaceTransforms=Local;
     Body->MarkRefreshTransformDirty();
     Body->RefreshBoneTransforms(nullptr);
@@ -424,21 +435,23 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
         BlinkDuration=FaceRandom.FRandRange(.20f,.28f);
     }
     const float Elapsed=Profile==2?BlinkAge:Time-BlinkStart;
-    const bool Bilateral=UpperLid[0]!=INDEX_NONE && UpperLid[1]!=INDEX_NONE && UpperLid[0]!=UpperLid[1];
+    const bool Bilateral=bRawSourceReady||(UpperLid[0]!=INDEX_NONE && UpperLid[1]!=INDEX_NONE && UpperLid[0]!=UpperLid[1]);
     const float Blink=bBlinkSuppressed||!Bilateral||Elapsed<0.f||Elapsed>BlinkDuration?0.f:
         FMath::SmoothStep(0.f,BlinkDuration*.32f,Elapsed)*(1.f-FMath::SmoothStep(BlinkDuration*.52f,BlinkDuration,Elapsed));
+    RawBlink=Blink;
+    RawSmile=WaitingAtTill?.10f:0.f;
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
     for(int32 S=0;S<2;++S) {
         const bool ValidBoth=!LidUpperDelta[0].IsNearlyZero() && !LidUpperDelta[1].IsNearlyZero();
-        if(ValidBoth) {
+        if(ValidBoth && !bRawSourceReady) {
             OffsetBone(UpperLid[S],HeadDelta.RotateVector(LidUpperDelta[S])*Blink);
             OffsetBone(LowerLid[S],HeadDelta.RotateVector(LidLowerDelta[S])*Blink);
         }
         const double Expression=CheckingPhone?-.12:Profile==0?(WaitingAtTill?.16:.085):Profile==3?.09:Profile==2?(WaitingAtTill?.075:.03):.035;
         OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8))/Scale));
         const double Mouth=Profile==2?(WaitingAtTill?.085:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
-        OffsetBone(MouthCorner[S],Up*((Mouth+.012*FMath::Sin(Time*.9))/Scale));
+        if(!bRawSourceReady) OffsetBone(MouthCorner[S],Up*((Mouth+.012*FMath::Sin(Time*.9))/Scale));
         if(Component.IsValidIndex(Eye[S])) {
             FTransform E=Component[Eye[S]];
             const double Dart=Profile==0?.045*FMath::Sin(Time*2.3):.015*FMath::Sin(Time*1.1);
@@ -504,7 +517,7 @@ FVector ANightShiftHuman::WristWorld(int32 Side) const {
 
 bool ANightShiftHuman::LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out) {
     Out=FMotionClip{};
-    const FString Path=FPaths::ProjectSavedDir()/(Profile==2?TEXT("ElegantMotionV5"):TEXT("MotionClips"))/FString::Printf(TEXT("%d_%s.txt"),Profile,Kind);
+    const FString Path=FPaths::ProjectSavedDir()/(Profile==2?TEXT("ElegantMotionV6"):TEXT("MotionClips"))/FString::Printf(TEXT("%d_%s.txt"),Profile,Kind);
     TArray<FString> Lines;
     if(!FFileHelper::LoadFileToStringArray(Lines,*Path)||Lines.Num()<3) return false;
     const int32 Count=FCString::Atoi(*Lines[0]);
@@ -607,13 +620,14 @@ void ANightShiftHuman::CalibrateDigits() {
     if(CustomerProfile==2) {
         int32 Found=0;
         for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J)if(Digits[1][D][J]!=INDEX_NONE)++Found;
-        UE_LOG(LogTemp,Display,TEXT("Elegant V5: recognized %d/15 right finger joints"),Found);
+        UE_LOG(LogTemp,Display,TEXT("Elegant V6: recognized %d/15 right finger joints"),Found);
     }
 }
 
 FVector ANightShiftHuman::DigitTipWorld(int32 D) const {
     const int32 I=Digits[1][D][2];
     if(!Component.IsValidIndex(I)) return GetActorLocation();
+    if(bRawSourceReady && D>=0 && D<5 && bSourceTip[D]) return GetActorTransform().TransformPosition(Component[I].TransformPosition(SourceTip[D]));
     for(int32 J=I+1;J<Parents.Num();++J)
         if(Parents[J]==I) return GetActorTransform().TransformPosition(Component[J].GetLocation());
     const int32 P=Digits[1][D][1];
@@ -690,7 +704,7 @@ void ANightShiftHuman::CalibratePhoneContact() {
     }
     Local=Rest;Rebuild();
     bPhoneContactReady=true;
-    UE_LOG(LogTemp,Display,TEXT("Elegant E5: calibrated 5 phone contacts, mean tip target error %.2f cm"),ErrorSum/5.0);
+    UE_LOG(LogTemp,Display,TEXT("Elegant E6: calibrated 5 phone contacts, mean skin-tip target error %.2f cm"),ErrorSum/5.0);
 }
 void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {
     const double Flex[5][3]={{.46,.42,.23},{.72,.92,.44},{.84,1.02,.52},{.91,1.08,.57},{.97,1.12,.60}};

@@ -5,6 +5,7 @@
 
 class UPoseableMeshComponent;
 class USkeletalMesh;
+class UProceduralMeshComponent;
 
 // A visible, skinned human driven by the existing deterministic shopping state machine.
 // The reference skeleton and IK are kept local to this actor.
@@ -39,6 +40,21 @@ private:
     float HandBlend[2]={0.f,0.f};
     FVector HandGoal[2]={FVector::ZeroVector,FVector::ZeroVector};
     float ReachBlend=0.f;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> RawVisual;
+    struct FSourceInfluence { int32 Bone; float Weight; };
+    struct FSourceVertex { FVector RestPosition; FVector Morph[4]; TArray<FSourceInfluence> Weights; };
+    struct FSourceSection { TArray<int32> CornerVertices; TArray<FVector> RestNormals, Positions, Normals; TArray<FVector2D> UVs; TArray<int32> Indices; };
+    TArray<FSourceVertex> SourceVertices;
+    FSourceSection SourceSections[3];
+    TArray<FVector> SourcePosed;
+    TArray<FTransform> SourceDeltas;
+    FVector SourceTip[5];
+    bool bSourceTip[5]={false,false,false,false,false};
+    bool bRawSourceReady=false;
+    float RawBlink=0.f,RawSmile=0.f;
+    bool InitRawSource();
+    void UpdateRawSource(bool Create=false);
+    void FindSourceTips();
     int32 CustomerProfile=0;
     float LastFaceTime=0.f, BlinkAge=-1.f;
     int32 Neck=INDEX_NONE;
