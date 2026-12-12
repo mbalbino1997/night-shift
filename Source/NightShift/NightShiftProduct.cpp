@@ -103,8 +103,8 @@ void ANightShiftProduct::BuildMesh() {
             const double C=FMath::Cos(A), S=FMath::Sin(A);
             FVector Normal(PowSigned(C,2.0-Q.Exponent)/FMath::Max(Q.X,.01),PowSigned(S,2.0-Q.Exponent)/FMath::Max(Q.Y,.01),0);
             Normal.Normalize(); Normals.Add(Normal);
-            UV.Add(FVector2D(U,1.0-Q.Z/P.Height)); Colors.Add(FLinearColor::White);
-            Tangents.Add(FProcMeshTangent(-Normal.Y,Normal.X,0));
+            UV.Add(FVector2D(1.0-U,1.0-Q.Z/P.Height)); Colors.Add(FLinearColor::White);
+            Tangents.Add(FProcMeshTangent(Normal.Y,-Normal.X,0));
         }
     }
     for(int K=0;K<Rings.Num()-1;++K) for(int I=0;I<N;++I) {
@@ -120,7 +120,7 @@ void ANightShiftProduct::BuildMesh() {
         const int First=V.Num();
         for(int I=0;I<=N;++I) {
             V.Add(V[Ring*(N+1)+I]); Normals.Add(Side?FVector::UpVector:-FVector::UpVector);
-            UV.Add(FVector2D(static_cast<double>(I)/N,Side?.02:.98)); Colors.Add(FLinearColor::White); Tangents.Add(FProcMeshTangent(1,0,0));
+            UV.Add(FVector2D(1.0-static_cast<double>(I)/N,Side?.02:.98)); Colors.Add(FLinearColor::White); Tangents.Add(FProcMeshTangent(1,0,0));
         }
         for(int I=0;I<N;++I) { if(Side) Tri.Append({Center,First+I+1,First+I}); else Tri.Append({Center,First+I,First+I+1}); }
     }

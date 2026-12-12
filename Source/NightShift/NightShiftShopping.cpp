@@ -37,7 +37,8 @@ void ANightShiftMode::PlanShopping() {
 }
 FVector ANightShiftMode::CarryPosition(int32 Index) const {
     // Products sit visibly across the left forearm, held against the chest.
-    return CustomerPos+Rotated(CustomerYaw,FVector(24,7+Index*9,99+Index*4));
+    const FVector Slots[]={FVector(22,11,101),FVector(35,26,99),FVector(23,30,116)};
+    return CustomerPos+Rotated(CustomerYaw,Slots[FMath::Clamp(Index,0,2)]);
 }
 void ANightShiftMode::TickShopping(float DT) {
     if(!ShoppingList.IsValidIndex(ShoppingIndex)) {
@@ -86,14 +87,19 @@ void ANightShiftMode::TickUnloading(float DT) {
     const double H=ANightShiftProduct::Definition(P->Type).Height*.48;
     const FVector Start=CarryPosition(PlaceIndex);
     const FVector End(337,-42+PlaceIndex*31,113);
-    const FVector Lift=FMath::Lerp(Start,End,FMath::SmoothStep(0.f,.72f,GestureTime))+FVector(0,0,FMath::Sin(FMath::Clamp(GestureTime/.72f,0.f,1.f)*PI)*14);
-    if(GestureTime<.72f) {
+    const FVector Rest=CustomerPos+FVector(15,-22,93);
+    const float Transfer=FMath::SmoothStep(.28f,.98f,GestureTime);
+    const FVector Lift=FMath::Lerp(Start,End,Transfer)+FVector(0,0,FMath::Sin(Transfer*PI)*14);
+    if(GestureTime<.28f) {
+        P->SetActorLocationAndRotation(Start,FRotator(0,0,0));
+        RightHandTarget=FMath::Lerp(Rest,Start+FVector(0,0,H),FMath::SmoothStep(0.f,.28f,GestureTime));
+    } else if(GestureTime<.98f) {
         P->SetActorLocationAndRotation(Lift,FRotator(0,0,0));
         RightHandTarget=Lift+FVector(0,0,H);
     } else {
         P->SetActorLocationAndRotation(End,FRotator(0,0,0));
-        RightHandTarget=FMath::Lerp(End+FVector(0,0,H),CustomerPos+FVector(15,-22,93),FMath::SmoothStep(.72f,1.f,GestureTime));
-        if(GestureTime>=1.f) {
+        RightHandTarget=FMath::Lerp(End+FVector(0,0,H),Rest,FMath::SmoothStep(.98f,1.28f,GestureTime));
+        if(GestureTime>=1.28f) {
             if(PlaceIndex==0 && Anomaly==EShiftAnomaly::Product) P->MarkAnomaly(true);
             ++PlaceIndex; GestureTime=0; bReaching=false;
         }

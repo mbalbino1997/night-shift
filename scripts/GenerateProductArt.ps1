@@ -31,7 +31,7 @@ foreach($P in $Catalog) {
     $A=Brush $P.accent; $Cream=Brush '#F6EBD4'; $Ink=Brush '#252520'; $White=Brush '#FDF9EC'
     $Rng=New-Object System.Random ([int](17+$P.id.Length*311))
     # Fine print grain and slight design variation, not blank rectangles.
-    for($I=0;$I -lt 1800;$I++){ $X=$Rng.Next(0,1024); $Y=$Rng.Next(0,512); $Gr=New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(12,255,255,255)); $G.FillRectangle($Gr,$X,$Y,1,1); $Gr.Dispose() }
+    $Gr=New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(12,255,255,255)); for($I=0;$I -lt 1800;$I++){ $X=$Rng.Next(0,1024); $Y=$Rng.Next(0,512); $G.FillRectangle($Gr,$X,$Y,1,1) }; $Gr.Dispose()
     $G.FillRectangle($A,0,0,1024,22); $G.FillRectangle($A,0,485,1024,27)
     # Large centered front panel in the UV wrap; side and back have real-looking print.
     if($P.art -in @('dairy','water','fruit')) { $G.FillRectangle($Cream,345,54,334,290); $FrontInk='#233E43' } else { $G.FillEllipse($A,352,67,320,317); $FrontInk='#FFFFFF' }
@@ -49,7 +49,7 @@ foreach($P in $Catalog) {
         $Herb=Brush '#477A31'; for($I=0;$I -lt 12;$I++){ $G.FillEllipse($Herb,438+$Rng.Next(0,139),275+$Rng.Next(0,49),7,4) }; $Herb.Dispose()
     } elseif($P.art -in @('snack','cookie','cereal','candy','choc','sandwich')) {
         for($I=0;$I -lt 13;$I++){
-            $X=413+$Rng.Next(0,155); $Y=235+$Rng.Next(0,97); $B=Brush $FoodColors[$I%4]
+            $X=413+$Rng.Next(0,155); $Y=235+$Rng.Next(0,97); $B=Brush ($FoodColors[$I % 4])
             if($P.art -eq 'choc'){ $G.FillRectangle($B,$X,$Y,35,23) }else{ $G.FillEllipse($B,$X,$Y,45,33) }
             $B.Dispose()
             if($P.art -eq 'cookie'){ for($J=0;$J -lt 4;$J++){ $G.FillEllipse($Ink,$X+5+$Rng.Next(0,25),$Y+5+$Rng.Next(0,19),5,5) } }
@@ -63,7 +63,7 @@ foreach($P in $Catalog) {
     }
     $G.FillRectangle($Ink,380,386,264,44)
     Label $G $P.weight 24 '#FFFFFF' 384 389 256 38
-    Label $G 'QUALITY  •  USA' 15 '#FFFFFF' 352 442 320 27 $false
+    Label $G 'QUALITY  /  USA' 15 '#FFFFFF' 352 442 320 27 $false
     # Nutrition panel, ingredient lines, UPC, lot/best-before, side printing.
     $G.FillRectangle($White,38,64,207,345)
     Label $G 'Nutrition Facts' 26 '#171717' 44 66 195 37

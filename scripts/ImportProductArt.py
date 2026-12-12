@@ -41,7 +41,9 @@ for entry in catalog:
     mat.set_editor_property("two_sided", True)
     tex = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -480, 0)
     tex.set_editor_property("texture", texture)
-    mel.connect_material_property(tex, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    if not mel.connect_material_property(tex, "RGB", unreal.MaterialProperty.MP_BASE_COLOR):
+        if not mel.connect_material_property(tex, "", unreal.MaterialProperty.MP_BASE_COLOR):
+            raise RuntimeError("Base color connection failed: " + key)
     rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -470, 240)
     rough.set_editor_property("r", 0.30 if entry["shape"] in ("can", "bottle", "bag", "pillow") else 0.58)
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)

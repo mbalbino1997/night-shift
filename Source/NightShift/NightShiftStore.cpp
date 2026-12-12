@@ -181,7 +181,7 @@ void ANightShiftMode::BuildStore() {
                     const int Type=ShelfTypes[Aisle][Level][Group];
                     for(int J=0;J<3;++J) {
                         const FVector Base(-400+Group*77+J*24,Y+Side*22,Z+3);
-                        AddStock(Type,Base,Side*90.f,FVector(Base.X,Y+Side*100,0),Aisle==0 && Side==-1 && J==1 && Level>=1);
+                        AddStock(Type,Base,Side*90.f,FVector(Base.X,Y+Side*81,0),Aisle==0 && Side==-1 && J==1 && Level>=1);
                     }
                     if(Level==2) Sign(FVector(-377+Group*77,Y+Side*40,Z+1),FRotator(0,Side*90,0),TEXT("$2.49"),3.2f,FColor(230,230,215));
                 }
@@ -205,7 +205,7 @@ void ANightShiftMode::BuildStore() {
             const double Gap=140.0/Count;
             for(int J=0;J<Count;++J) {
                 const FVector Base(X-70+Gap*(J+.5),-423,Z+2);
-                AddStock(Type,Base,90.f,FVector(Base.X,-305,0),J==Count/2 && L>=1);
+                AddStock(Type,Base,90.f,FVector(Base.X,-360,0),J==Count/2 && L>=1);
             }
         }
         Sign(FVector(X,-397,209),FRotator(0,90,0),I<2?TEXT("COLD DRINKS"):I<4?TEXT("DAIRY & JUICE"):TEXT("FRESH & CHILLED"),9,FColor(220,230,222));
