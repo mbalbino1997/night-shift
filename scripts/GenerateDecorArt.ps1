@@ -20,6 +20,16 @@ $Ads=@(
  @{id='pasta';product='pasta';title='DINNER MADE EASY';sub='BELLA GROVE PENNE';price='$2.49';bg='#1F4F40';accent='#F1DDA4'},
  @{id='milk';product='milk';title='FRESH EVERY DAY';sub='MEADOW WHOLE MILK';price='$2.79';bg='#275572';accent='#F4EDDD'}
 )
+# Verified CC0/public-domain food photographs. Local cache; no network during gameplay.
+$Photos=@{
+    ramen='Bowl_of_miso_ramen.jpg'
+    chips='Potato-Chips.jpg'
+    milk='Milk_2.jpg'
+    coffee='Iced_cold_brew_coffee.jpg'
+    pasta='Penne_on_plate_2025-02-12_02.jpg'
+}
+$PhotoDir=Join-Path $Root 'Saved\DecorPhotos'
+New-Item -ItemType Directory -Force $PhotoDir | Out-Null
 foreach($Ad in $Ads){
     $Bmp=New-Object System.Drawing.Bitmap(768,1024)
     $G=[System.Drawing.Graphics]::FromImage($Bmp)
@@ -43,6 +53,29 @@ foreach($Ad in $Ads){
         $G.DrawImage($Source,(New-Object System.Drawing.Rectangle($X,$Y,250,$H)),(New-Object System.Drawing.Rectangle(343,0,338,512)),[System.Drawing.GraphicsUnit]::Pixel)
     }
     $Source.Dispose(); $Shadow.Dispose()
+    # Real food imagery, with a smaller original in-game packaging thumbnail over it.
+    $PhotoPath=Join-Path $PhotoDir ($Ad.id+'.jpg')
+    try {
+        if(!(Test-Path $PhotoPath)) {
+            $Url='https://commons.wikimedia.org/wiki/Special:FilePath/'+$Photos[$Ad.id]+'?width=900'
+            $Tmp=$PhotoPath+'.tmp'
+            Invoke-WebRequest -UseBasicParsing -Uri $Url -UserAgent 'NightShift asset setup/0.5' -TimeoutSec 20 -OutFile $Tmp
+            $Check=[System.Drawing.Image]::FromFile($Tmp); $Check.Dispose()
+            Move-Item $Tmp $PhotoPath -Force
+        }
+        $Photo=[System.Drawing.Bitmap]::FromFile($PhotoPath)
+        $CropWidth=[int][Math]::Min($Photo.Width,$Photo.Height*1.35)
+        $CropHeight=[int][Math]::Min($Photo.Height,$CropWidth/1.35)
+        $CropX=[int](($Photo.Width-$CropWidth)/2)
+        $CropY=[int](($Photo.Height-$CropHeight)/2)
+        $G.DrawImage($Photo,(New-Object System.Drawing.Rectangle(35,282,698,428)),(New-Object System.Drawing.Rectangle($CropX,$CropY,$CropWidth,$CropHeight)),[System.Drawing.GraphicsUnit]::Pixel)
+        $Photo.Dispose()
+        $Package=[System.Drawing.Bitmap]::FromFile((Join-Path $Root ('Saved\ProductArt\'+$Ad.product+'.png')))
+        $G.FillRectangle($Cream,490,491,212,222)
+        $G.DrawImage($Package,(New-Object System.Drawing.Rectangle(500,500,192,204)),(New-Object System.Drawing.Rectangle(343,0,338,512)),[System.Drawing.GraphicsUnit]::Pixel)
+        $Package.Dispose()
+    } catch { Write-Warning "Photo unavailable for $($Ad.id); using original package artwork. $_" }
+
     Text $G $Ad.sub 31 '#FFFFFF' 22 721 724 54
     $G.FillRectangle($Cream,76,798,616,125)
     Text $G $Ad.price 92 '#222222' 80 798 608 125 'Arial Black'

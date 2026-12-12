@@ -60,6 +60,7 @@ void ANightShiftMode::TickShopping(float DT) {
         if(FVector::DistSquared2D(CustomerPos,P->StandingSpot)<4) {
             CustomerYaw=(P->GetActorLocation()-CustomerPos).Rotation().Yaw;
             bReaching=true; GestureTime=0; bGripActive=false; ActiveHand=HandFor(ShoppingIndex);
+            RightHandTarget=CarryPosition(ShoppingIndex);
             Status=TEXT("The customer is choosing an item.");
         }
         return;

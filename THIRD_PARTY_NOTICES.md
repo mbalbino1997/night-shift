@@ -26,3 +26,11 @@ SOFTWARE.
 
 Night Shift fetches the selected original source FBXs locally during setup.
 Keep this notice and upstream LICENSE.md with any distributed character assets.
+
+## Poster food photographs (optional download at first setup)
+- Bowl of miso ramen — Douglas Perkins, CC0 1.0: https://commons.wikimedia.org/wiki/File:Bowl_of_miso_ramen.jpg
+- Potato-Chips — Evan-Amos, public domain: https://commons.wikimedia.org/wiki/File:Potato-Chips.jpg
+- Milk 2 — CC0 1.0, source and author on file page: https://commons.wikimedia.org/wiki/File:Milk_2.jpg
+- Iced cold brew coffee — CC0 1.0: https://commons.wikimedia.org/wiki/File:Iced_cold_brew_coffee.jpg
+- Penne on plate 2025-02-12 02 — GPSLeo, CC0 1.0: https://commons.wikimedia.org/wiki/File:Penne_on_plate_2025-02-12_02.jpg
+Photographs are cropped and combined with original fictional brand artwork; no endorsement is implied. If network fetch fails, generated package artwork is used.

@@ -255,15 +255,15 @@ void ANightShiftMode::BuildStore() {
     if(SecurityCamera) SecurityCamera->GetCameraComponent()->SetFieldOfView(94);
 }
 void ANightShiftMode::UpdateClock() {
-    if(DisplayedHour==Rules.Hour) return;
-    DisplayedHour=Rules.Hour;
-    const double A=(Rules.Hour%12)*PI/6.0;
+    if(DisplayedHour==GetHour()) return;
+    DisplayedHour=GetHour();
+    const double A=(GetHour()%12)*PI/6.0;
     const FVector Dir(0,-FMath::Sin(A),FMath::Cos(A));
     if(ClockHourHand) {
         ClockHourHand->SetActorLocation(ClockCenter+FVector(10,0,0)+Dir*7);
         ClockHourHand->SetActorRotation(FQuat::FindBetweenNormals(FVector::UpVector,Dir));
     }
-    if(ClockTime) ClockTime->GetTextRender()->SetText(FText::FromString(FString::Printf(TEXT("%02d:00"),Rules.Hour)));
+    if(ClockTime) ClockTime->GetTextRender()->SetText(FText::FromString(FString::Printf(TEXT("%02d:00"),GetHour())));
 }
 void ANightShiftMode::UpdateStore(float DT) {
     const bool bCustomer=!CustomerParts.IsEmpty() && FVector::Dist2D(CustomerPos,EntranceCenter)<220.f;
