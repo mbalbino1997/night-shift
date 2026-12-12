@@ -15,7 +15,7 @@ double GripHeight(ANightShiftProduct* P){return ANightShiftProduct::Definition(P
 FVector GripOffset(ANightShiftProduct* P,int32 Item,float Yaw) {
     const auto& Def=ANightShiftProduct::Definition(P->Type);
     const double Sign=HandFor(Item)==1?1.0:-1.0;
-    return Rotated(Yaw,FVector(0,Sign*FMath::Max(1.0,Def.Width*.5-1.0),GripHeight(P)));
+    return Rotated(Yaw,FVector(0,Sign*FMath::Max(1.0,static_cast<double>(Def.Width)*.5+1.6),GripHeight(P)));
 }
 FVector TransferArc(FVector A,FVector B,float Alpha) {
     return FMath::Lerp(A,B,Alpha)+FVector(0,0,FMath::Sin(Alpha*PI)*18.0);
@@ -52,7 +52,7 @@ void ANightShiftMode::PlanShopping() {
 FVector ANightShiftMode::CarryPosition(int32 Index) const {
     // Desired palm positions; actual visible groceries are driven by solved palm transforms.
     const double Side=HandFor(Index)==1?1.0:-1.0;
-    return CustomerPos+Rotated(CustomerYaw,FVector(19,Side*23,101));
+    return CustomerPos+Rotated(CustomerYaw,FVector(12,Side*24,91));
 }
 void ANightShiftMode::TickShopping(float DT) {
     if(!ShoppingList.IsValidIndex(ShoppingIndex)) {
@@ -142,7 +142,10 @@ void ANightShiftMode::UpdateHeldProducts() {
         if(Human) Palm=Human->PalmWorld(Side);
         else if(CustomerParts.IsValidIndex(Side==1?5:4) && IsValid(CustomerParts[Side==1?5:4].Get()))
             Palm=CustomerParts[Side==1?5:4]->GetActorLocation();
-        const FVector Base=Palm-GripOffset(P,I,VisualYaw);
+        // Position the package beside the palm rather than through the fingers.
+        FVector Base=Palm-GripOffset(P,I,VisualYaw);
+        if(Phase==EShiftPhase::Unloading || Phase==EShiftPhase::Collecting)
+            if(Base.X>322.0) Base.Z=FMath::Max(Base.Z,113.0);
         P->SetActorLocationAndRotation(Base,FRotator(0,VisualYaw+180,0));
     };
     for(int32 I=0;I<Products.Num();++I) {

@@ -18,6 +18,7 @@ public:
               bool Reaching, FVector ReachWorld, bool Holding,
               bool HeadAnomaly, bool HandAnomaly, float IdleTime);
     FVector PalmWorld(int32 Side) const;
+    FTransform GripFrame(int32 Side) const;
     void SetBlinkSuppressed(bool bSuppress) { bBlinkSuppressed=bSuppress; }
     void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill);
 private:
@@ -28,6 +29,10 @@ private:
     int32 UpperLid[2]={INDEX_NONE,INDEX_NONE}, LowerLid[2]={INDEX_NONE,INDEX_NONE};
     int32 Brow[2]={INDEX_NONE,INDEX_NONE}, Eye[2]={INDEX_NONE,INDEX_NONE};
     int32 Thumb[2]={INDEX_NONE,INDEX_NONE};
+    FVector RestFingerAxis[2]={FVector::ForwardVector,FVector::ForwardVector};
+    FVector RestPalmNormal[2]={FVector::UpVector,FVector::UpVector};
+    int32 FindFaceBone(int32 Side,const TArray<FString>& Aliases) const;
+    void OrientHand(int32 Side,FVector FingerDirection,FVector PalmNormal,double Weight);
     float HandBlend[2]={0.f,0.f};
     FVector HandGoal[2]={FVector::ZeroVector,FVector::ZeroVector};
     float ReachBlend=0.f;
