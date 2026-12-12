@@ -41,7 +41,7 @@ AStaticMeshActor* ANightShiftMode::Shape(FVector P,FVector S,FLinearColor Color,
     return Actor;
 }
 void ANightShiftMode::BuildStore() {
-    auto Box=[this](FVector P,FVector S,FLinearColor C,bool Coll=true){ Fixtures.Add(Shape(P,S,C,Coll)); };
+    auto Box=[this](FVector P,FVector S,FLinearColor C,bool Coll=true,bool Sphere=false){ Fixtures.Add(Shape(P,S,C,Coll,Sphere)); };
     const FLinearColor Wall(.29,.32,.34), Floor(.17,.18,.19), Metal(.12,.14,.15);
     Box(FVector(0,0,-12),FVector(16,10,.24),Floor);
     Box(FVector(0,0,315),FVector(16,10,.2),Wall);
@@ -76,10 +76,10 @@ void ANightShiftMode::BuildStore() {
     for(float X:{-550.f,0.f,550.f}) for(float Y:{-250.f,250.f}) {
         Box(FVector(X,Y,297),FVector(2.4,.24,.1),FLinearColor(.8,.85,.78),false);
         auto* L=GetWorld()->SpawnActor<APointLight>(FVector(X,Y,272),FRotator::ZeroRotator);
-        if(L) { auto* C=L->PointLightComponent; C->SetMobility(EComponentMobility::Movable); C->SetIntensity(5500); C->SetAttenuationRadius(650); C->SetLightColor(FLinearColor(.78,.87,1)); }
+        if(L) { auto* C=L->GetPointLightComponent(); C->SetMobility(EComponentMobility::Movable); C->SetIntensity(5500); C->SetAttenuationRadius(650); C->SetLightColor(FLinearColor(.78,.87,1)); }
     }
     CheckoutLight=GetWorld()->SpawnActor<APointLight>(FVector(320,-100,260),FRotator::ZeroRotator);
-    if(CheckoutLight) { CheckoutLight->PointLightComponent->SetMobility(EComponentMobility::Movable); CheckoutLight->PointLightComponent->SetIntensity(2600); CheckoutLight->PointLightComponent->SetAttenuationRadius(450); }
+    if(CheckoutLight) { CheckoutLight->GetPointLightComponent()->SetMobility(EComponentMobility::Movable); CheckoutLight->GetPointLightComponent()->SetIntensity(2600); CheckoutLight->GetPointLightComponent()->SetAttenuationRadius(450); }
     SecurityCamera=GetWorld()->SpawnActor<ACameraActor>(FVector(690,-340,282),FRotator(-20,155,0));
     if(SecurityCamera) SecurityCamera->GetCameraComponent()->SetFieldOfView(85);
 }
@@ -88,6 +88,11 @@ void ANightShiftMode::StartPlay() {
     Random.GenerateNewSeed();
     BuildStore();
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
+        if(!PC->GetPawn()) {
+            FActorSpawnParameters Params;
+            Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            if(auto* NewPawn=GetWorld()->SpawnActor<ANightShiftPawn>(PlayerStart,FRotator(0,180,0),Params)) PC->Possess(NewPawn);
+        }
         if(auto* P=PC->GetPawn()) { P->SetActorLocation(PlayerStart); P->SetActorRotation(FRotator(0,180,0)); }
         PC->SetControlRotation(FRotator(0,180,0));
         PC->SetInputMode(FInputModeGameOnly());
@@ -106,12 +111,12 @@ EShiftAnomaly ANightShiftMode::SelectAnomaly() {
     return EShiftAnomaly::Duplicate;
 }
 void ANightShiftMode::ClearCustomer() {
-    for(auto* A:CustomerParts) if(IsValid(A)) A->Destroy();
-    for(auto* A:Products) if(IsValid(A)) A->Destroy();
+    for(const auto& A:CustomerParts) if(IsValid(A.Get())) A->Destroy();
+    for(const auto& A:Products) if(IsValid(A.Get())) A->Destroy();
     CustomerParts.Reset(); Products.Reset();
-    if(IsValid(Duplicate)) Duplicate->Destroy();
+    if(IsValid(Duplicate.Get())) Duplicate->Destroy();
     Duplicate=nullptr;
-    if(CheckoutLight) CheckoutLight->PointLightComponent->SetLightColor(FLinearColor::White);
+    if(CheckoutLight) CheckoutLight->GetPointLightComponent()->SetLightColor(FLinearColor::White);
 }
 void ANightShiftMode::SpawnCustomer() {
     ClearCustomer();
@@ -132,7 +137,7 @@ void ANightShiftMode::SpawnCustomer() {
 }
 void ANightShiftMode::SetCustomerPosition(FVector Pos) {
     const FVector Offset=Pos-CustomerPos;
-    for(auto* A:CustomerParts) if(IsValid(A)) A->AddActorWorldOffset(Offset);
+    for(const auto& A:CustomerParts) if(IsValid(A.Get())) A->AddActorWorldOffset(Offset);
     CustomerPos=Pos;
 }
 void ANightShiftMode::MoveCustomer(FVector Target,float DT,EShiftPhase Next) {
@@ -145,7 +150,7 @@ void ANightShiftMode::EnterCheckout() {
         const bool Bad=(I==0 && Anomaly==EShiftAnomaly::Product);
         Products.Add(Shape(FVector(346,-35+I*29,130),FVector(.23,.24,Bad?.75:.27),Bad?FLinearColor(.72,.04,.04):FLinearColor(.16,.56,.25),false));
     }
-    if(Anomaly==EShiftAnomaly::Light && CheckoutLight) CheckoutLight->PointLightComponent->SetLightColor(FLinearColor(1,.03,.03));
+    if(Anomaly==EShiftAnomaly::Light && CheckoutLight) CheckoutLight->GetPointLightComponent()->SetLightColor(FLinearColor(1,.03,.03));
     if(Anomaly==EShiftAnomaly::Duplicate || Anomaly==EShiftAnomaly::CCTV) {
         Duplicate=Shape(FVector(-680,-330,90),FVector(.40,.50,1.8),FLinearColor(.12,.13,.14),false);
         if(Duplicate && Anomaly==EShiftAnomaly::CCTV) Duplicate->SetActorHiddenInGame(!bCCTV);
