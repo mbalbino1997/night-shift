@@ -81,6 +81,9 @@ void ANightShiftMode::ClearCustomer() {
     if(IsValid(PhoneScreen.Get())) PhoneScreen->Destroy();
     if(IsValid(PhoneScroll.Get())) PhoneScroll->Destroy();
     Phone=nullptr; PhoneScreen=nullptr; PhoneScroll=nullptr;
+    if(IsValid(PersonalWatch.Get())) PersonalWatch->Destroy();
+    if(IsValid(PersonalWatchFace.Get())) PersonalWatchFace->Destroy();
+    PersonalWatch=nullptr; PersonalWatchFace=nullptr;
     ClearRoute();
     ResetStock();
     CustomerParts.Reset(); Products.Reset();
@@ -133,6 +136,12 @@ void ANightShiftMode::SpawnCustomer() {
         if(Human) Human->Destroy();
         Human=nullptr;
         UE_LOG(LogTemp,Warning,TEXT("NightShift: customer asset unavailable; using existing prototype body."));
+    }
+    if(Human && (Profile==2 || Profile==0)) {
+        // Small personal watch, attached to the solved wrist. Different
+        // finish for the businessman and the hurried regular.
+        PersonalWatch=Cylinder(Entrance,FVector(.048,.048,.018),Profile==2?FLinearColor(.29,.27,.22):FLinearColor(.035,.037,.04),false);
+        PersonalWatchFace=Cylinder(Entrance,FVector(.035,.035,.005),Profile==2?FLinearColor(.10,.12,.13):FLinearColor(.075,.13,.12),false);
     }
     Phase=EShiftPhase::Arriving;
     PoseCustomer(0.f,false); Status=TEXT("A customer is approaching the store.");

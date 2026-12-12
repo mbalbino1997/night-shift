@@ -372,3 +372,8 @@ int32 ANightShiftHuman::FindFaceBone(int32 S,const TArray<FString>& Aliases) con
     }
     return INDEX_NONE;
 }
+
+FVector ANightShiftHuman::WristWorld(int32 Side) const {
+    const int32 S=FMath::Clamp(Side,0,1);
+    return Component.IsValidIndex(Hand[S])?GetActorTransform().TransformPosition(Component[Hand[S]].GetLocation()):GetActorLocation();
+}

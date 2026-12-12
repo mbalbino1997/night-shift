@@ -10,8 +10,8 @@ manifest=json.loads((root/"Saved"/"CustomerSources.json").read_text(encoding="ut
 def clean(s): return re.sub(r"[^a-z0-9]","",str(s).lower())
 def kind(s):
     s=clean(s)
-    if any(x in s for x in ("head","face","skinhead")): return "head"
     if any(x in s for x in ("hair","eyelash","alpha","transparent")): return "hair"
+    if any(x in s for x in ("head","face","skinhead")): return "head"
     if "eye" in s: return "eye"
     return "body"
 def usable(p):
@@ -47,12 +47,19 @@ for row in manifest:
     slots=list(mesh.get_editor_property("materials"))
     for j,slot in enumerate(slots):
         old=slot.get_editor_property("material_interface")
-        label=str(slot.get_editor_property("material_slot_name"))+" "+(old.get_name() if old else "")
+        label=str(slot.get_editor_property("material_slot_name"))
+        try:
+            label+=" "+str(slot.get_editor_property("imported_material_slot_name"))
+        except Exception:
+            pass
+        if old and not old.get_name().startswith("M_Slot_"): label+=" "+old.get_name()
         k=kind(label)
         def score(t):
             name=t[0].stem.lower()
             return (100 if kind(name)==k else 0)+(30 if re.search(r"diff|albedo|color|_d$",name) else 0)+(15 if clean(name) in clean(label) else 0)
         p,tex=max(texs,key=score)
+        if kind(p.stem)!=k and k in ("head","hair","eye"):
+            unreal.log_warning(f"Profile {i}: no exact {k} map for {label}; using best available texture")
         name=f"M_Slot_{j}"
         mat=lib.load_asset(folder+"/"+name) if lib.does_asset_exist(folder+"/"+name) else tools.create_asset(name,folder,unreal.Material,unreal.MaterialFactoryNew())
         mel.delete_all_material_expressions(mat)
@@ -83,4 +90,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v3.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v4.txt").write_text("ok",encoding="utf-8")

@@ -15,7 +15,7 @@ double GripHeight(ANightShiftProduct* P){return ANightShiftProduct::Definition(P
 FVector GripOffset(ANightShiftProduct* P,int32 Item,float Yaw) {
     const auto& Def=ANightShiftProduct::Definition(P->Type);
     const double Sign=HandFor(Item)==1?1.0:-1.0;
-    return Rotated(Yaw,FVector(0,Sign*FMath::Max(1.0,static_cast<double>(Def.Width)*.5+1.6),GripHeight(P)));
+    return Rotated(Yaw,FVector(0,Sign*FMath::Max(1.0,static_cast<double>(Def.Depth)*.5+1.8),GripHeight(P)));
 }
 FVector TransferArc(FVector A,FVector B,float Alpha) {
     return FMath::Lerp(A,B,Alpha)+FVector(0,0,FMath::Sin(Alpha*PI)*18.0);
@@ -182,7 +182,7 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     // Phone is held and operated by the right hand only.
     if(Phase==EShiftPhase::Checkout && Profile==0) { bLookAtTarget=true; GazeTarget=FVector(-560,-330,160); }
     if(Human) Human->PoseHands(CustomerPos,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,bRunWithoutPay&&bTakingGoods&&Phase==EShiftPhase::Departing,DT,bPhoneVisible,Phase==EShiftPhase::Checkout);
-    if(Human) { UpdateHeldProducts(); UpdatePhone(); return; }
+    if(Human) { UpdateHeldProducts(); UpdatePhone(); UpdateCustomerDetails(); return; }
     const float Swing=bWalking?FMath::Sin(WalkCycle)*18.f:0.f;
     const double Bob=bWalking?FMath::Abs(FMath::Sin(WalkCycle))*2.0:0.0;
     auto Local=[&](FVector V){return CustomerPos+Rotated(CustomerYaw,V)+FVector(0,0,Bob);};
@@ -207,4 +207,15 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     }
     UpdateHeldProducts();
     UpdatePhone();
+}
+
+void ANightShiftMode::UpdateCustomerDetails() {
+    if(!Human || !PersonalWatch) return;
+    const FTransform Grip=Human->GripFrame(0);
+    const FVector Long=Grip.GetUnitAxis(EAxis::X);
+    const FVector Dorsal=-Grip.GetUnitAxis(EAxis::Z);
+    const FVector P=Human->WristWorld(0)-Long*1.6+Dorsal*2.7;
+    const FQuat Rotation=FQuat::FindBetweenNormals(FVector::UpVector,Dorsal);
+    PersonalWatch->SetActorLocationAndRotation(P,Rotation);
+    if(PersonalWatchFace) PersonalWatchFace->SetActorLocationAndRotation(P+Dorsal*1.05,Rotation);
 }

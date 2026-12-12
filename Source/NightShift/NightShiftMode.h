@@ -87,6 +87,9 @@ private:
     bool WalkAislesTo(FVector Target,float DT,float Speed);
     void ClearRoute();
     void UpdatePhone();
+    void UpdateCustomerDetails();
+    UPROPERTY() TObjectPtr<AStaticMeshActor> PersonalWatch;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> PersonalWatchFace;
     int32 ActiveHand=1;
     bool bGripActive=false;
     float InspectTime=0.f;
