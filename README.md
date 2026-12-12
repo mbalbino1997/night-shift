@@ -38,3 +38,6 @@ Silent alarm recessed under the counter; register, monitor, drawer, receipt prin
 
 ## 0.4 — Human character pipeline
 The first run also tries to fetch six selected rigged Microsoft Rocketbox avatars (MIT) using sparse Git checkout and imports FBX skeletal meshes. Internet is required for the initial asset fetch; later runs use local assets. A poseable mesh with procedural two-bone IK follows the existing shopping and placement state machine. If import or skeleton validation fails, existing placeholder bodies remain available. Use -SkipCustomerAssets for offline troubleshooting. Imported assets are not committed; see THIRD_PARTY_NOTICES.md. This is a first skinned-character integration, not yet validated photorealism or finished mocap. Adult profiles are provisional; the child companion is not yet implemented.
+
+## 0.5 — Normality baseline
+Three fixed customers, all normal, at 00:00 / 02:00 / 04:00. Serve all to finish at 06:00. Paid items are collected and carried out; refused items stay until reset. Two-handed IK and torso movement, source-diffuse material repair, printed product-image ads, painted walls and back-counter shelving. Generated art is illustrative, not photographic scans. Local Unreal validation required.

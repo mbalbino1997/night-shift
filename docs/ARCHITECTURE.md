@@ -28,3 +28,6 @@ NightShiftProduct builds rounded UV meshes per package profile; original texture
 
 ## 0.4 — Store decor and humans
 NightShiftDecor adds physically mounted promotions, register and POS props, concealed alarm. NightShiftHuman loads a locally imported skeletal mesh and drives a reference-pose-based IK solver. PrepareCustomerAssets.ps1 fetches official Rocketbox source assets and ImportCustomerAssets.py imports them. Failure preserves the previous customer rig. No external executable downloads or paid asset dependencies. Validate import textures, orientation, LODs, animation and reach in UE 5.8 before removing fallback.
+
+## 0.5 — Normality baseline
+Temporarily disables anomalies. Three deterministic profiles, two items each. Adds Collecting phase, per-hand solved palm tracking, body lean, original product-image poster generation and separate texture/material repair for active avatars. The importer logs slot-to-source texture choices. These are heuristic mappings and require visual validation; not final mocap or photorealistic art.

@@ -35,6 +35,16 @@ if (!$BuildOnly) {
         if ($Proc.ExitCode -ne 0 -or !(Test-Path $Ready)) { throw 'Product asset import failed; inspect Saved\Logs\NightShift.log.' }
         $Fingerprint | Set-Content $Stamp
     }
+    $DecorStamp=Join-Path $Root 'Saved\DecorArt\ready.txt'
+    if($RegenerateArt -or !(Test-Path $DecorStamp) -or !(Test-Path (Join-Path $Root 'Content\GeneratedDecor\M_wall.uasset'))) {
+        & (Join-Path $PSScriptRoot 'GenerateDecorArt.ps1') -Root $Root
+        Remove-Item $DecorStamp -ErrorAction SilentlyContinue
+        $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+        $Py=Join-Path $PSScriptRoot 'ImportDecorArt.py'
+        $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout'
+        $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+        if($Proc.ExitCode -ne 0 -or !(Test-Path $DecorStamp)){throw 'Decor asset import failed.'}
+    }
     if (!$SkipCustomerAssets) {
         $CustomerDir=Join-Path $Root 'Content\GeneratedCustomers'
         $MissingCustomers=@(0..5 | Where-Object {!(Test-Path (Join-Path $CustomerDir ('SK_Customer_'+$_+'.uasset')))})
@@ -52,6 +62,20 @@ if (!$BuildOnly) {
             } catch {
                 Write-Warning "Customer art unavailable: $_. The game will use the fallback bodies."
             }
+        }
+    }
+    if (!$SkipCustomerAssets) {
+        $RepairStamp=Join-Path $Root 'Saved\customer-materials-v2.txt'
+        if($RegenerateArt -or !(Test-Path $RepairStamp)) {
+            try {
+                if(!(Test-Path (Join-Path $Root 'Saved\CustomerSources.json'))) { & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root }
+                $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+                $Py=Join-Path $PSScriptRoot 'RepairCustomerMaterials.py'
+                Remove-Item $RepairStamp -ErrorAction SilentlyContinue
+                $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout'
+                $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+                if($Proc.ExitCode -ne 0 -or !(Test-Path $RepairStamp)){throw 'Avatar material repair incomplete; inspect logs.'}
+            } catch { Write-Warning $_ }
         }
     }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }

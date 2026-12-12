@@ -75,9 +75,15 @@ void ANightShiftMode::BuildStore() {
     // Small independent American convenience store, dimensions in centimeters.
     B(FVector(0,0,-12),FVector(16,10,.24),FLinearColor(.34f,.34f,.30f));
     B(FVector(0,0,315),FVector(16,10,.2),Cream);
-    B(FVector(0,500,150),FVector(16,.2,3),Cream);
-    B(FVector(0,-500,150),FVector(16,.2,3),Cream);
-    B(FVector(800,0,150),FVector(.2,10,3),Cream);
+    auto PaintedWall=[&](FVector P,FVector S) {
+        auto* A=B(P,S,Cream);
+        if(A) if(auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/GeneratedDecor/M_wall.M_wall"))) A->GetStaticMeshComponent()->SetMaterial(0,M);
+    };
+    PaintedWall(FVector(0,500,150),FVector(16,.2,3));
+    PaintedWall(FVector(0,-500,150),FVector(16,.2,3));
+    PaintedWall(FVector(800,0,150),FVector(.2,10,3));
+    for(int Side:{-1,1}) B(FVector(0,Side*488,6),FVector(15.8,.045,.12),Steel,false);
+    B(FVector(788,0,6),FVector(.045,9.8,.12),Steel,false);
     for(int X=-750;X<=750;X+=100) for(int Y=-450;Y<=450;Y+=100) {
         const float Shade=((X+Y)/100)%2==0?.48f:.43f;
         B(FVector(X,Y,.6),FVector(.985,.985,.012),FLinearColor(Shade,Shade*.97f,Shade*.88f),false);

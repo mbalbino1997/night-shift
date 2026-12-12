@@ -3,6 +3,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
 
 namespace {
 const FLinearColor Ink(.035f,.04f,.04f), Paper(.89f,.86f,.76f), Steel(.25f,.27f,.27f), Red(.57f,.055f,.04f), Blue(.05f,.19f,.32f), Green(.055f,.29f,.19f);
@@ -38,29 +39,50 @@ void ANightShiftMode::BuildStoreDetails() {
         Sign(FVector(-797+Side*3.1,350,212),R,TEXT("OPEN"),15,FColor(235,63,45));
         Sign(FVector(-797+Side*3.1,350,193),R,TEXT("24 HOURS"),7,FColor(222,224,207));
     }
-    // Posters are mounted to glazing, walls, endcaps or fridge fascia.
-    Board(FVector(-793,90,132),88,108,0,Blue,TEXT("WEEKLY DEAL"),TEXT("COLD BREW"),TEXT("2 FOR $5"),FColor(245,231,173));
-    Board(FVector(-807,90,132),88,108,180,Blue,TEXT("WEEKLY DEAL"),TEXT("COLD BREW"),TEXT("2 FOR $5"),FColor(245,231,173));
-    Board(FVector(-793,237,121),75,85,0,Red,TEXT("SNACK SAVINGS"),TEXT("RIDGELINE CHIPS"),TEXT("$1.99"),FColor(255,235,172));
-    Board(FVector(-807,237,121),75,85,180,Red,TEXT("SNACK SAVINGS"),TEXT("RIDGELINE CHIPS"),TEXT("$1.99"),FColor(255,235,172));
-    Board(FVector(144,185,123),60,84,0,Red,TEXT("SPECIAL"),TEXT("RAMEN CUPS"),TEXT("3 / $4"),FColor(250,238,188));
-    Board(FVector(144,375,123),60,84,0,Green,TEXT("PANTRY"),TEXT("PASTA NIGHT"),TEXT("$2.49"),FColor(246,239,214));
-    Board(FVector(788,165,208),84,83,180,Blue,TEXT("MILE 17 DELI"),TEXT("FRESH DAILY"),TEXT("$4.99"),FColor(244,239,215));
-    Board(FVector(788,-348,188),64,75,180,Green,TEXT("MEADOW DAIRY"),TEXT("WHOLE MILK"),TEXT("$2.79"),FColor(247,237,205));
-    Board(FVector(788,-30,218),92,35,180,Ink,TEXT("THANK YOU"),TEXT("FOR SHOPPING"),TEXT("MILE 17"),FColor(231,232,218));
-    Board(FVector(788,85,153),65,47,180,Blue,TEXT("STORE POLICY"),TEXT("NO CASH BACK"),TEXT("ID REQUIRED"),FColor(241,241,230));
+    // Printed photographic-style product artwork on physical panels.
+    auto Poster=[&](FVector P,double W,double H,float Yaw,const TCHAR* Id) {
+        const FRotator R(0,Yaw,0);
+        auto* Back=B(P,FVector(.018,W/100.,H/100.),Paper);
+        if(Back) Back->SetActorRotation(R);
+        auto* Surface=B(P+R.Vector()*1.1,FVector(.006,W*.0097,H*.0097),Paper);
+        if(Surface) {
+            Surface->SetActorRotation(R);
+            const FString Path=FString::Printf(TEXT("/Game/GeneratedDecor/M_%s.M_%s"),Id,Id);
+            if(auto* Mat=LoadObject<UMaterialInterface>(nullptr,*Path)) Surface->GetStaticMeshComponent()->SetMaterial(0,Mat);
+        }
+    };
+    Poster(FVector(-793,90,132),88,108,0,TEXT("coffee"));
+    Poster(FVector(-807,90,132),88,108,180,TEXT("coffee"));
+    Poster(FVector(-793,237,121),75,85,0,TEXT("chips"));
+    Poster(FVector(-807,237,121),75,85,180,TEXT("chips"));
+    Poster(FVector(144,185,123),60,84,0,TEXT("ramen"));
+    Poster(FVector(144,375,123),60,84,0,TEXT("pasta"));
+    // Back counter: stock cabinets, work surface, notices and supply bins.
+    B(FVector(748,64,43),FVector(.78,4.0,.86),FLinearColor(.38f,.34f,.27f),true);
+    B(FVector(748,64,88),FVector(.84,4.06,.045),Steel,true);
+    for(int I=0;I<5;++I) {
+        const double Y=-96+I*80;
+        B(FVector(707,Y,43),FVector(.035,.76,.77),FLinearColor(.55f,.49f,.39f));
+        B(FVector(703,Y+20,63),FVector(.05,.13,.025),Ink);
+    }
+    for(int Z:{160,210}) {
+        B(FVector(760,95,Z),FVector(.65,3.55,.045),Steel,true);
+        for(int I=0;I<9;++I) AddStock(I%3==0?7:I%3==1?11:9,FVector(745,-65+I*40,Z+2.3),180.f,FVector::ZeroVector,false);
+    }
+    Poster(FVector(788,-348,188),64,75,180,TEXT("milk"));
+    Board(FVector(788,-140,225),65,43,180,Ink,TEXT("STORE POLICY"),TEXT("NO CASH BACK"),TEXT("ID REQUIRED"),FColor(241,241,230));
     // Checkout equipment stays clear of the grocery handoff area (x337, y-42..20).
     // Cash drawer, monitor, bezel, stand and display face the cashier (+X).
-    B(FVector(390,-211,119),FVector(.61,.55,.13),Ink,true);
+    B(FVector(390,-211,119.5),FVector(.61,.55,.13),Ink,true);
     B(FVector(423,-211,120),FVector(.025,.49,.055),Steel);
     B(FVector(425,-211,120),FVector(.028,.12,.02),Paper);
-    B(FVector(393,-211,132),FVector(.19,.22,.11),Ink);
-    B(FVector(393,-211,151),FVector(.12,.12,.32),Ink);
-    B(FVector(395,-211,173),FVector(.115,.49,.34),Ink);
-    B(FVector(402,-211,173),FVector(.022,.445,.29),FLinearColor(.075f,.13f,.14f));
-    Sign(FVector(404,-211,183),FRotator(0,0,0),TEXT("MILE 17 POS"),5.2f,FColor(166,217,182));
-    Sign(FVector(404,-211,171),FRotator(0,0,0),TEXT("READY"),6.2f,FColor(206,228,207));
-    Sign(FVector(404,-211,160),FRotator(0,0,0),TEXT("SCAN ITEM"),4.7f,FColor(166,217,182));
+    B(FVector(393,-211,131),FVector(.19,.22,.11),Ink);
+    B(FVector(393,-211,151.5),FVector(.12,.12,.30),Ink);
+    B(FVector(395,-211,167),FVector(.115,.49,.34),Ink);
+    B(FVector(402,-211,167),FVector(.022,.445,.29),FLinearColor(.075f,.13f,.14f));
+    Sign(FVector(404,-211,177),FRotator(0,0,0),TEXT("MILE 17 POS"),5.2f,FColor(166,217,182));
+    Sign(FVector(404,-211,165),FRotator(0,0,0),TEXT("READY"),6.2f,FColor(206,228,207));
+    Sign(FVector(404,-211,154),FRotator(0,0,0),TEXT("SCAN ITEM"),4.7f,FColor(166,217,182));
     // Small separate receipt printer with paper emerging from a slot.
     B(FVector(404,-146,125),FVector(.27,.29,.23),Ink);
     B(FVector(404,-146,137),FVector(.24,.24,.025),Steel);
