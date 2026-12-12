@@ -91,6 +91,11 @@ void ANightShiftProduct::BuildMesh() {
     TArray<int32> Tri;
     TArray<FLinearColor> Colors;
     TArray<FProcMeshTangent> Tangents;
+    // Reserve all side and cap vertices, including duplicated seam vertices.
+    const int32 VertexCount=(Rings.Num()+2)*(N+1)+2;
+    V.Reserve(VertexCount); Normals.Reserve(VertexCount); UV.Reserve(VertexCount);
+    Colors.Reserve(VertexCount); Tangents.Reserve(VertexCount);
+    Tri.Reserve((Rings.Num()-1)*N*6+2*N*3);
     for(int K=0;K<Rings.Num();++K) {
         const auto& Q=Rings[K];
         for(int I=0;I<=N;++I) {
@@ -119,7 +124,9 @@ void ANightShiftProduct::BuildMesh() {
         UV.Add(FVector2D(.5,Side?.012:.988)); Colors.Add(FLinearColor::White); Tangents.Add(FProcMeshTangent(1,0,0));
         const int First=V.Num();
         for(int I=0;I<=N;++I) {
-            V.Add(V[Ring*(N+1)+I]); Normals.Add(Side?FVector::UpVector:-FVector::UpVector);
+            // TArray::Add rejects references to its own storage, even with capacity reserved.
+            const FVector CapVertex=V[Ring*(N+1)+I];
+            V.Add(CapVertex); Normals.Add(Side?FVector::UpVector:-FVector::UpVector);
             UV.Add(FVector2D(1.0-static_cast<double>(I)/N,Side?.02:.98)); Colors.Add(FLinearColor::White); Tangents.Add(FProcMeshTangent(1,0,0));
         }
         for(int I=0;I<N;++I) { if(Side) Tri.Append({Center,First+I+1,First+I}); else Tri.Append({Center,First+I,First+I+1}); }
