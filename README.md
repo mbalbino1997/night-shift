@@ -1,5 +1,28 @@
-# Night Shift
+# Night Shift — prototype 0.1
 
-Unreal Engine C++ psychological horror prototype. Work in progress.
+Psychological horror in a late-night convenience store. Six correct customer decisions in a row are required to survive the shift.
 
-Windows / Unreal Engine 5.8. See the project and build instructions in the repository.
+## Requirements
+- Windows, Unreal Engine 5.8 (or adjust EngineAssociation for your installed compatible UE5 version)
+- Visual Studio C++ game development workload and Windows SDK
+- Git and Git LFS for future art assets
+
+## Run
+From a PowerShell terminal in this repository:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\BuildAndRun.ps1
+```
+
+If autodetection fails:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\BuildAndRun.ps1 -UE "C:\path\UE_5.8"
+```
+
+Use -BuildOnly to compile without starting the game, or -Editor to open the editor. The store is constructed at runtime; in the editor use Play. The default map is the built-in Entry map.
+
+## Controls
+WASD + mouse to walk/look. Stand near the checkout: E scans a product, F accepts payment after all scans, R rejects immediately. C toggles CCTV, T restarts the shift. Inspect every customer carefully.
+
+## Status
+Source-only vertical slice with primitive placeholder geometry, six recurring profiles, six anomaly categories, basic adaptive weighting, CCTV, procedural store, scan loop and win/reset rules. No final art, human animations, sound or packaging yet. Local Unreal compilation and runtime validation are still required. See docs/ARCHITECTURE.md. 
