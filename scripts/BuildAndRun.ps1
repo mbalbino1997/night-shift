@@ -80,6 +80,20 @@ if (!$BuildOnly) {
             } catch { Write-Warning $_ }
         }
     }
+    if (!$SkipCustomerAssets) {
+        $MotionStamp=Join-Path $Root 'Saved\native-motion-v1.txt'
+        if($RegenerateArt -or !(Test-Path $MotionStamp)){
+            try{
+                & (Join-Path $PSScriptRoot 'PrepareMotionAssets.ps1') -Root $Root
+                Remove-Item $MotionStamp -ErrorAction SilentlyContinue
+                $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+                $Py=Join-Path $PSScriptRoot 'ImportMotionAssets.py'
+                $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -Interchange.FeatureFlags.Import.FBX=0'
+                $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+                if($Proc.ExitCode -ne 0 -or !(Test-Path $MotionStamp)){throw 'Native motion setup incomplete; procedural fallback remains available.'}
+            }catch{Write-Warning $_}
+        }
+    }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }
     else { & $Exe $Project '/Engine/Maps/Entry' -game -windowed -ResX=1280 -ResY=720 -log }
 }

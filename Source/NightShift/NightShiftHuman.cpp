@@ -3,6 +3,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "ReferenceSkeleton.h"
 #include "Math/RotationMatrix.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 ANightShiftHuman::ANightShiftHuman() {
     Body=CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("HumanBody"));
@@ -52,7 +54,8 @@ bool ANightShiftHuman::Init(int32 Profile) {
         UpperLid[S]=FindFaceBone(S,{TEXT("eyeblinktop"),TEXT("upperlid"),TEXT("eyelidupper"),TEXT("eyelidtop"),TEXT("upper eyelid")});
         LowerLid[S]=FindFaceBone(S,{TEXT("eyeblinkbottom"),TEXT("lowerlid"),TEXT("eyelidlower"),TEXT("eyelidbottom"),TEXT("lower eyelid")});
         Brow[S]=FindFaceBone(S,{TEXT("eyebrowmiddle"),TEXT("eyebrow"),TEXT("browmiddle"),TEXT("eyebrowinner")});
-        Eye[S]=FindFaceBone(S,{TEXT("eyeball"),TEXT("eye")});
+        Eye[S]=FindFaceBone(S,{TEXT("eye"),TEXT("eyeball")});
+        Cheek[S]=FindFaceBone(S,{TEXT("cheek")});
         MouthCorner[S]=FindFaceBone(S,{TEXT("mouthcorner"),TEXT("lipcorner"),TEXT("mouthside")});
         Thigh[S]=Find(Side+TEXT("thigh"));
         Knee[S]=Find(Side+TEXT("calf"));
@@ -87,7 +90,27 @@ bool ANightShiftHuman::Init(int32 Profile) {
         RestFingerAxis[S]=W.GetRotation().UnrotateVector(Along);
         RestPalmNormal[S]=W.GetRotation().UnrotateVector(Normal);
     }
+    // Calibrate closure from the actual reference lid positions; the
+    // official Rocketbox rig uses translational facial bones.
+    for(int32 S=0;S<2;++S) {
+        if(!Component.IsValidIndex(UpperLid[S]) || !Component.IsValidIndex(LowerLid[S])) continue;
+        const FVector Upper=RestComponent[UpperLid[S]].GetLocation();
+        const FVector Lower=RestComponent[LowerLid[S]].GetLocation();
+        const FVector Gap=Lower-Upper;
+        const FVector Vertical=FVector::UpVector*FVector::DotProduct(Gap,FVector::UpVector);
+        if(Vertical.Size()*Scale>.15 && Vertical.Size()*Scale<4.0) {
+            LidUpperDelta[S]=Vertical*.91;
+            LidLowerDelta[S]=-Vertical*.09;
+        } else if(Component.IsValidIndex(Eye[S]) && Component.IsValidIndex(Cheek[S])) {
+            const double D=FVector::Distance(RestComponent[Eye[S]].GetLocation(),RestComponent[Cheek[S]].GetLocation());
+            LidUpperDelta[S]=-FVector::UpVector*D*.40;
+            LidLowerDelta[S]=FVector::UpVector*D*.04;
+        }
+    }
+    LoadMotion(Profile,TEXT("walk"),WalkClip);
+    LoadMotion(Profile,TEXT("idle"),IdleClip);
     Body->SetSkinnedAssetAndUpdate(Model.Get(),true);
+    Body->SetForcedLOD(1);
     if(Body->BoneSpaceTransforms.Num()!=Rest.Num()) return false;
     Body->SetRelativeScale3D(FVector(Scale));
     UE_LOG(LogTemp,Display,TEXT("NightShift: loaded skinned human %s (%d bones), eyelid indices L=%d/%d R=%d/%d"),*Path,Rest.Num(),UpperLid[0],LowerLid[0],UpperLid[1],LowerLid[1]);
@@ -172,7 +195,12 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     const double Bob=FMath::Abs(FMath::Sin(Cycle))*(Running?3.5:Profile==2?.85:Profile==3?1.2:2.1)*Gait;
     ReachBlend=FMath::FInterpTo(ReachBlend,Reaching?1.f:0.f,DeltaTime,7.f);
     SetActorLocationAndRotation(Ground+FVector(0,0,FloorOffset+Bob),FRotator(0,Yaw-ForwardYaw,0));
-    Local=Rest; Rebuild();
+    Local=Rest;
+    const bool NativeWalk=WalkClip.Ready();
+    const bool NativeIdle=IdleClip.Ready();
+    if(NativeIdle) SampleMotion(IdleClip,FMath::Fmod(IdleTime*.15,1.0),1.0);
+    if(NativeWalk) SampleMotion(WalkClip,Cycle/(2.0*PI),Gait);
+    Rebuild();
     const bool Use[2]={UseLeft,UseRight};
     const FVector Targets[2]={LeftTarget,RightTarget};
     auto Cm=[this](double V){return V/Scale;};
@@ -214,13 +242,18 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==3?(S==1?2.3:4.5):Profile==2?5.0:8.0)*Gait;
         if(WaitingAtTill && Profile==0 && S==1) Lift+=FMath::Max(0.0,FMath::Sin(IdleTime*8.0))*1.6;
         const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Travel*Gait)+FVector(0,0,Cm(Lift-Bob));
+        if(!NativeWalk || Profile==3 || Running) {
         Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
         // Keep the shoe oriented to the floor during stance; lift the toe in swing.
         FTransform FootPose=Component[Foot[S]];
         FootPose.SetRotation((FQuat(Right,-.12*FMath::Sin(Swing*PI)*Gait)*RestComponent[Foot[S]].GetRotation()).GetNormalized());
         Local[Foot[S]]=FootPose.GetRelativeTransform(Component[Parents[Foot[S]]]);
         Rebuild();
+        }
         const FVector Shoulder=Component[Arm[S]].GetLocation();
+        // Use the source locomotion/idle arm tracks as-is unless this
+        // hand actually has to interact with a prop.
+        if(!Use[S] && HandBlend[S]<.025f && ((NativeWalk && Gait>.05f)||NativeIdle)) continue;
         const double UpperLen=FVector::Distance(Shoulder,Component[Elbow[S]].GetLocation());
         const double ForeLen=FVector::Distance(Component[Elbow[S]].GetLocation(),Component[Hand[S]].GetLocation());
         const double ArmLen=UpperLen+ForeLen;
@@ -243,6 +276,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             if(HandBlend[S]<.1f || HandGoal[S].IsNearlyZero()) HandGoal[S]=Wrist;
             HandGoal[S]=FMath::VInterpTo(HandGoal[S],Wanted,DeltaTime,18.f);
         }
+        if(NativeWalk||NativeIdle) Wrist=Component[Hand[S]].GetLocation();
         Wrist=FMath::Lerp(Wrist,HandGoal[S],static_cast<double>(HandBlend[S]));
         const FVector Pole=CheckingPhone&&Use[S]?(-Forward*.65-FVector::UpVector*.75+Right*Side*.12):(-Forward*.92+Right*Side*.13-FVector::UpVector*.15);
         Solve(Arm[S],Elbow[S],Hand[S],Wrist,Pole);
@@ -315,16 +349,11 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
     for(int32 S=0;S<2;++S) {
-        double Gap=0.75/Scale;
-        if(Component.IsValidIndex(UpperLid[S]) && Component.IsValidIndex(LowerLid[S])) {
-            const double Measured=FMath::Abs(FVector::DotProduct(RestComponent[UpperLid[S]].GetLocation()-RestComponent[LowerLid[S]].GetLocation(),FVector::UpVector));
-            Gap=FMath::Clamp(Measured,.35/Scale,1.35/Scale);
+        const bool ValidBoth=!LidUpperDelta[0].IsNearlyZero() && !LidUpperDelta[1].IsNearlyZero();
+        if(ValidBoth) {
+            OffsetBone(UpperLid[S],HeadDelta.RotateVector(LidUpperDelta[S])*Blink);
+            OffsetBone(LowerLid[S],HeadDelta.RotateVector(LidLowerDelta[S])*Blink);
         }
-        // Shared normalized closing envelope. When lower lids are absent,
-        // upper lids perform the entire closure; never drive one eye alone.
-        const bool HasLower=LowerLid[0]!=INDEX_NONE&&LowerLid[1]!=INDEX_NONE&&LowerLid[0]!=LowerLid[1];
-        OffsetBone(UpperLid[S],-Up*(Gap*(HasLower?.84:1.04)*Blink));
-        if(HasLower) OffsetBone(LowerLid[S],Up*(Gap*.22*Blink));
         const double Expression=CheckingPhone?-.09:Profile==0?(WaitingAtTill?.16:.085):Profile==3?.09:.035;
         OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8))/Scale));
         const double Mouth=Profile==2?(WaitingAtTill?.045:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
@@ -376,4 +405,43 @@ int32 ANightShiftHuman::FindFaceBone(int32 S,const TArray<FString>& Aliases) con
 FVector ANightShiftHuman::WristWorld(int32 Side) const {
     const int32 S=FMath::Clamp(Side,0,1);
     return Component.IsValidIndex(Hand[S])?GetActorTransform().TransformPosition(Component[Hand[S]].GetLocation()):GetActorLocation();
+}
+
+bool ANightShiftHuman::LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out) {
+    Out=FMotionClip{};
+    const FString Path=FPaths::ProjectSavedDir()/TEXT("MotionClips")/FString::Printf(TEXT("%d_%s.txt"),Profile,Kind);
+    TArray<FString> Lines;
+    if(!FFileHelper::LoadFileToStringArray(Lines,*Path)||Lines.Num()<3) return false;
+    const int32 Count=FCString::Atoi(*Lines[0]);
+    if(Count<2||Count>240||Lines.Num()!=Count+2) return false;
+    TArray<FString> Names; Lines[1].ParseIntoArray(Names,TEXT("|"),true);
+    if(Names.Num()<14||Names.Num()>100) return false;
+    for(const FString& Name:Names) {
+        const int32 I=Model->GetRefSkeleton().FindBoneIndex(FName(*Name));
+        if(I==INDEX_NONE) return false;
+        Out.Bones.Add(I);
+    }
+    for(int32 F=0;F<Count;++F) {
+        TArray<FString> Values; Lines[F+2].ParseIntoArray(Values,TEXT(","),true);
+        if(Values.Num()!=Names.Num()*4){Out=FMotionClip{};return false;}
+        for(int32 B=0;B<Names.Num();++B) {
+            FQuat Q(FCString::Atod(*Values[B*4]),FCString::Atod(*Values[B*4+1]),FCString::Atod(*Values[B*4+2]),FCString::Atod(*Values[B*4+3]));
+            if(Q.ContainsNaN()||Q.SizeSquared()<.1){Out=FMotionClip{};return false;}
+            Out.Rotations.Add(Q.GetNormalized());
+        }
+    }
+    Out.Frames=Count;
+    UE_LOG(LogTemp,Display,TEXT("NightShift: native %s motion ready for customer %d"),Kind,Profile);
+    return Out.Ready();
+}
+void ANightShiftHuman::SampleMotion(const FMotionClip& Clip,double Phase,double Weight) {
+    if(!Clip.Ready()||Weight<=0) return;
+    const double P=(Phase-FMath::FloorToDouble(Phase))*Clip.Frames;
+    const int32 A=FMath::FloorToInt(P), B=(A+1)%Clip.Frames;
+    for(int32 J=0;J<Clip.Bones.Num();++J) {
+        const int32 I=Clip.Bones[J];
+        if(!Local.IsValidIndex(I)) continue;
+        const FQuat Q=FQuat::Slerp(Clip.Rotations[A*Clip.Bones.Num()+J],Clip.Rotations[B*Clip.Bones.Num()+J],P-A);
+        Local[I].SetRotation(FQuat::Slerp(Local[I].GetRotation(),Q,FMath::Clamp(Weight,0.0,1.0)).GetNormalized());
+    }
 }

@@ -50,3 +50,6 @@ One-handed phone, safer reach poses, three distinct gait profiles, checkout clea
 
 ## 0.8 — Customer and audio polish
 Obstacle-expanded visibility graph, relaxed arm lengths, physical palm frame, bilateral facial bone lookup and blink envelope. Original instrumental store-radio loop Last Light at Mile 17, synthesized locally with no third-party music. No anomalies enabled. Verify actual skin weighting and visual grips in Unreal.
+
+## 0.9 — Native motion pipeline
+Fetches native Rocketbox neutral walk and idle FBX clips and imports them onto the existing avatar skeletons. Exports sampled local bone rotations and blends them into the runtime pose; prop interactions keep IK. Missing or incompatible motion files retain the procedural fallback. Bilateral lid translation is calibrated from the imported face rig. Engine validation required.

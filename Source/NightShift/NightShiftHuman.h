@@ -38,6 +38,13 @@ private:
     float HandBlend[2]={0.f,0.f};
     FVector HandGoal[2]={FVector::ZeroVector,FVector::ZeroVector};
     float ReachBlend=0.f;
+    struct FMotionClip { int32 Frames=0; TArray<int32> Bones; TArray<FQuat> Rotations; bool Ready() const { return Frames>1 && Bones.Num()>0 && Rotations.Num()==Frames*Bones.Num(); } };
+    FMotionClip WalkClip, IdleClip;
+    bool LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out);
+    void SampleMotion(const FMotionClip& Clip,double Phase,double Weight);
+    int32 Cheek[2]={INDEX_NONE,INDEX_NONE};
+    FVector LidUpperDelta[2]={FVector::ZeroVector,FVector::ZeroVector};
+    FVector LidLowerDelta[2]={FVector::ZeroVector,FVector::ZeroVector};
     void PoseFace(float Time,int32 Profile,bool CheckingPhone,bool WaitingAtTill);
     void OffsetBone(int32 Bone,FVector Delta);
     int32 Spine=INDEX_NONE, Pelvis=INDEX_NONE;

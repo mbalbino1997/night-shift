@@ -163,7 +163,7 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     const double Distance=FVector::Dist2D(CustomerPos,LastPoseLocation);
     LastPoseLocation=CustomerPos;
     const float Speed=DT>0?static_cast<float>(Distance/DT):0.f;
-    GaitBlend=FMath::FInterpTo(GaitBlend,FMath::Clamp(Speed/85.f,0.f,1.f),DT,6.f);
+    GaitBlend=FMath::FInterpTo(GaitBlend,FMath::Clamp(Speed/(Profile==3?62.f:85.f),0.f,1.f),DT,6.f);
     if(Distance>0.01) WalkCycle=FMath::Fmod(WalkCycle+static_cast<float>(Distance/(Profile==3?74.0:Profile==0?122.0:110.0)*2.0*PI),2.f*PI);
     VisualYaw=FMath::FixedTurn(VisualYaw,CustomerYaw,DT*(Profile==0?260.f:150.f));
     HumanIdleTime+=DT;
