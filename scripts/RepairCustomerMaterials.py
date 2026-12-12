@@ -10,7 +10,7 @@ manifest=json.loads((root/"Saved"/"CustomerSources.json").read_text(encoding="ut
 def clean(s): return re.sub(r"[^a-z0-9]","",str(s).lower())
 def kind(s):
     s=clean(s)
-    if any(x in s for x in ("hair","eyelash","alpha","transparent")): return "hair"
+    if any(x in s for x in ("hair","eyelash","alpha","transparent","opacity")): return "hair"
     if any(x in s for x in ("head","face","skinhead")): return "head"
     if "eye" in s: return "eye"
     return "body"
@@ -44,6 +44,23 @@ for row in manifest:
                 if isinstance(obj,unreal.Texture2D):tex=obj;break
         if isinstance(tex,unreal.Texture2D):texs.append((p,tex))
     if not texs: continue
+    def load_normal(path):
+        name="N_"+re.sub(r"[^A-Za-z0-9_]","_",path.stem)
+        target=folder+"/"+name
+        obj=lib.load_asset(target) if lib.does_asset_exist(target) else None
+        if not obj:
+            task=unreal.AssetImportTask()
+            for key,val in {"filename":str(path),"destination_path":folder,"destination_name":name,"automated":True,"replace_existing":True,"save":True}.items():task.set_editor_property(key,val)
+            tools.import_asset_tasks([task])
+            for objpath in task.get_editor_property("imported_object_paths"):
+                candidate=lib.load_asset(objpath)
+                if isinstance(candidate,unreal.Texture2D):obj=candidate;break
+        if isinstance(obj,unreal.Texture2D):
+            obj.set_editor_property("compression_settings",unreal.TextureCompressionSettings.TC_NORMALMAP)
+            obj.set_editor_property("srgb",False)
+            lib.save_loaded_asset(obj,False)
+            return obj
+        return None
     slots=list(mesh.get_editor_property("materials"))
     for j,slot in enumerate(slots):
         old=slot.get_editor_property("material_interface")
@@ -58,6 +75,25 @@ for row in manifest:
             name=t[0].stem.lower()
             return (100 if kind(name)==k else 0)+(30 if re.search(r"diff|albedo|color|_d$",name) else 0)+(15 if clean(name) in clean(label) else 0)
         p,tex=max(texs,key=score)
+        if i==2:
+            # Rocketbox's opacity atlas contains hair strands and lashes, with
+            # their actual alpha in the TGA. Never substitute face/body RGB
+            # for this atlas (it creates coloured polygon patches on hair).
+            part={"hair":"opacity","head":"head","eye":"head","body":"body"}[k]
+            exact=[(path,obj) for path,obj in texs if path.stem.lower().endswith("_"+part+"_color")]
+            if exact:
+                p,tex=max(exact,key=score)
+            elif k=="hair":
+                alternatives=[(path,obj) for path,obj in texs if kind(path.stem)=="hair" and "color" in path.stem.lower()]
+                if alternatives:p,tex=max(alternatives,key=score)
+                else:
+                    unreal.log_error(f"Elegant customer: no opacity color atlas for {label}")
+                    raise RuntimeError("Missing hair opacity color atlas; not replacing with skin or clothing")
+            tex.set_editor_property("srgb",True)
+            if k=="hair":
+                tex.set_editor_property("compression_settings",unreal.TextureCompressionSettings.TC_DEFAULT)
+                tex.set_editor_property("compression_no_alpha",False)
+            lib.save_loaded_asset(tex,False)
         if kind(p.stem)!=k and k in ("head","hair","eye"):
             unreal.log_warning(f"Profile {i}: no exact {k} map for {label}; using best available texture")
         name=f"M_Slot_{j}"
@@ -78,12 +114,30 @@ for row in manifest:
         spec=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,300)
         spec.set_editor_property("r",.26 if k=="head" else .32 if k=="body" else .18 if k=="hair" else .42)
         mel.connect_material_property(spec,"",unreal.MaterialProperty.MP_SPECULAR)
+        if i==2 and k!="hair":
+            # Pair the exact diffuse atlas with its own normal map, not a
+            # normal map from a different body part or avatar.
+            normal_path=p.with_name(re.sub(r"_color$", "_normal",p.stem,flags=re.I)+p.suffix)
+            if normal_path!=p and normal_path.exists():
+                normal_tex=load_normal(normal_path)
+                if normal_tex:
+                    normal=mel.create_material_expression(mat,unreal.MaterialExpressionTextureSample,-500,460)
+                    normal.set_editor_property("texture",normal_tex)
+                    normal.set_editor_property("sampler_type",unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+                    mel.connect_material_property(normal,"RGB",unreal.MaterialProperty.MP_NORMAL)
+            mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_OPAQUE)
         if k=="hair":
             try:
                 mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_MASKED)
-                mel.connect_material_property(node,"A",unreal.MaterialProperty.MP_OPACITY_MASK)
-            except Exception:
-                pass
+                if i==2:
+                    mat.set_editor_property("opacity_mask_clip_value",.42)
+                    rough.set_editor_property("r",.72)
+                    spec.set_editor_property("r",.10)
+                if not mel.connect_material_property(node,"A",unreal.MaterialProperty.MP_OPACITY_MASK):
+                    raise RuntimeError("Opacity mask connection failed")
+            except Exception as exc:
+                if i==2:raise
+                unreal.log_warning(str(exc))
         mel.recompile_material(mat)
         lib.save_loaded_asset(mat,False)
         slot.set_editor_property("material_interface",mat)
@@ -93,4 +147,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v5.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v6.txt").write_text("ok",encoding="utf-8")

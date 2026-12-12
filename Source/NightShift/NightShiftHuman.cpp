@@ -134,8 +134,9 @@ bool ANightShiftHuman::Init(int32 Profile) {
             UE_LOG(LogTemp,Display,TEXT("Elegant eyelid %d: upper %d lower %d travel %.2f cm"),S,UpperLid[S],LowerLid[S],Distance*Scale);
         }
     }
-    LoadMotion(Profile,TEXT("walk"),WalkClip);
-    LoadMotion(Profile,TEXT("idle"),IdleClip);
+    const bool bWalkReady=LoadMotion(Profile,TEXT("walk"),WalkClip);
+    const bool bIdleReady=LoadMotion(Profile,TEXT("idle"),IdleClip);
+    if(Profile==2 && (!bWalkReady || !bIdleReady)) UE_LOG(LogTemp,Warning,TEXT("Elegant customer: native locomotion incomplete (walk=%d idle=%d); procedural fallback active"),bWalkReady,bIdleReady);
     Body->SetSkinnedAssetAndUpdate(Model.Get(),true);
     Body->SetForcedLOD(1);
     if(Body->BoneSpaceTransforms.Num()!=Rest.Num()) return false;
@@ -425,6 +426,20 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
 }
 
 void ANightShiftHuman::OrientHand(int32 S,FVector FingerDirection,FVector PalmNormal,double Weight) {
+    if(CustomerProfile==2) {
+        const FVector Fore=(Component[Hand[S]].GetLocation()-Component[Elbow[S]].GetLocation()).GetSafeNormal();
+        const FVector Desired=FingerDirection.GetSafeNormal();
+        if(!Fore.IsNearlyZero() && !Desired.IsNearlyZero()) {
+            const double Angle=FMath::Acos(FMath::Clamp(FVector::DotProduct(Fore,Desired),-1.0,1.0));
+            constexpr double MaxWrist=.82;
+            if(Angle>MaxWrist) {
+                const FQuat Swing=FQuat::FindBetweenNormals(Fore,Desired);
+                FingerDirection=FQuat::Slerp(FQuat::Identity,Swing,MaxWrist/Angle).RotateVector(Fore);
+            }
+        }
+        PalmNormal=(PalmNormal-FingerDirection*FVector::DotProduct(PalmNormal,FingerDirection)).GetSafeNormal();
+        if(PalmNormal.IsNearlyZero()) PalmNormal=-Right*(S==0?-1.0:1.0);
+    }
     const FQuat Source=FRotationMatrix::MakeFromXZ(RestFingerAxis[S],RestPalmNormal[S]).ToQuat();
     const FQuat Dest=FRotationMatrix::MakeFromXZ(FingerDirection,PalmNormal).ToQuat();
     FTransform W=Component[Hand[S]];
