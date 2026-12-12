@@ -55,3 +55,6 @@ Obstacle-expanded visibility graph, relaxed arm lengths, physical palm frame, bi
 Fetches native Rocketbox neutral walk and idle FBX clips and imports them onto the existing avatar skeletons. Exports sampled local bone rotations and blends them into the runtime pose; prop interactions keep IK. Missing or incompatible motion files retain the procedural fallback. Bilateral lid translation is calibrated from the imported face rig. Engine validation required.
 
 The Same Minute replaces the previous music: an original 20.48-second pulse and dissonant motif, with no external recordings. Face visibility pass: highest available skeletal LOD, no motion blur, gentle fill lights, less glossy materials.
+
+## 0.10 — Businessman focus
+Dedicated hand articulation based on phalanx directions, reduced phone offset and revised viewing pose, continuous blink clock with per-eye travel calibration, composed head orientation and slower, gaze-led pickup/withdrawal. Other profiles retain their own routines. Native motion source discovery accepts the actual FBX basename throughout the upstream tree.

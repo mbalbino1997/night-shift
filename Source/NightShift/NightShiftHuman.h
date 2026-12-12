@@ -38,6 +38,10 @@ private:
     float HandBlend[2]={0.f,0.f};
     FVector HandGoal[2]={FVector::ZeroVector,FVector::ZeroVector};
     float ReachBlend=0.f;
+    int32 CustomerProfile=0;
+    float LastFaceTime=0.f, BlinkAge=-1.f;
+    int32 Neck=INDEX_NONE;
+    void CurlBusinessHand(int32 Side,bool Phone,float Weight,float Time);
     struct FMotionClip { int32 Frames=0; TArray<int32> Bones; TArray<FQuat> Rotations; bool Ready() const { return Frames>1 && Bones.Num()>0 && Rotations.Num()==Frames*Bones.Num(); } };
     FMotionClip WalkClip, IdleClip;
     bool LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out);

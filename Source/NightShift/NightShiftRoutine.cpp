@@ -93,14 +93,14 @@ void ANightShiftMode::TickRoutine(float DT) {
         if(RoutineStep==5) {
             CustomerYaw=0; RoutineTime+=DT;
             const float T=RoutineTime;
-            const float Raise=FMath::SmoothStep(0.f,.75f,T)*(1.f-FMath::SmoothStep(4.5f,5.25f,T));
-            bPhoneVisible=T>.15f && T<5.12f;
+            const float Raise=FMath::SmoothStep(.25f,1.25f,T)*(1.f-FMath::SmoothStep(5.3f,6.3f,T));
+            bPhoneVisible=T>.35f && T<6.12f;
             bReaching=true; ActiveHand=1;
-            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(5,25,85),FVector(31,22,126),Raise));
+            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(6,23,92),FVector(36,17,119),Raise));
             // One-handed use: left arm remains relaxed. Right thumb scrolls.
             bLookAtTarget=true; GazeTarget=RightHandTarget+FVector(0,0,4);
             Status=TEXT("The customer is checking his phone.");
-            if(T>=5.3f){bPhoneVisible=false;bReaching=false;Advance();}
+            if(T>=6.4f){bPhoneVisible=false;bReaching=false;Advance();}
             return;
         }
         Shop(); return;
@@ -140,8 +140,8 @@ void ANightShiftMode::UpdatePhone(){
     const FVector Long=Grip.GetUnitAxis(EAxis::X);
     const FVector Normal=Grip.GetUnitAxis(EAxis::Z);
     const FRotator R=FRotationMatrix::MakeFromZY(Long,-Normal).Rotator();
-    const FVector Center=Palm+Normal*1.1+Long*3.0;
+    const FVector Center=Palm+Normal*1.75+Long*.8;
     Phone->SetActorLocationAndRotation(Center,R);
-    if(PhoneScreen)PhoneScreen->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.7,0)),R);
-    if(PhoneScroll)PhoneScroll->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.95,3.4-FMath::Fmod(RoutineTime*3.1f,6.8f))),R);
+    if(PhoneScreen)PhoneScreen->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.53,0)),R);
+    if(PhoneScroll)PhoneScroll->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.75,3.4-FMath::Fmod(RoutineTime*2.7f,6.8f))),R);
 }

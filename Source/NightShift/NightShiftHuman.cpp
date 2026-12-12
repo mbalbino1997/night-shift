@@ -39,7 +39,9 @@ bool ANightShiftHuman::Init(int32 Profile) {
     if(Rest.IsEmpty()) return false;
     Parents.SetNum(Rest.Num()); Component.SetNum(Rest.Num());
     for(int32 I=0;I<Rest.Num();++I) Parents[I]=Ref.GetParentIndex(I);
+    CustomerProfile=Profile;
     Head=Find(TEXT("head"));
+    Neck=Find(TEXT("neck"));
     FaceRandom.Initialize(913+Profile*71);
     BlinkStart=FaceRandom.FRandRange(1.7f,3.8f);
     Spine=Find(TEXT("spine1")); if(Spine==INDEX_NONE) Spine=Find(TEXT("spine"));
@@ -105,6 +107,31 @@ bool ANightShiftHuman::Init(int32 Profile) {
             const double D=FVector::Distance(RestComponent[Eye[S]].GetLocation(),RestComponent[Cheek[S]].GetLocation());
             LidUpperDelta[S]=-FVector::UpVector*D*.40;
             LidLowerDelta[S]=FVector::UpVector*D*.04;
+        }
+    }
+    if(Profile==2) {
+        // Calibrate each eyelid independently. Use the actual lid joint's
+        // down-facing local axis, rather than assuming equal world-space travel.
+        for(int32 S=0;S<2;++S) {
+            if(!Component.IsValidIndex(UpperLid[S])) continue;
+            const FTransform U=RestComponent[UpperLid[S]];
+            const FVector Up=FVector::UpVector;
+            FVector Axis=U.GetRotation().RotateVector(FVector::ForwardVector);
+            if(FVector::DotProduct(Axis,Up)>0) Axis=-Axis;
+            if(FVector::DotProduct(Axis,-Up)<.75) Axis=-Up;
+            double Distance=1.1/Scale;
+            if(Component.IsValidIndex(LowerLid[S])) {
+                const double Gap=FVector::DotProduct(U.GetLocation()-RestComponent[LowerLid[S]].GetLocation(),Up);
+                if(Gap*Scale>.2 && Gap*Scale<3.0) Distance=Gap*1.03;
+            }
+            if(Component.IsValidIndex(Eye[S]) && Component.IsValidIndex(Cheek[S])) {
+                const double CheekGap=FVector::Distance(RestComponent[Eye[S]].GetLocation(),RestComponent[Cheek[S]].GetLocation());
+                Distance=FMath::Max(Distance,CheekGap*.39);
+            }
+            Distance=FMath::Clamp(Distance,.65/Scale,2.1/Scale);
+            LidUpperDelta[S]=Axis*Distance;
+            LidLowerDelta[S]=Up*(Distance*.10);
+            UE_LOG(LogTemp,Display,TEXT("Elegant eyelid %d: upper %d lower %d travel %.2f cm"),S,UpperLid[S],LowerLid[S],Distance*Scale);
         }
     }
     LoadMotion(Profile,TEXT("walk"),WalkClip);
@@ -198,6 +225,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     Local=Rest;
     const bool NativeWalk=WalkClip.Ready();
     const bool NativeIdle=IdleClip.Ready();
+    const bool Elegant=Profile==2;
     if(NativeIdle) SampleMotion(IdleClip,FMath::Fmod(static_cast<double>(IdleTime)*.15,1.0),1.0);
     if(NativeWalk) SampleMotion(WalkClip,Cycle/(2.0*PI),Gait);
     if(NativeWalk && Profile==3 && Gait>.02f) {
@@ -264,14 +292,14 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         const double ArmLen=UpperLen+ForeLen;
         // Near-extended relaxed arm. The old fixed 48cm target folded
         // long avatar arms sharply outward at the elbows.
-        const double SwingAngle=-Step*(Running?.45:Profile==2?.18:Profile==3?.12:.29);
+        const double SwingAngle=-Step*(Running?.45:Profile==2?.25:Profile==3?.12:.29);
         const FVector Hang=(Forward*FMath::Sin(SwingAngle)-FVector::UpVector*FMath::Cos(SwingAngle)+Right*Side*.025).GetSafeNormal();
         FVector Wrist=Shoulder+Hang*(ArmLen*.985);
         // Keep each arm on its own side. Smooth targets, not the skeleton's
         // limb lengths. Avoid crossing the sternum or hyperextending elbows.
         HandBlend[S]=FMath::FInterpTo(HandBlend[S],Use[S]?1.f:0.f,DeltaTime,10.f);
         if(Use[S]) {
-            const FVector FingerDir=CheckingPhone?(FVector::UpVector*.93+Forward*.36).GetSafeNormal():(-FVector::UpVector*.8+Forward*.6).GetSafeNormal();
+            const FVector FingerDir=CheckingPhone?(FVector::UpVector*.73+Forward*.68).GetSafeNormal():(-FVector::UpVector*.8+Forward*.6).GetSafeNormal();
             FVector Wanted=GetActorTransform().InverseTransformPosition(Targets[S])-FingerDir*Cm(3.0);
             const FVector Chest=Spine!=INDEX_NONE?Component[Spine].GetLocation():Shoulder-Right*Cm(Side*17);
             const double Lateral=FVector::DotProduct(Wanted-Chest,Right)*Side;
@@ -283,12 +311,14 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         }
         if(NativeWalk||NativeIdle) Wrist=Component[Hand[S]].GetLocation();
         Wrist=FMath::Lerp(Wrist,HandGoal[S],static_cast<double>(HandBlend[S]));
-        const FVector Pole=CheckingPhone&&Use[S]?(-Forward*.65-FVector::UpVector*.75+Right*Side*.12):(-Forward*.92+Right*Side*.13-FVector::UpVector*.15);
+        const FVector Pole=CheckingPhone&&Use[S]?(-Forward*.36-FVector::UpVector*.94+Right*Side*.10):(-Forward*.92+Right*Side*.13-FVector::UpVector*.15);
         Solve(Arm[S],Elbow[S],Hand[S],Wrist,Pole);
-        const FVector FingerDir=Use[S]&&CheckingPhone?(FVector::UpVector*.93+Forward*.36).GetSafeNormal():
+        const FVector FingerDir=Use[S]&&CheckingPhone?(FVector::UpVector*.73+Forward*.68).GetSafeNormal():
             (-FVector::UpVector*.92+Forward*(Use[S]?.35:.08)).GetSafeNormal();
-        const FVector Normal=Use[S]&&CheckingPhone?(-Forward*.93+FVector::UpVector*.36).GetSafeNormal():-Right*Side;
+        const FVector Normal=Use[S]&&CheckingPhone?(-Forward*.73+FVector::UpVector*.68).GetSafeNormal():-Right*Side;
+        // A prop pose must not twist the wrist independently of the forearm.
         OrientHand(S,FingerDir,Normal,Use[S]?.92:.80);
+        if(Elegant && Use[S]) { CurlBusinessHand(S,CheckingPhone,HandBlend[S],IdleTime); continue; }
         // Only articulate recognized finger chains; small local curl, with
         // the thumb making tiny scrolling motions on the phone.
         if(Use[S]) {
@@ -314,7 +344,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     }
     if(Head!=INDEX_NONE) {
         double Look=Profile==0?.28*FMath::Sin(IdleTime*1.25)+.09*FMath::Sin(IdleTime*2.7):Profile==3?.07*FMath::Sin(IdleTime*.65):.025*FMath::Sin(IdleTime*.5);
-        double Tilt=Reaching?.11:0.0;
+        double Tilt=Reaching?.11:Profile==2?.075:0.0;
         if(LookAt) {
             const FVector D=(GetActorTransform().InverseTransformPosition(LookTarget)-Component[Head].GetLocation()).GetSafeNormal();
             Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),-.85,.85);
@@ -323,8 +353,18 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         SmoothedLook=FMath::FInterpTo(SmoothedLook,static_cast<float>(Look),DeltaTime,5.f);
         SmoothedTilt=FMath::FInterpTo(SmoothedTilt,static_cast<float>(Tilt),DeltaTime,5.f);
         const FQuat Q(FVector::UpVector,SmoothedLook);
+        // Keep a level gaze when walking, and lower the chin to inspect objects.
+        // Use the reference orientation for this profile instead of adding
+        // pitch to a potentially upward-looking imported motion clip.
         FTransform T=Component[Head];
-        T.SetRotation((FQuat(Right,SmoothedTilt)*Q*T.GetRotation()).GetNormalized());
+        if(Elegant && Component.IsValidIndex(Neck)) {
+            const FQuat NeckBase=RestComponent[Neck].GetRotation();
+            const FQuat NeckCurrent=Component[Neck].GetRotation();
+            const FQuat NeckDelta=(NeckCurrent*NeckBase.Inverse()).GetNormalized();
+            const FQuat Reference=RestComponent[Head].GetRotation();
+            const FQuat Base=FQuat::Slerp(Reference,(NeckDelta*Reference).GetNormalized(),.25);
+            T.SetRotation((FQuat(Right,SmoothedTilt)*Q*Base).GetNormalized());
+        } else T.SetRotation((FQuat(Right,SmoothedTilt)*Q*T.GetRotation()).GetNormalized());
         Local[Head]=Parents[Head]==INDEX_NONE?T:T.GetRelativeTransform(Component[Parents[Head]]);
     }
     Rebuild();
@@ -343,11 +383,21 @@ void ANightShiftHuman::OffsetBone(int32 Bone,FVector Delta) {
 }
 void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool WaitingAtTill) {
     if(Head==INDEX_NONE) return;
-    if(Time>BlinkStart+BlinkDuration) {
+    if(Profile==2) {
+        const float DT=FMath::Clamp(Time-LastFaceTime,0.f,.1f);
+        LastFaceTime=Time;
+        // Maintain one blink clock across walking, browsing, phone and checkout.
+        // Advance the active blink by time so a late frame cannot skip it.
+        if(BlinkAge<0.f && Time>=BlinkStart) { BlinkAge=0.f; BlinkDuration=FaceRandom.FRandRange(.19f,.26f); }
+        else if(BlinkAge>=0.f) {
+            BlinkAge+=DT;
+            if(BlinkAge>BlinkDuration) { BlinkAge=-1.f; BlinkStart=Time+FaceRandom.FRandRange(1.7f,4.0f); }
+        }
+    } else if(Time>BlinkStart+BlinkDuration) {
         BlinkStart=Time+FaceRandom.FRandRange(Profile==0?1.8f:2.5f,Profile==3?5.2f:4.8f);
         BlinkDuration=FaceRandom.FRandRange(.20f,.28f);
     }
-    const float Elapsed=Time-BlinkStart;
+    const float Elapsed=Profile==2?BlinkAge:Time-BlinkStart;
     const bool Bilateral=UpperLid[0]!=INDEX_NONE && UpperLid[1]!=INDEX_NONE && UpperLid[0]!=UpperLid[1];
     const float Blink=bBlinkSuppressed||!Bilateral||Elapsed<0.f||Elapsed>BlinkDuration?0.f:
         FMath::SmoothStep(0.f,BlinkDuration*.32f,Elapsed)*(1.f-FMath::SmoothStep(BlinkDuration*.52f,BlinkDuration,Elapsed));
@@ -359,9 +409,9 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
             OffsetBone(UpperLid[S],HeadDelta.RotateVector(LidUpperDelta[S])*Blink);
             OffsetBone(LowerLid[S],HeadDelta.RotateVector(LidLowerDelta[S])*Blink);
         }
-        const double Expression=CheckingPhone?-.09:Profile==0?(WaitingAtTill?.16:.085):Profile==3?.09:.035;
+        const double Expression=CheckingPhone?-.12:Profile==0?(WaitingAtTill?.16:.085):Profile==3?.09:Profile==2?(WaitingAtTill?.075:.03):.035;
         OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8))/Scale));
-        const double Mouth=Profile==2?(WaitingAtTill?.045:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
+        const double Mouth=Profile==2?(WaitingAtTill?.085:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
         OffsetBone(MouthCorner[S],Up*((Mouth+.012*FMath::Sin(Time*.9))/Scale));
         if(Component.IsValidIndex(Eye[S])) {
             FTransform E=Component[Eye[S]];
@@ -448,5 +498,31 @@ void ANightShiftHuman::SampleMotion(const FMotionClip& Clip,double Phase,double 
         if(!Local.IsValidIndex(I)) continue;
         const FQuat Q=FQuat::Slerp(Clip.Rotations[A*Clip.Bones.Num()+J],Clip.Rotations[B*Clip.Bones.Num()+J],P-A);
         Local[I].SetRotation(FQuat::Slerp(Local[I].GetRotation(),Q,FMath::Clamp(Weight,0.0,1.0)).GetNormalized());
+    }
+}
+
+void ANightShiftHuman::CurlBusinessHand(int32 S,bool Phone,float Weight,float Time) {
+    // Use each phalanx's actual child direction and the hand's anatomical
+    // palm normal. The old arbitrary local X curl caused bent/splayed fingers.
+    const auto& Ref=Model->GetRefSkeleton();
+    for(int32 I=0;I<Local.Num();++I) {
+        int32 Ancestor=Parents[I];
+        while(Ancestor!=INDEX_NONE && Ancestor!=Hand[S]) Ancestor=Parents[Ancestor];
+        if(Ancestor!=Hand[S]) continue;
+        const FString Name=Ref.GetBoneName(I).ToString().ToLower();
+        if((!Name.Contains(TEXT("finger"))&&!Name.Contains(TEXT("thumb")))||Name.Contains(TEXT("nub"))||Name.Contains(TEXT("end"))) continue;
+        int32 Child=INDEX_NONE;
+        for(int32 J=I+1;J<Parents.Num();++J) if(Parents[J]==I){Child=J;break;}
+        if(Child==INDEX_NONE)continue;
+        const FVector Along=(Component[Child].GetLocation()-Component[I].GetLocation()).GetSafeNormal();
+        const FVector Palm=Component[Hand[S]].GetRotation().RotateVector(RestPalmNormal[S]);
+        const FVector Axis=FVector::CrossProduct(Along,Palm).GetSafeNormal();
+        if(Axis.IsNearlyZero())continue;
+        const bool ThumbBone=Name.Contains(TEXT("finger0"))||Name.Contains(TEXT("thumb"));
+        const double Angle=Phone?(ThumbBone?.22+.10*FMath::Sin(Time*5.2):.57):(ThumbBone?.20:.42);
+        FTransform T=Component[I];
+        T.SetRotation((FQuat(Axis,Angle*Weight)*T.GetRotation()).GetNormalized());
+        Local[I]=T.GetRelativeTransform(Component[Parents[I]]);
+        Rebuild();
     }
 }

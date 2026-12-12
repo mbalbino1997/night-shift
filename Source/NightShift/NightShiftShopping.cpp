@@ -79,16 +79,21 @@ void ANightShiftMode::TickShopping(float DT) {
     GestureTime+=DT;
     // Fixed recognizable habits: trucker reaches promptly, student examines the
     // snack first, morning regular carefully pauses before picking up dairy.
-    const float Pause=Profile==0?.12f:Profile==2?.70f:1.20f;
-    const float ReachEnd=Pause+.82f, Finish=ReachEnd+.90f;
+    const float Pause=Profile==0?.12f:Profile==2?1.05f:1.20f;
+    const float ReachEnd=Pause+(Profile==2?1.12f:.82f), Finish=ReachEnd+(Profile==2?1.10f:.90f);
     const FVector ShelfGrip=P->ShelfTransform.GetLocation()+GripOffset(P,ShoppingIndex,CustomerYaw);
     const FVector Rest=CarryPosition(ShoppingIndex);
-    RightHandTarget=GestureTime<Pause?Rest:FMath::Lerp(Rest,ShelfGrip,FMath::SmoothStep(Pause,ReachEnd-.18f,GestureTime));
+    if(Profile==2){ bLookAtTarget=true; GazeTarget=P->GripPoint(); }
+    const float ReachAlpha=FMath::SmoothStep(Pause,ReachEnd-.18f,GestureTime);
+    RightHandTarget=GestureTime<Pause?Rest:FMath::Lerp(Rest,ShelfGrip,ReachAlpha);
+    if(Profile==2 && GestureTime>=Pause && GestureTime<ReachEnd) RightHandTarget.Z+=FMath::Sin(ReachAlpha*PI)*5.0;
     if(GestureTime>=ReachEnd) {
         bGripActive=true; P->bTaken=true;
-        RightHandTarget=FMath::Lerp(ShelfGrip,Rest,FMath::SmoothStep(ReachEnd,Finish,GestureTime));
+        const float Withdraw=FMath::SmoothStep(ReachEnd,Finish,GestureTime);
+        RightHandTarget=FMath::Lerp(ShelfGrip,Rest,Withdraw);
+        if(Profile==2) RightHandTarget.Z+=FMath::Sin(Withdraw*PI)*9.0;
         if(GestureTime>=Finish) {
-            Products.Add(P); ++ShoppingIndex; bReaching=false; bGripActive=false; GestureTime=0;
+            Products.Add(P); ++ShoppingIndex; bReaching=false; bGripActive=false; GestureTime=0; if(Profile==2)bLookAtTarget=false;
         }
     }
 }
@@ -180,6 +185,7 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
         for(int S=0;S<2;++S) if(Used[S] && Targets[S].X>310.0) Targets[S].Z=FMath::Max(Targets[S].Z,118.0);
     }
     // Phone is held and operated by the right hand only.
+    if(Profile==2 && Phase==EShiftPhase::Checkout) { bLookAtTarget=true; GazeTarget=FVector(505,-55,163); }
     if(Phase==EShiftPhase::Checkout && Profile==0) { bLookAtTarget=true; GazeTarget=FVector(-560,-330,160); }
     if(Human) Human->PoseHands(CustomerPos,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,bRunWithoutPay&&bTakingGoods&&Phase==EShiftPhase::Departing,DT,bPhoneVisible,Phase==EShiftPhase::Checkout);
     if(Human) { UpdateHeldProducts(); UpdatePhone(); UpdateCustomerDetails(); return; }
