@@ -13,6 +13,9 @@ ANightShiftPawn::ANightShiftPawn() {
     Eyes->SetupAttachment(GetRootComponent());
     Eyes->SetRelativeLocation(FVector(0,0,65));
     Eyes->bUsePawnControlRotation = true;
+    Eyes->SetFieldOfView(83.f);
+    Eyes->PostProcessSettings.bOverride_MotionBlurAmount=true;
+    Eyes->PostProcessSettings.MotionBlurAmount=0.f;
 }
 void ANightShiftPawn::SetupPlayerInputComponent(UInputComponent* Input) {
     Super::SetupPlayerInputComponent(Input);

@@ -53,3 +53,5 @@ Obstacle-expanded visibility graph, relaxed arm lengths, physical palm frame, bi
 
 ## 0.9 — Native motion pipeline
 Fetches native Rocketbox neutral walk and idle FBX clips and imports them onto the existing avatar skeletons. Exports sampled local bone rotations and blends them into the runtime pose; prop interactions keep IK. Missing or incompatible motion files retain the procedural fallback. Bilateral lid translation is calibrated from the imported face rig. Engine validation required.
+
+The Same Minute replaces the previous music: an original 20.48-second pulse and dissonant motif, with no external recordings. Face visibility pass: highest available skeletal LOD, no motion blur, gentle fill lights, less glossy materials.

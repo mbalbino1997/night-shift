@@ -73,8 +73,11 @@ for row in manifest:
         node.set_editor_property("texture",tex)
         if not mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR):mel.connect_material_property(node,"",unreal.MaterialProperty.MP_BASE_COLOR)
         rough=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,200)
-        rough.set_editor_property("r",.72 if k=="body" else .58)
+        rough.set_editor_property("r",.79 if k=="body" else .66 if k=="head" else .45 if k=="hair" else .24)
         mel.connect_material_property(rough,"",unreal.MaterialProperty.MP_ROUGHNESS)
+        spec=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,300)
+        spec.set_editor_property("r",.26 if k=="head" else .32 if k=="body" else .18 if k=="hair" else .42)
+        mel.connect_material_property(spec,"",unreal.MaterialProperty.MP_SPECULAR)
         if k=="hair":
             try:
                 mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_MASKED)
@@ -90,4 +93,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v4.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v5.txt").write_text("ok",encoding="utf-8")

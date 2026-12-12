@@ -42,3 +42,6 @@ Grip polish: package-size-dependent lateral contact points, brief settle at shel
 
 ## 0.8 — Pose and navigation corrections
 The furniture footprint is expanded by human clearance and used by a visibility graph. Arm resting pose derives from skeletal lengths. GripFrame derives a local hand basis from the imported reference rig. Blink suppression remains disabled for gameplay until both eyes are validated. Missing facial bones produce diagnostics instead of asymmetric blink. Original music is generated as PCM and queued continuously; no licensed recording needed.
+
+## 0.9 — Native animation and readability
+The setup discovers official Rocketbox walk and idle FBXs in the sparse Git cache and imports each against the avatar skeleton. Sampled rotation tracks are read from Saved/MotionClips and blended before procedural grip/head layers; runtime warns or falls back if the clip cannot load. Calibrated lid displacements are applied only in bilateral pairs. Forced LOD 1, reduced motion blur, broader lighting and frontal fills aid inspection. Original score The Same Minute is a repeating 20.48-second minor-second ostinato with uneven percussive accents. No anomalies enabled. Actual imported poses, facial closure, texture weighting and audio require Unreal verification.

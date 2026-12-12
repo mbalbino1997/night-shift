@@ -69,6 +69,7 @@ void ANightShiftMode::BuildStore() {
         if(L) if(auto* C=L->FindComponentByClass<UPointLightComponent>()) {
             C->SetMobility(EComponentMobility::Movable); C->SetIntensity(Intensity);
             C->SetAttenuationRadius(Radius); C->SetLightColor(Color);
+            C->SetSourceRadius(22.f); C->SetSoftSourceRadius(35.f);
         }
         return L;
     };
@@ -245,12 +246,24 @@ void ANightShiftMode::BuildStore() {
         B(FVector(X,Y,299),FVector(2.5,.38,.085),Steel,false);
         B(FVector(X,Y-8,292),FVector(2.35,.10,.045),White,false);
         B(FVector(X,Y+8,292),FVector(2.35,.10,.045),White,false);
-        Lamp(FVector(X,Y,258),4600,580,FLinearColor(.94f,.97f,.91f));
+        Lamp(FVector(X,Y,258),3900,600,FLinearColor(.97f,.98f,.95f));
     }
     Lamp(FVector(-300,85,200),700,300,FLinearColor(.96f,.96f,.91f));
     Lamp(FVector(-300,280,210),650,280,FLinearColor(.96f,.96f,.91f));
     Lamp(FVector(-2100,0,380),4000,1250,FLinearColor(.63f,.69f,.78f));
-    CheckoutLight=Lamp(FVector(320,-100,245),2200,400,FLinearColor(.97f,.96f,.88f));
+    CheckoutLight=Lamp(FVector(420,-55,218),3000,380,FLinearColor(.98f,.97f,.92f));
+    // Broad soft frontal fill, especially at face level. No face spotlight
+    // attached to the actor: lighting remains consistent for all customers.
+    auto Fill=[&](FVector P,float Strength,float Radius){
+        if(auto* L=Lamp(P,Strength,Radius,FLinearColor(.94f,.96f,1.f)))
+            if(auto* C=L->FindComponentByClass<UPointLightComponent>()) {
+                C->SetCastShadows(false); C->SetSourceRadius(45.f);
+            }
+    };
+    Fill(FVector(475,55,205),1050,390);
+    Fill(FVector(-420,-20,212),850,450);
+    Fill(FVector(-50,-165,215),950,440);
+    Fill(FVector(240,-295,211),750,360);
     SecurityCamera=GetWorld()->SpawnActor<ACameraActor>(FVector(690,-340,282),FRotator(-14,174,0));
     if(SecurityCamera) SecurityCamera->GetCameraComponent()->SetFieldOfView(94);
 }

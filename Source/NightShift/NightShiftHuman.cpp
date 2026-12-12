@@ -198,8 +198,13 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     Local=Rest;
     const bool NativeWalk=WalkClip.Ready();
     const bool NativeIdle=IdleClip.Ready();
-    if(NativeIdle) SampleMotion(IdleClip,FMath::Fmod(IdleTime*.15,1.0),1.0);
+    if(NativeIdle) SampleMotion(IdleClip,FMath::Fmod(static_cast<double>(IdleTime)*.15,1.0),1.0);
     if(NativeWalk) SampleMotion(WalkClip,Cycle/(2.0*PI),Gait);
+    if(NativeWalk && Profile==3 && Gait>.02f) {
+        // Keep the natural captured stride, with a modest asymmetric hip/leg accent.
+        const int32 I=Thigh[1];
+        Local[I].SetRotation(FQuat::Slerp(Local[I].GetRotation(),Rest[I].GetRotation(),.12*Gait).GetNormalized());
+    }
     Rebuild();
     const bool Use[2]={UseLeft,UseRight};
     const FVector Targets[2]={LeftTarget,RightTarget};
@@ -242,7 +247,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==3?(S==1?2.3:4.5):Profile==2?5.0:8.0)*Gait;
         if(WaitingAtTill && Profile==0 && S==1) Lift+=FMath::Max(0.0,FMath::Sin(IdleTime*8.0))*1.6;
         const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Travel*Gait)+FVector(0,0,Cm(Lift-Bob));
-        if(!NativeWalk || Profile==3 || Running) {
+        if(!NativeWalk || Running) {
         Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
         // Keep the shoe oriented to the floor during stance; lift the toe in swing.
         FTransform FootPose=Component[Foot[S]];
@@ -436,7 +441,7 @@ bool ANightShiftHuman::LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& O
 }
 void ANightShiftHuman::SampleMotion(const FMotionClip& Clip,double Phase,double Weight) {
     if(!Clip.Ready()||Weight<=0) return;
-    const double P=(Phase-FMath::FloorToDouble(Phase))*Clip.Frames;
+    const double P=(Phase-static_cast<double>(FMath::FloorToInt(Phase)))*Clip.Frames;
     const int32 A=FMath::FloorToInt(P), B=(A+1)%Clip.Frames;
     for(int32 J=0;J<Clip.Bones.Num();++J) {
         const int32 I=Clip.Bones[J];
