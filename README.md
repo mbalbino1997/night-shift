@@ -47,3 +47,6 @@ The businessman walks around the gondola, checks a handheld phone, then shops. T
 
 ## 0.7 — Character polish
 One-handed phone, safer reach poses, three distinct gait profiles, checkout clearance and facial animation where compatible eyelid bones exist. See architecture notes. Anomalies remain off.
+
+## 0.8 — Customer and audio polish
+Obstacle-expanded visibility graph, relaxed arm lengths, physical palm frame, bilateral facial bone lookup and blink envelope. Original instrumental store-radio loop Last Light at Mile 17, synthesized locally with no third-party music. No anomalies enabled. Verify actual skin weighting and visual grips in Unreal.

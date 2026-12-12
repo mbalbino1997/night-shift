@@ -28,6 +28,7 @@ private:
     FRandomStream FaceRandom;
     int32 UpperLid[2]={INDEX_NONE,INDEX_NONE}, LowerLid[2]={INDEX_NONE,INDEX_NONE};
     int32 Brow[2]={INDEX_NONE,INDEX_NONE}, Eye[2]={INDEX_NONE,INDEX_NONE};
+    int32 MouthCorner[2]={INDEX_NONE,INDEX_NONE};
     int32 Thumb[2]={INDEX_NONE,INDEX_NONE};
     FVector RestFingerAxis[2]={FVector::ForwardVector,FVector::ForwardVector};
     FVector RestPalmNormal[2]={FVector::UpVector,FVector::UpVector};

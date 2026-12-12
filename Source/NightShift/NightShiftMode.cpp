@@ -47,6 +47,7 @@ void ANightShiftMode::StartPlay() {
     Super::StartPlay();
     Random.GenerateNewSeed();
     BuildStore();
+    StartNightMusic();
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
         if(!PC->GetPawn()) {
             FActorSpawnParameters Params;
@@ -165,6 +166,7 @@ void ANightShiftMode::EnterCheckout() {
 void ANightShiftMode::Tick(float DT) {
     Super::Tick(DT); PhaseTime+=DT; if(bCCTV) CCTVSeconds+=DT;
     UpdateStore(DT);
+    TickNightMusic();
     const FVector PreviousPosition=CustomerPos;
     switch(Phase) {
     case EShiftPhase::Arriving:

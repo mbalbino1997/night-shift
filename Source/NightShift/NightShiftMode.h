@@ -9,6 +9,7 @@ class APointLight;
 class APawn;
 class ATextRenderActor;
 class USoundWaveProcedural;
+class UAudioComponent;
 class ANightShiftProduct;
 class ANightShiftHuman;
 
@@ -117,6 +118,11 @@ private:
     void BuildStoreDetails();
     void UpdateStore(float DeltaSeconds);
     void PlayEntryChime();
+    void StartNightMusic();
+    void TickNightMusic();
+    UPROPERTY() TObjectPtr<USoundWaveProcedural> NightMusic;
+    UPROPERTY() TObjectPtr<UAudioComponent> NightMusicAudio;
+    TArray<int16> NightMusicPCM;
     void UpdateClock();
     ATextRenderActor* Sign(FVector Position, FRotator Rotation, const FString& Text, float Size, FColor Color);
     AStaticMeshActor* Cylinder(FVector Position, FVector Scale, FLinearColor Color, bool bCollision=false);

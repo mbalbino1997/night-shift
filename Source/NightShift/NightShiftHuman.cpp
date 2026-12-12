@@ -49,13 +49,11 @@ bool ANightShiftHuman::Init(int32 Profile) {
         Hand[S]=Find(Side+TEXT("hand"));
         Finger[S]=Find(Side+TEXT("finger1")); if(Finger[S]==INDEX_NONE) Finger[S]=Find(Side+TEXT("finger0"));
         Thumb[S]=Find(Side+TEXT("finger0"));
-        UpperLid[S]=Find(Side+TEXT("eyeblinktop"));
-        if(UpperLid[S]==INDEX_NONE) UpperLid[S]=Find(Side+TEXT("upperlid"));
-        LowerLid[S]=Find(Side+TEXT("eyeblinkbottom"));
-        if(LowerLid[S]==INDEX_NONE) LowerLid[S]=Find(Side+TEXT("lowerlid"));
-        Brow[S]=Find(Side+TEXT("eyebrow"));
-        if(Brow[S]==INDEX_NONE) Brow[S]=Find(Side+TEXT("eyebrowmiddle"));
-        Eye[S]=Find(Side+TEXT("eye"));
+        UpperLid[S]=FindFaceBone(S,{TEXT("eyeblinktop"),TEXT("upperlid"),TEXT("eyelidupper"),TEXT("eyelidtop"),TEXT("upper eyelid")});
+        LowerLid[S]=FindFaceBone(S,{TEXT("eyeblinkbottom"),TEXT("lowerlid"),TEXT("eyelidlower"),TEXT("eyelidbottom"),TEXT("lower eyelid")});
+        Brow[S]=FindFaceBone(S,{TEXT("eyebrowmiddle"),TEXT("eyebrow"),TEXT("browmiddle"),TEXT("eyebrowinner")});
+        Eye[S]=FindFaceBone(S,{TEXT("eyeball"),TEXT("eye")});
+        MouthCorner[S]=FindFaceBone(S,{TEXT("mouthcorner"),TEXT("lipcorner"),TEXT("mouthside")});
         Thigh[S]=Find(Side+TEXT("thigh"));
         Knee[S]=Find(Side+TEXT("calf"));
         Foot[S]=Find(Side+TEXT("foot"));
@@ -93,7 +91,14 @@ bool ANightShiftHuman::Init(int32 Profile) {
     if(Body->BoneSpaceTransforms.Num()!=Rest.Num()) return false;
     Body->SetRelativeScale3D(FVector(Scale));
     UE_LOG(LogTemp,Display,TEXT("NightShift: loaded skinned human %s (%d bones), eyelid indices L=%d/%d R=%d/%d"),*Path,Rest.Num(),UpperLid[0],LowerLid[0],UpperLid[1],LowerLid[1]);
-    if(UpperLid[0]==INDEX_NONE || UpperLid[1]==INDEX_NONE) UE_LOG(LogTemp,Warning,TEXT("NightShift: avatar lacks recognized facial eyelid bones; visual blinking needs facial rig asset."));
+    if(UpperLid[0]==INDEX_NONE || UpperLid[1]==INDEX_NONE) {
+        UE_LOG(LogTemp,Warning,TEXT("NightShift: incomplete bilateral eyelid rig; no-blink anomaly unavailable."));
+        for(int I=0;I<Ref.GetNum();++I) {
+            const FString Bone=Ref.GetBoneName(I).ToString();
+            if(Bone.Contains(TEXT("eye"))||Bone.Contains(TEXT("lid"))||Bone.Contains(TEXT("blink")))
+                UE_LOG(LogTemp,Display,TEXT("NightShift: face bone %s"),*Bone);
+        }
+    }
     return true;
 }
 void ANightShiftHuman::Aim(int32 Bone,int32 Child,FVector Target) {
@@ -301,12 +306,12 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     if(Head==INDEX_NONE) return;
     if(Time>BlinkStart+BlinkDuration) {
         BlinkStart=Time+FaceRandom.FRandRange(Profile==0?1.8f:2.5f,Profile==3?5.2f:4.8f);
-        BlinkDuration=FaceRandom.FRandRange(.16f,.24f);
+        BlinkDuration=FaceRandom.FRandRange(.20f,.28f);
     }
     const float Elapsed=Time-BlinkStart;
-    const float Blink=bBlinkSuppressed||Elapsed<0.f||Elapsed>BlinkDuration?0.f:
-        (Elapsed<BlinkDuration*.42f?FMath::SmoothStep(0.f,BlinkDuration*.42f,Elapsed):
-         1.f-FMath::SmoothStep(BlinkDuration*.42f,BlinkDuration,Elapsed));
+    const bool Bilateral=UpperLid[0]!=INDEX_NONE && UpperLid[1]!=INDEX_NONE && UpperLid[0]!=UpperLid[1];
+    const float Blink=bBlinkSuppressed||!Bilateral||Elapsed<0.f||Elapsed>BlinkDuration?0.f:
+        FMath::SmoothStep(0.f,BlinkDuration*.32f,Elapsed)*(1.f-FMath::SmoothStep(BlinkDuration*.52f,BlinkDuration,Elapsed));
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
     for(int32 S=0;S<2;++S) {
@@ -315,10 +320,15 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
             const double Measured=FMath::Abs(FVector::DotProduct(RestComponent[UpperLid[S]].GetLocation()-RestComponent[LowerLid[S]].GetLocation(),FVector::UpVector));
             Gap=FMath::Clamp(Measured,.35/Scale,1.35/Scale);
         }
-        OffsetBone(UpperLid[S],-Up*(Gap*.80*Blink));
-        OffsetBone(LowerLid[S],Up*(Gap*.20*Blink));
-        const double Expression=CheckingPhone?-.055:Profile==0?(WaitingAtTill?.10:.055):Profile==3?.065:.02;
+        // Shared normalized closing envelope. When lower lids are absent,
+        // upper lids perform the entire closure; never drive one eye alone.
+        const bool HasLower=LowerLid[0]!=INDEX_NONE&&LowerLid[1]!=INDEX_NONE&&LowerLid[0]!=LowerLid[1];
+        OffsetBone(UpperLid[S],-Up*(Gap*(HasLower?.84:1.04)*Blink));
+        if(HasLower) OffsetBone(LowerLid[S],Up*(Gap*.22*Blink));
+        const double Expression=CheckingPhone?-.09:Profile==0?(WaitingAtTill?.16:.085):Profile==3?.09:.035;
         OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8))/Scale));
+        const double Mouth=Profile==2?(WaitingAtTill?.045:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
+        OffsetBone(MouthCorner[S],Up*((Mouth+.012*FMath::Sin(Time*.9))/Scale));
         if(Component.IsValidIndex(Eye[S])) {
             FTransform E=Component[Eye[S]];
             const double Dart=Profile==0?.045*FMath::Sin(Time*2.3):.015*FMath::Sin(Time*1.1);
@@ -344,4 +354,21 @@ FTransform ANightShiftHuman::GripFrame(int32 Side) const {
     const FQuat Q=Component[Hand[S]].GetRotation();
     const FQuat LocalFrame=FRotationMatrix::MakeFromXZ(Q.RotateVector(RestFingerAxis[S]),Q.RotateVector(RestPalmNormal[S])).ToQuat();
     return FTransform(GetActorQuat()*LocalFrame,PalmWorld(S));
+}
+
+int32 ANightShiftHuman::FindFaceBone(int32 S,const TArray<FString>& Aliases) const {
+    if(!Model) return INDEX_NONE;
+    const auto& Ref=Model->GetRefSkeleton();
+    auto Norm=[](FString N){N.ToLowerInline();N.ReplaceInline(TEXT("_"),TEXT(""));N.ReplaceInline(TEXT(" "),TEXT(""));N.ReplaceInline(TEXT("-"),TEXT(""));return N;};
+    const FString Side=S==0?TEXT("l"):TEXT("r");
+    const FString Long=S==0?TEXT("left"):TEXT("right");
+    for(const FString& Raw:Aliases) {
+        const FString Alias=Norm(Raw);
+        for(int32 I=0;I<Ref.GetNum();++I) {
+            const FString Name=Norm(Ref.GetBoneName(I).ToString());
+            if(Name.Contains(TEXT("nub"))||Name.Contains(TEXT("end"))) continue;
+            if(Name.EndsWith(Side+Alias)||Name.EndsWith(Long+Alias)||Name.EndsWith(Alias+Side)||Name.EndsWith(Alias+Long)) return I;
+        }
+    }
+    return INDEX_NONE;
 }
