@@ -19,7 +19,7 @@ const FVector ShelfStop(-250,120,0);
 const FVector Till(245,-100,0);
 const FVector PlayerStart(525,-100,100);
 const TCHAR* Names[]={TEXT("Truck driver"),TEXT("Student"),TEXT("Office worker"),TEXT("Regular"),TEXT("Traveller"),TEXT("Night worker")};
-const FLinearColor Coats[]={FLinearColor(.22,.32,.5),FLinearColor(.5,.2,.3),FLinearColor(.12,.12,.16),FLinearColor(.3,.48,.26),FLinearColor(.56,.36,.15),FLinearColor(.32,.33,.36)};
+const FLinearColor Coats[]={FLinearColor(.22f,.32f,.5f),FLinearColor(.5f,.2f,.3f),FLinearColor(.12f,.12f,.16f),FLinearColor(.3f,.48f,.26f),FLinearColor(.56f,.36f,.15f),FLinearColor(.32f,.33f,.36f)};
 }
 ANightShiftMode::ANightShiftMode() {
     DefaultPawnClass=ANightShiftPawn::StaticClass();
@@ -42,44 +42,44 @@ AStaticMeshActor* ANightShiftMode::Shape(FVector P,FVector S,FLinearColor Color,
 }
 void ANightShiftMode::BuildStore() {
     auto Box=[this](FVector P,FVector S,FLinearColor C,bool Coll=true,bool Sphere=false){ Fixtures.Add(Shape(P,S,C,Coll,Sphere)); };
-    const FLinearColor Wall(.29,.32,.34), Floor(.17,.18,.19), Metal(.12,.14,.15);
-    Box(FVector(0,0,-12),FVector(16,10,.24),Floor);
-    Box(FVector(0,0,315),FVector(16,10,.2),Wall);
-    Box(FVector(0,500,150),FVector(16,.2,3),Wall);
-    Box(FVector(0,-500,150),FVector(16,.2,3),Wall);
-    Box(FVector(800,0,150),FVector(.2,10,3),Wall);
-    Box(FVector(-800,100,150),FVector(.2,8,3),Wall);
-    Box(FVector(-800,-360,150),FVector(.1,2.7,3),FLinearColor(.025,.055,.07));
+    const FLinearColor Wall(.29f,.32f,.34f), Floor(.17f,.18f,.19f), Metal(.12f,.14f,.15f);
+    Box(FVector(0,0,-12),FVector(16,10,.24f),Floor);
+    Box(FVector(0,0,315),FVector(16,10,.2f),Wall);
+    Box(FVector(0,500,150),FVector(16,.2f,3),Wall);
+    Box(FVector(0,-500,150),FVector(16,.2f,3),Wall);
+    Box(FVector(800,0,150),FVector(.2f,10,3),Wall);
+    Box(FVector(-800,100,150),FVector(.2f,8,3),Wall);
+    Box(FVector(-800,-360,150),FVector(.1f,2.7f,3),FLinearColor(.025f,.055f,.07f));
     for(int32 X=-700;X<=700;X+=100) for(int32 Y=-400;Y<=400;Y+=100)
-        Box(FVector(X,Y,.5),FVector(.96,.96,.01),((X+Y)/100)%2?FLinearColor(.25,.26,.27):Floor,false);
+        Box(FVector(X,Y,.5f),FVector(.96f,.96f,.01f),((X+Y)/100)%2?FLinearColor(.25f,.26f,.27f):Floor,false);
     // Keep an unobstructed route from entrance to shelves and checkout.
     for(float Y:{250.f,390.f}) {
         for(int32 Level=0;Level<4;++Level) {
-            Box(FVector(-140,Y,20+Level*48),FVector(5.4,.85,.08),Metal);
+            Box(FVector(-140,Y,20+Level*48),FVector(5.4f,.85f,.08f),Metal);
             if(Level<3) for(int32 I=0;I<11;++I) {
-                const FLinearColor C=(I%3==0)?FLinearColor(.54,.18,.09):(I%3==1?FLinearColor(.13,.38,.55):FLinearColor(.62,.54,.27));
-                Box(FVector(-380+I*46,Y,43+Level*48),FVector(.28,.42,.36),C,false);
+                const FLinearColor C=(I%3==0)?FLinearColor(.54f,.18f,.09f):(I%3==1?FLinearColor(.13f,.38f,.55f):FLinearColor(.62f,.54f,.27f));
+                Box(FVector(-380+I*46,Y,43+Level*48),FVector(.28f,.42f,.36f),C,false);
             }
         }
-        Box(FVector(-415,Y,90),FVector(.09,.9,1.8),Metal);
-        Box(FVector(135,Y,90),FVector(.09,.9,1.8),Metal);
+        Box(FVector(-415,Y,90),FVector(.09f,.9f,1.8f),Metal);
+        Box(FVector(135,Y,90),FVector(.09f,.9f,1.8f),Metal);
     }
     for(int32 I=0;I<6;++I) {
-        Box(FVector(-560+I*180,-455,105),FVector(1.65,.7,2.1),FLinearColor(.15,.23,.27));
-        Box(FVector(-560+I*180,-415,110),FVector(1.42,.06,1.8),FLinearColor(.24,.34,.38),false);
+        Box(FVector(-560+I*180,-455,105),FVector(1.65f,.7f,2.1f),FLinearColor(.15f,.23f,.27f));
+        Box(FVector(-560+I*180,-415,110),FVector(1.42f,.06f,1.8f),FLinearColor(.24f,.34f,.38f),false);
     }
-    Box(FVector(375,-100,52),FVector(.95,2.5,1.04),FLinearColor(.32,.23,.15));
-    Box(FVector(375,-100,108),FVector(1.05,2.6,.12),Metal);
-    Box(FVector(391,-185,125),FVector(.45,.5,.25),FLinearColor(.09,.1,.11));
-    Box(FVector(391,-185,140),FVector(.4,.42,.07),FLinearColor(.12,.5,.24));
-    Box(FVector(424,0,119),FVector(.19,.19,.12),FLinearColor(.8,.025,.02),false,true);
+    Box(FVector(375,-100,52),FVector(.95f,2.5f,1.04f),FLinearColor(.32f,.23f,.15f));
+    Box(FVector(375,-100,108),FVector(1.05f,2.6f,.12f),Metal);
+    Box(FVector(391,-185,125),FVector(.45f,.5f,.25f),FLinearColor(.09f,.1f,.11f));
+    Box(FVector(391,-185,140),FVector(.4f,.42f,.07f),FLinearColor(.12f,.5f,.24f));
+    Box(FVector(424,0,119),FVector(.19f,.19f,.12f),FLinearColor(.8f,.025f,.02f),false,true);
     for(float X:{-550.f,0.f,550.f}) for(float Y:{-250.f,250.f}) {
-        Box(FVector(X,Y,297),FVector(2.4,.24,.1),FLinearColor(.8,.85,.78),false);
+        Box(FVector(X,Y,297),FVector(2.4f,.24f,.1f),FLinearColor(.8f,.85f,.78f),false);
         auto* L=GetWorld()->SpawnActor<APointLight>(FVector(X,Y,272),FRotator::ZeroRotator);
-        if(L) { auto* C=L->GetPointLightComponent(); C->SetMobility(EComponentMobility::Movable); C->SetIntensity(5500); C->SetAttenuationRadius(650); C->SetLightColor(FLinearColor(.78,.87,1)); }
+        if(L) { if(auto* C=L->FindComponentByClass<UPointLightComponent>()) { C->SetMobility(EComponentMobility::Movable); C->SetIntensity(5500); C->SetAttenuationRadius(650); C->SetLightColor(FLinearColor(.78f,.87f,1)); } }
     }
     CheckoutLight=GetWorld()->SpawnActor<APointLight>(FVector(320,-100,260),FRotator::ZeroRotator);
-    if(CheckoutLight) { CheckoutLight->GetPointLightComponent()->SetMobility(EComponentMobility::Movable); CheckoutLight->GetPointLightComponent()->SetIntensity(2600); CheckoutLight->GetPointLightComponent()->SetAttenuationRadius(450); }
+    if(CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) { C->SetMobility(EComponentMobility::Movable); C->SetIntensity(2600); C->SetAttenuationRadius(450); } }
     SecurityCamera=GetWorld()->SpawnActor<ACameraActor>(FVector(690,-340,282),FRotator(-20,155,0));
     if(SecurityCamera) SecurityCamera->GetCameraComponent()->SetFieldOfView(85);
 }
@@ -93,7 +93,7 @@ void ANightShiftMode::StartPlay() {
             Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             if(auto* NewPawn=GetWorld()->SpawnActor<ANightShiftPawn>(PlayerStart,FRotator(0,180,0),Params)) PC->Possess(NewPawn);
         }
-        if(auto* P=PC->GetPawn()) { P->SetActorLocation(PlayerStart); P->SetActorRotation(FRotator(0,180,0)); }
+        if(APawn* P=PC->GetPawn()) { P->SetActorLocation(PlayerStart); P->SetActorRotation(FRotator(0,180,0)); }
         PC->SetControlRotation(FRotator(0,180,0));
         PC->SetInputMode(FInputModeGameOnly());
         PC->bShowMouseCursor=false;
@@ -116,7 +116,7 @@ void ANightShiftMode::ClearCustomer() {
     CustomerParts.Reset(); Products.Reset();
     if(IsValid(Duplicate.Get())) Duplicate->Destroy();
     Duplicate=nullptr;
-    if(CheckoutLight) CheckoutLight->GetPointLightComponent()->SetLightColor(FLinearColor::White);
+    if(CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) C->SetLightColor(FLinearColor::White); }
 }
 void ANightShiftMode::SpawnCustomer() {
     ClearCustomer();
@@ -125,14 +125,14 @@ void ANightShiftMode::SpawnCustomer() {
     Anomaly=SelectAnomaly();
     CustomerPos=Entrance;
     const auto Coat=Coats[Profile];
-    CustomerParts.Add(Shape(Entrance+FVector(0,0,108),FVector(.39,.50,.65),Coat,false));
-    CustomerParts.Add(Shape(Entrance+FVector(0,0,166),FVector(.30,.27,Anomaly==EShiftAnomaly::Head?.68:.31),FLinearColor(.62,.40,.29),false,true));
-    CustomerParts.Add(Shape(Entrance+FVector(0,-20,102),FVector(.17,.16,.66),Coat,false));
-    CustomerParts.Add(Shape(Entrance+FVector(0,20,102),FVector(.17,.16,.66),Coat,false));
-    CustomerParts.Add(Shape(Entrance+FVector(0,-20,62),FVector(.16,.15,Anomaly==EShiftAnomaly::Hand?.65:.17),FLinearColor(.62,.40,.29),false));
-    CustomerParts.Add(Shape(Entrance+FVector(0,20,62),FVector(.16,.15,.17),FLinearColor(.62,.40,.29),false));
-    CustomerParts.Add(Shape(Entrance+FVector(0,-12,37),FVector(.19,.18,.74),FLinearColor(.085,.09,.11),false));
-    CustomerParts.Add(Shape(Entrance+FVector(0,12,37),FVector(.19,.18,.74),FLinearColor(.085,.09,.11),false));
+    CustomerParts.Add(Shape(Entrance+FVector(0,0,108),FVector(.39f,.50f,.65f),Coat,false));
+    CustomerParts.Add(Shape(Entrance+FVector(0,0,166),FVector(.30f,.27f,Anomaly==EShiftAnomaly::Head?.68f:.31f),FLinearColor(.62f,.40f,.29f),false,true));
+    CustomerParts.Add(Shape(Entrance+FVector(0,-20,102),FVector(.17f,.16f,.66f),Coat,false));
+    CustomerParts.Add(Shape(Entrance+FVector(0,20,102),FVector(.17f,.16f,.66f),Coat,false));
+    CustomerParts.Add(Shape(Entrance+FVector(0,-20,62),FVector(.16f,.15f,Anomaly==EShiftAnomaly::Hand?.65f:.17f),FLinearColor(.62f,.40f,.29f),false));
+    CustomerParts.Add(Shape(Entrance+FVector(0,20,62),FVector(.16f,.15f,.17f),FLinearColor(.62f,.40f,.29f),false));
+    CustomerParts.Add(Shape(Entrance+FVector(0,-12,37),FVector(.19f,.18f,.74f),FLinearColor(.085f,.09f,.11f),false));
+    CustomerParts.Add(Shape(Entrance+FVector(0,12,37),FVector(.19f,.18f,.74f),FLinearColor(.085f,.09f,.11f),false));
     Phase=EShiftPhase::Arriving; Status=TEXT("A customer is entering.");
 }
 void ANightShiftMode::SetCustomerPosition(FVector Pos) {
@@ -148,11 +148,11 @@ void ANightShiftMode::EnterCheckout() {
     Status=TEXT("Inspect the customer and products. Make a decision.");
     for(int32 I=0;I<Required;++I) {
         const bool Bad=(I==0 && Anomaly==EShiftAnomaly::Product);
-        Products.Add(Shape(FVector(346,-35+I*29,130),FVector(.23,.24,Bad?.75:.27),Bad?FLinearColor(.72,.04,.04):FLinearColor(.16,.56,.25),false));
+        Products.Add(Shape(FVector(346,-35+I*29,130),FVector(.23f,.24f,Bad?.75f:.27f),Bad?FLinearColor(.72f,.04f,.04f):FLinearColor(.16f,.56f,.25f),false));
     }
-    if(Anomaly==EShiftAnomaly::Light && CheckoutLight) CheckoutLight->GetPointLightComponent()->SetLightColor(FLinearColor(1,.03,.03));
+    if(Anomaly==EShiftAnomaly::Light && CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) C->SetLightColor(FLinearColor(1,.03f,.03f)); }
     if(Anomaly==EShiftAnomaly::Duplicate || Anomaly==EShiftAnomaly::CCTV) {
-        Duplicate=Shape(FVector(-680,-330,90),FVector(.40,.50,1.8),FLinearColor(.12,.13,.14),false);
+        Duplicate=Shape(FVector(-680,-330,90),FVector(.40f,.50f,1.8f),FLinearColor(.12f,.13f,.14f),false);
         if(Duplicate && Anomaly==EShiftAnomaly::CCTV) Duplicate->SetActorHiddenInGame(!bCCTV);
     }
 }
