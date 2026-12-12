@@ -7,6 +7,8 @@ class AStaticMeshActor;
 class ACameraActor;
 class APointLight;
 class APawn;
+class ATextRenderActor;
+class USoundWaveProcedural;
 
 UCLASS()
 class NIGHTSHIFT_API ANightShiftMode : public AGameModeBase {
@@ -51,7 +53,21 @@ private:
     UPROPERTY() TObjectPtr<AStaticMeshActor> Duplicate;
     UPROPERTY() TObjectPtr<ACameraActor> SecurityCamera;
     UPROPERTY() TObjectPtr<APointLight> CheckoutLight;
+    UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> DoorLeft;
+    UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> DoorRight;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> ClockHourHand;
+    UPROPERTY() TObjectPtr<ATextRenderActor> ClockTime;
+    UPROPERTY() TObjectPtr<USoundWaveProcedural> EntryChime;
+    float DoorOpen = 0.f;
+    int32 DisplayedHour = -1;
+    bool bPassedEntrance = false;
+    bool bLeavingStore = false;
     void BuildStore();
+    void UpdateStore(float DeltaSeconds);
+    void PlayEntryChime();
+    void UpdateClock();
+    ATextRenderActor* Sign(FVector Position, FRotator Rotation, const FString& Text, float Size, FColor Color);
+    AStaticMeshActor* Cylinder(FVector Position, FVector Scale, FLinearColor Color, bool bCollision=false);
     void SpawnCustomer();
     void ClearCustomer();
     void MoveCustomer(FVector Target, float DeltaSeconds, EShiftPhase Next);

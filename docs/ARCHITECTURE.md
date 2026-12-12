@@ -19,3 +19,6 @@ Six consecutive correct decisions win. Wrong decisions reset the clock. First en
 4. Menus, localization, save data, soundscape, performance, playtesting, packaging and store release.
 
 No external LLM, tracking service, or internet dependency. Final narrative is not included in this public prototype.
+
+## 0.2 — Environment pass
+NightShiftStore.cpp owns the runtime set dressing, original fictional product packaging, road/parking/trees, point lights, proximity-driven sliding doors, synchronized analog wall clock, and a procedural two-tone entry chime. The entrance path now crosses the front door before shopping and again on departure. The glass panes use an engine translucent material if available, otherwise invisible collision with visible frames. All shapes and text remain provisional, not photorealistic assets. Sound, layout, collision, performance and clock readability need local UE 5.8 playtesting.

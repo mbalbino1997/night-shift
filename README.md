@@ -1,4 +1,4 @@
-# Night Shift — prototype 0.1
+# Night Shift — prototype 0.2
 
 Psychological horror in a late-night convenience store. Six correct customer decisions in a row are required to survive the shift.
 
@@ -26,3 +26,6 @@ WASD + mouse to walk/look. Stand near the checkout: E scans a product, F accepts
 
 ## Status
 Source-only vertical slice with primitive placeholder geometry, six recurring profiles, six anomaly categories, basic adaptive weighting, CCTV, procedural store, scan loop and win/reset rules. No final art, human animations, sound or packaging yet. Local Unreal compilation and runtime validation are still required. See docs/ARCHITECTURE.md. 
+
+## Environment pass 0.2
+New storefront with automatic sliding doors, roadside parking and trees, product packages and labels, refrigerated cases, wall clock and a synthesized entrance bell. Run with the same script. Primitive meshes remain placeholders for production assets.
