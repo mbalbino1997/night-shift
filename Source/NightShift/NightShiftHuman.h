@@ -18,9 +18,21 @@ public:
               bool Reaching, FVector ReachWorld, bool Holding,
               bool HeadAnomaly, bool HandAnomaly, float IdleTime);
     FVector PalmWorld(int32 Side) const;
+    void SetBlinkSuppressed(bool bSuppress) { bBlinkSuppressed=bSuppress; }
     void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill);
 private:
     float SmoothedLook=0.f, SmoothedTilt=0.f;
+    float BlinkStart=2.1f, BlinkDuration=.19f;
+    bool bBlinkSuppressed=false;
+    FRandomStream FaceRandom;
+    int32 UpperLid[2]={INDEX_NONE,INDEX_NONE}, LowerLid[2]={INDEX_NONE,INDEX_NONE};
+    int32 Brow[2]={INDEX_NONE,INDEX_NONE}, Eye[2]={INDEX_NONE,INDEX_NONE};
+    int32 Thumb[2]={INDEX_NONE,INDEX_NONE};
+    float HandBlend[2]={0.f,0.f};
+    FVector HandGoal[2]={FVector::ZeroVector,FVector::ZeroVector};
+    float ReachBlend=0.f;
+    void PoseFace(float Time,int32 Profile,bool CheckingPhone,bool WaitingAtTill);
+    void OffsetBone(int32 Bone,FVector Delta);
     int32 Spine=INDEX_NONE, Pelvis=INDEX_NONE;
     int32 Finger[2]={INDEX_NONE,INDEX_NONE};
     UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;

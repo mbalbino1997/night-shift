@@ -11,7 +11,8 @@ bool ANightShiftMode::WalkTo(FVector Target,float DT,float Speed) {
     const double Distance=Offset.Size2D();
     if(Distance<1.5) { CustomerPos=Target; MoveSpeed=0; return true; }
     // Accelerate and brake, rather than snapping to a constant walk speed.
-    const float Desired=FMath::Min(Speed,static_cast<float>(FMath::Sqrt(2.0*260.0*Distance)));
+    const float Uneven=Profile==0 && Speed<250.f?1.f+.095f*FMath::Sin(HumanIdleTime*3.1f)+.04f*FMath::Sin(HumanIdleTime*5.2f):1.f;
+    const float Desired=FMath::Min(Speed*Uneven,static_cast<float>(FMath::Sqrt(2.0*260.0*Distance)));
     MoveSpeed=FMath::FInterpConstantTo(MoveSpeed,Desired,DT,250.f);
     const double Step=FMath::Min(Distance,static_cast<double>(MoveSpeed)*DT);
     if(Step>=Distance-1.0) { SetCustomerPosition(Target); MoveSpeed=0; return true; }
@@ -46,15 +47,15 @@ void ANightShiftMode::TickRoutine(float DT) {
     if(Profile==2) {
         // The businessman makes one recognizable loop around the central gondola.
         const FVector Stops[]={FVector(-535,45,0),FVector(-535,275,0),FVector(222,275,0),FVector(222,35,0),FVector(-175,35,0)};
-        if(RoutineStep<5){if(WalkTo(Stops[RoutineStep],DT,118.f))Advance();return;}
+        if(RoutineStep<5){if(WalkTo(Stops[RoutineStep],DT,102.f))Advance();return;}
         if(RoutineStep==5) {
             CustomerYaw=0; RoutineTime+=DT;
             const float T=RoutineTime;
             const float Raise=FMath::SmoothStep(0.f,.75f,T)*(1.f-FMath::SmoothStep(4.5f,5.25f,T));
             bPhoneVisible=T>.15f && T<5.12f;
             bReaching=true; ActiveHand=1;
-            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(8,24,84),FVector(30,14,132),Raise));
-            LeftHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(8,-24,84),FVector(33,8,132+FMath::Sin(T*6.f)*2.3),Raise));
+            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(5,25,85),FVector(29,20,128),Raise));
+            // One-handed use: left arm remains relaxed. Right thumb scrolls.
             bLookAtTarget=true; GazeTarget=RightHandTarget+FVector(0,0,4);
             Status=TEXT("The customer is checking his phone.");
             if(T>=5.3f){bPhoneVisible=false;bReaching=false;Advance();}
@@ -64,7 +65,7 @@ void ANightShiftMode::TickRoutine(float DT) {
     }
     if(Profile==3) {
         // The older woman stops just inside, surveys the room, then studies the clock.
-        if(RoutineStep==0){if(WalkTo(FVector(-575,-180,0),DT,82.f))Advance();return;}
+        if(RoutineStep==0){if(WalkTo(FVector(-575,-180,0),DT,68.f))Advance();return;}
         if(RoutineStep==1){
             CustomerYaw=0; RoutineTime+=DT;
             const double A=FMath::Sin(RoutineTime*1.35)*.95;
@@ -72,7 +73,7 @@ void ANightShiftMode::TickRoutine(float DT) {
             bLookAtTarget=true; Status=TEXT("The customer looks around the store.");
             if(RoutineTime>3.1f)Advance();return;
         }
-        if(RoutineStep==2){if(WalkTo(FVector(-545,10,0),DT,78.f))Advance();return;}
+        if(RoutineStep==2){if(WalkTo(FVector(-545,10,0),DT,64.f))Advance();return;}
         if(RoutineStep==3){
             Face(FVector(-780,10,261));
             Status=TEXT("The customer is looking at the wall clock.");
@@ -91,8 +92,8 @@ void ANightShiftMode::UpdatePhone(){
     for(AStaticMeshActor* P:{Phone.Get(),PhoneScreen.Get(),PhoneScroll.Get()})if(P)P->SetActorHiddenInGame(!bPhoneVisible);
     if(!bPhoneVisible)return;
     const FVector Palm=Human?Human->PalmWorld(1):RightHandTarget;
-    const FRotator R(0,VisualYaw-90,-24);
-    const FVector Center=Palm+R.RotateVector(FVector(0,0,3.8));
+    const FRotator R(0,VisualYaw-90,-18);
+    const FVector Center=Palm+R.RotateVector(FVector(0,0,3.2));
     Phone->SetActorLocationAndRotation(Center,R);
     if(PhoneScreen)PhoneScreen->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.7,0)),R);
     if(PhoneScroll)PhoneScroll->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.95,3.4-FMath::Fmod(RoutineTime*3.1f,6.8f))),R);

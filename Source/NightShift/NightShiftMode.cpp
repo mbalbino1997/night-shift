@@ -123,7 +123,11 @@ void ANightShiftMode::SpawnCustomer() {
     HumanIdleTime=0;
     Human=GetWorld()->SpawnActor<ANightShiftHuman>(Entrance,FRotator::ZeroRotator);
     if(Human && Human->Init(Profile)) {
-        for(const auto& Part:CustomerParts) if(IsValid(Part.Get())) Part->SetActorHiddenInGame(true);
+        for(const auto& Part:CustomerParts) if(IsValid(Part.Get())) {
+            Part->SetActorHiddenInGame(true);
+            Part->GetStaticMeshComponent()->SetCastShadow(false);
+            Part->GetStaticMeshComponent()->SetVisibility(false,true);
+        }
     } else {
         if(Human) Human->Destroy();
         Human=nullptr;
@@ -166,7 +170,7 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Arriving:
         if(!bPassedEntrance) {
             const double OldX=CustomerPos.X;
-            WalkTo(DoorInside,DT,Profile==3?90.f:Profile==0?185.f:125.f);
+            WalkTo(DoorInside,DT,Profile==3?68.f:Profile==0?175.f:102.f);
             if(OldX < -800.0 && CustomerPos.X >= -800.0) PlayEntryChime();
             if(FVector::DistSquared(CustomerPos,DoorInside)<4.f) bPassedEntrance=true;
         } else { Phase=EShiftPhase::Routine; PhaseTime=0; ClearRoute(); }
@@ -178,11 +182,11 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Collecting: TickCollecting(DT); break;
     case EShiftPhase::Departing:
         if(!bLeavingStore) {
-            WalkAislesTo(DoorInside,DT,bRunWithoutPay&&bTakingGoods?285.f:Profile==3?90.f:Profile==0?185.f:125.f);
+            WalkAislesTo(DoorInside,DT,bRunWithoutPay&&bTakingGoods?285.f:Profile==3?68.f:Profile==0?175.f:102.f);
             if(FVector::DistSquared(CustomerPos,DoorInside)<4.f) { bLeavingStore=true; ClearRoute(); }
             break;
         }
-        WalkTo(Entrance,DT,bRunWithoutPay&&bTakingGoods?285.f:Profile==3?90.f:Profile==0?185.f:125.f);
+        WalkTo(Entrance,DT,bRunWithoutPay&&bTakingGoods?285.f:Profile==3?68.f:Profile==0?175.f:102.f);
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
             // Refused customers leave their groceries behind until the loop resets.
             if(!bTakingGoods) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }

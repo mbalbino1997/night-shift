@@ -34,3 +34,6 @@ Temporarily disables anomalies. Three deterministic profiles, two items each. Ad
 
 ## 0.6 — Routine controller
 NightShiftRoutine implements fixed waypoints, pauses, gaze, phone prop and central aisle routing. The payment decision and whether the customer physically takes goods are independent. A deterministic every-third-visit departure variant does not enter anomaly scoring. Runtime skeletal animation is procedural and requires local playtesting.
+
+## 0.7 — Character pose polish
+One-handed phone with thumb motion; lateral arm target limits, outward elbow poles and eased wrist targets. Asymmetric older-woman gait, upright businessman and nervous hurried regular. Checkout clearance, separated handoff slots and elevated transfer arcs reduce clipping. Facial bone discovery and independent blink scheduler, mild brow and eye movement, plus SetBlinkSuppressed for future anomalies. If imported models lack matching facial bones, log a warning; verify closure and skin weights in-engine before enabling no-blink anomalies. Procedural animation is not motion capture.
