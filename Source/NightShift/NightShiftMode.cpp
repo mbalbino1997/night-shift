@@ -1,6 +1,7 @@
 #include "NightShiftMode.h"
 #include "NightShiftPawn.h"
 #include "NightShiftHUD.h"
+#include "NightShiftProduct.h"
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -70,7 +71,7 @@ EShiftAnomaly ANightShiftMode::SelectAnomaly() {
 }
 void ANightShiftMode::ClearCustomer() {
     for(const auto& A:CustomerParts) if(IsValid(A.Get())) A->Destroy();
-    for(const auto& A:Products) if(IsValid(A.Get())) A->Destroy();
+    ResetStock();
     CustomerParts.Reset(); Products.Reset();
     if(IsValid(Duplicate.Get())) Duplicate->Destroy();
     Duplicate=nullptr;
@@ -81,6 +82,8 @@ void ANightShiftMode::SpawnCustomer() {
     Profile=Rules.Hour%6;
     Required=2+(Profile%2); Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
     Anomaly=SelectAnomaly();
+    PlanShopping();
+    ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false;
     CustomerPos=Entrance;
     const auto Coat=Coats[Profile];
     CustomerParts.Add(Shape(Entrance+FVector(0,0,108),FVector(.39f,.50f,.65f),Coat,false));
@@ -91,11 +94,15 @@ void ANightShiftMode::SpawnCustomer() {
     CustomerParts.Add(Shape(Entrance+FVector(0,20,62),FVector(.16f,.15f,.17f),FLinearColor(.62f,.40f,.29f),false));
     CustomerParts.Add(Shape(Entrance+FVector(0,-12,37),FVector(.19f,.18f,.74f),FLinearColor(.085f,.09f,.11f),false));
     CustomerParts.Add(Shape(Entrance+FVector(0,12,37),FVector(.19f,.18f,.74f),FLinearColor(.085f,.09f,.11f),false));
+    CustomerParts.Add(Shape(Entrance,FVector(.15f,.15f,.30f),Coat,false)); // right forearm
+    CustomerParts.Add(Shape(Entrance,FVector(.15f,.15f,.30f),Coat,false)); // left forearm
+    CustomerParts.Add(Shape(Entrance+FVector(0,0,145),FVector(.16f,.16f,.20f),FLinearColor(.62f,.40f,.29f),false));
+    PoseCustomer(0.f,false);
     Phase=EShiftPhase::Arriving; Status=TEXT("A customer is approaching the store.");
 }
 void ANightShiftMode::SetCustomerPosition(FVector Pos) {
     const FVector Offset=Pos-CustomerPos;
-    for(const auto& A:CustomerParts) if(IsValid(A.Get())) A->AddActorWorldOffset(Offset);
+    if(Offset.SizeSquared2D()>0.01) CustomerYaw=Offset.Rotation().Yaw;
     CustomerPos=Pos;
 }
 void ANightShiftMode::MoveCustomer(FVector Target,float DT,EShiftPhase Next) {
@@ -104,10 +111,6 @@ void ANightShiftMode::MoveCustomer(FVector Target,float DT,EShiftPhase Next) {
 }
 void ANightShiftMode::EnterCheckout() {
     Status=TEXT("Inspect the customer and products. Make a decision.");
-    for(int32 I=0;I<Required;++I) {
-        const bool Bad=(I==0 && Anomaly==EShiftAnomaly::Product);
-        Products.Add(Shape(FVector(346,-35+I*29,130),FVector(.23f,.24f,Bad?.75f:.27f),Bad?FLinearColor(.72f,.04f,.04f):FLinearColor(.16f,.56f,.25f),false));
-    }
     if(Anomaly==EShiftAnomaly::Light && CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) C->SetLightColor(FLinearColor(1,.03f,.03f)); }
     if(Anomaly==EShiftAnomaly::Duplicate || Anomaly==EShiftAnomaly::CCTV) {
         Duplicate=Shape(FVector(-680,-330,90),FVector(.40f,.50f,1.8f),FLinearColor(.12f,.13f,.14f),false);
@@ -117,6 +120,7 @@ void ANightShiftMode::EnterCheckout() {
 void ANightShiftMode::Tick(float DT) {
     Super::Tick(DT); PhaseTime+=DT; if(bCCTV) CCTVSeconds+=DT;
     UpdateStore(DT);
+    const FVector PreviousPosition=CustomerPos;
     switch(Phase) {
     case EShiftPhase::Arriving:
         if(!bPassedEntrance) {
@@ -126,7 +130,8 @@ void ANightShiftMode::Tick(float DT) {
             if(FVector::DistSquared(CustomerPos,DoorInside)<4.f) bPassedEntrance=true;
         } else MoveCustomer(ShelfStop,DT,EShiftPhase::Shopping);
         break;
-    case EShiftPhase::Shopping: if(PhaseTime>1.3f) MoveCustomer(Till,DT,EShiftPhase::Checkout); break;
+    case EShiftPhase::Shopping: TickShopping(DT); break;
+    case EShiftPhase::Unloading: TickUnloading(DT); break;
     case EShiftPhase::Departing:
         if(!bLeavingStore) {
             SetCustomerPosition(FMath::VInterpConstantTo(CustomerPos,DoorInside,DT,220.f));
@@ -142,6 +147,7 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Resetting: if(PhaseTime>2.2f) SpawnCustomer(); break;
     default: break;
     }
+    if(!CustomerParts.IsEmpty()) PoseCustomer(DT,FVector::DistSquared2D(PreviousPosition,CustomerPos)>0.01);
 }
 bool ANightShiftMode::AtCounter(APawn* P) const {
     return P && !bCCTV && FVector::Dist2D(P->GetActorLocation(),PlayerStart)<245.f;
@@ -156,7 +162,7 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
     bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
-    if(bCorrect) { Status=bReject?TEXT("Correct. Customer rejected."):TEXT("Payment accepted."); Phase=EShiftPhase::Departing; }
+    if(bCorrect) { bReaching=false; Status=bReject?TEXT("Correct. Customer rejected."):TEXT("Payment accepted."); Phase=EShiftPhase::Departing; }
     else { Status=TEXT("WRONG DECISION. The clock resets."); ClearCustomer(); Phase=EShiftPhase::Resetting; }
 }
 void ANightShiftMode::ToggleCCTV() {

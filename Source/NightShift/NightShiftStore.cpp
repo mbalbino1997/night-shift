@@ -1,4 +1,5 @@
 #include "NightShiftMode.h"
+#include "NightShiftProduct.h"
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -159,34 +160,10 @@ void ANightShiftMode::BuildStore() {
         if(A) A->GetStaticMeshComponent()->SetVisibility(false);
     }
     // Gondola shelves: cream shelving, price strips, recognizable original brand names.
-    struct FPack { const TCHAR* Name; FLinearColor Color; float W,H; bool Round; };
-    const FPack Packs[]={
-        {TEXT("RIDGE CHIPS"),FLinearColor(.75f,.26f,.04f),23,32,false},
-        {TEXT("CORN CRUNCH"),FLinearColor(.76f,.62f,.10f),23,30,false},
-        {TEXT("TRAIL MIX"),FLinearColor(.20f,.38f,.16f),17,23,false},
-        {TEXT("OAT BITES"),FLinearColor(.46f,.19f,.09f),19,19,false},
-        {TEXT("CEREAL"),FLinearColor(.69f,.12f,.09f),23,35,false},
-        {TEXT("MAC & CHEESE"),FLinearColor(.12f,.31f,.68f),22,25,false},
-        {TEXT("TOMATO SOUP"),FLinearColor(.64f,.08f,.055f),15,17,true},
-        {TEXT("NOODLES"),FLinearColor(.77f,.58f,.12f),17,16,true},
-        {TEXT("SODA"),FLinearColor(.60f,.07f,.06f),12,20,true},
-        {TEXT("WATER"),FLinearColor(.16f,.48f,.65f),12,29,true},
-        {TEXT("LEMON FIZZ"),FLinearColor(.20f,.55f,.13f),12,20,true},
-        {TEXT("COLD BREW"),FLinearColor(.28f,.16f,.09f),14,24,true},
-        {TEXT("DISH SOAP"),FLinearColor(.13f,.48f,.36f),14,30,true},
-        {TEXT("TISSUES"),FLinearColor(.59f,.70f,.68f),24,21,false},
-        {TEXT("COOKIES"),FLinearColor(.36f,.22f,.11f),22,18,false},
-        {TEXT("CRACKERS"),FLinearColor(.68f,.44f,.14f),19,25,false}
-    };
-    auto Pack=[&](const FPack& P,FVector Base,int Side,bool Label) {
-        const FVector Center=Base+FVector(0,0,P.H*.5);
-        const FVector Scale(P.W/100.0, P.W/100.0, P.H/100.0);
-        if(P.Round) Cy(Center,Scale,P.Color); else B(Center,Scale,P.Color,false);
-        // Paper labels and cap/seal band, visible from the aisle.
-        const double FaceY=Base.Y+Side*(P.W*.5+.7);
-        B(FVector(Base.X,FaceY,Base.Z+P.H*.54),FVector(P.W*.008,.009,P.H*.0038),White,false);
-        if(P.Round) Cy(Base+FVector(0,0,P.H+.9),FVector(P.W*.0092,P.W*.0092,.018),Steel);
-        if(Label) Sign(FVector(Base.X,FaceY+Side*.7,Base.Z+P.H*.54),FRotator(0,Side*90,0),P.Name,2.6f,FColor(36,38,34));
+    // Real product proportions and original wraparound printed textures.
+    const int ShelfTypes[2][4][7]={
+        {{0,0,1,1,2,3,24},{4,4,5,5,6,11,11},{7,7,8,8,9,9,10},{0,1,2,3,4,5,24}},
+        {{6,6,7,7,8,9,10},{4,5,11,11,10,10,6},{0,1,2,3,8,9,24},{7,7,4,5,3,2,24}}
     };
     for(int Aisle=0;Aisle<2;++Aisle) {
         const int Y=Aisle==0?185:375;
@@ -201,10 +178,10 @@ void ANightShiftMode::BuildStore() {
             for(int Side : {-1,1}) {
                 B(FVector(-145,Y+Side*38,Z+2),FVector(5.6,.022,.055),Steel,false);
                 for(int Group=0;Group<7;++Group) {
-                    const int Index=(Aisle*8+Level*2+Group/2+(Side>0?1:0))%16;
-                    const FPack& P=Packs[Index];
+                    const int Type=ShelfTypes[Aisle][Level][Group];
                     for(int J=0;J<3;++J) {
-                        Pack(P,FVector(-400+Group*77+J*24,Y+Side*22,Z+3),Side,J==1);
+                        const FVector Base(-400+Group*77+J*24,Y+Side*22,Z+3);
+                        AddStock(Type,Base,Side*90.f,FVector(Base.X,Y+Side*100,0),Aisle==0 && Side==-1 && J==1 && Level>=1);
                     }
                     if(Level==2) Sign(FVector(-377+Group*77,Y+Side*40,Z+1),FRotator(0,Side*90,0),TEXT("$2.49"),3.2f,FColor(230,230,215));
                 }
@@ -222,10 +199,17 @@ void ANightShiftMode::BuildStore() {
         for(int L=0;L<4;++L) {
             const int Z=29+L*44;
             B(FVector(X,-445,Z),FVector(1.55,.76,.035),White);
-            for(int J=0;J<9;++J) Pack(Packs[8+(I+L)%4],FVector(X-68+J*17,-423,Z+2),1,J%3==1);
+            const int ColdTypes[6][4]={{12,13,14,25},{15,15,26,26},{16,16,17,17},{18,18,19,19},{20,21,23,19},{22,22,27,17}};
+            const int Type=ColdTypes[I][L];
+            const int Count=(Type==21?6:Type==20||Type==16||Type==18?8:12);
+            const double Gap=140.0/Count;
+            for(int J=0;J<Count;++J) {
+                const FVector Base(X-70+Gap*(J+.5),-423,Z+2);
+                AddStock(Type,Base,90.f,FVector(Base.X,-305,0),J==Count/2 && L>=1);
+            }
         }
-        Sign(FVector(X,-397,209),FRotator(0,90,0),I<3?TEXT("COLD DRINKS"):TEXT("ICE COLD"),9,FColor(220,230,222));
-        Lamp(FVector(X,-402,180),360,180,FLinearColor(.82f,.92f,1.f));
+        Sign(FVector(X,-397,209),FRotator(0,90,0),I<2?TEXT("COLD DRINKS"):I<4?TEXT("DAIRY & JUICE"):TEXT("FRESH & CHILLED"),9,FColor(220,230,222));
+        Lamp(FVector(X,-395,180),550,210,FLinearColor(.82f,.92f,1.f));
     }
     // Checkout: laminate counter, scanner window, card terminal, candy rack and notices.
     B(FVector(375,-100,52),FVector(.95,2.5,1.04),FLinearColor(.46f,.37f,.24f));
@@ -240,7 +224,7 @@ void ANightShiftMode::BuildStore() {
     B(FVector(424,0,116),FVector(.24,.24,.055),Steel,false);
     Cy(FVector(424,0,122),FVector(.17,.17,.08),Red);
     Sign(FVector(427,0,138),FRotator(0,0,0),TEXT("ALARM"),5,FColor(210,55,45));
-    for(int J=0;J<6;++J) B(FVector(348,-216+J*8,113),FVector(.12,.055,.035),Packs[J].Color,false);
+    for(int J=0;J<4;++J) AddStock(J%2?3:2,FVector(348,-217+J*11,113),0.f,FVector::ZeroVector,false);
     Sign(FVector(792,-100,220),FRotator(0,180,0),TEXT("THANK YOU FOR SHOPPING"),15,FColor(64,67,61));
     Sign(FVector(792,95,165),FRotator(0,180,0),TEXT("NO CASH BACK  /  ID REQUIRED"),9,FColor(65,65,58));
     // Analog clock facing the cashier, plus a small physical hour readout.

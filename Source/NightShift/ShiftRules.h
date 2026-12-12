@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 
 // Pure rules kept separate from rendering and NPC movement.
-enum class EShiftPhase : uint8 { Arriving, Shopping, Checkout, Departing, Resetting, Won };
+enum class EShiftPhase : uint8 { Arriving, Shopping, Unloading, Checkout, Departing, Resetting, Won };
 enum class EShiftAnomaly : uint8 { None, Head, Hand, Product, CCTV, Light, Duplicate };
 
 struct FShiftRules {

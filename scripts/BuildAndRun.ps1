@@ -1,4 +1,4 @@
-param([string]$UE = $env:UE_ROOT, [switch]$BuildOnly, [switch]$Editor)
+param([string]$UE = $env:UE_ROOT, [switch]$BuildOnly, [switch]$Editor, [switch]$RegenerateArt)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Project = Join-Path $Root 'NightShift.uproject'
@@ -17,6 +17,24 @@ if (!(Test-Path $Build) -or !(Test-Path $Exe)) { throw "Invalid Unreal directory
 & $Build NightShiftEditor Win64 Development "-Project=$Project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Unreal build failed ($LASTEXITCODE)" }
 if (!$BuildOnly) {
+    $Art = Join-Path $Root 'Saved\ProductArt'
+    $Stamp = Join-Path $Art 'build.sha'
+    $Inputs = @('art\ProductCatalog.json','scripts\GenerateProductArt.ps1','scripts\ImportProductArt.py')
+    $Fingerprint = ($Inputs | ForEach-Object { (Get-FileHash (Join-Path $Root $_)).Hash }) -join ':'
+    $MaterialDir = Join-Path $Root 'Content\GeneratedProducts'
+    $Expected = (Get-Content (Join-Path $Root 'art\ProductCatalog.json') -Raw | ConvertFrom-Json)
+    $Missing = @($Expected | Where-Object { !(Test-Path (Join-Path $MaterialDir ('M_'+$_.id+'.uasset'))) })
+    if ($RegenerateArt -or $Missing.Count -gt 0 -or !(Test-Path $Stamp) -or (Get-Content $Stamp -Raw).Trim() -ne $Fingerprint) {
+        & (Join-Path $PSScriptRoot 'GenerateProductArt.ps1') -Root $Root
+        $Ready = Join-Path $Art 'ready.txt'
+        Remove-Item $Ready -ErrorAction SilentlyContinue
+        $Cmd = Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+        $Py = Join-Path $PSScriptRoot 'ImportProductArt.py'
+        $Args = '"' + $Project + '" -run=pythonscript -script="' + $Py + '" -unattended -nop4 -nosplash -stdout -FullStdOutLogOutput'
+        $Proc = Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+        if ($Proc.ExitCode -ne 0 -or !(Test-Path $Ready)) { throw 'Product asset import failed; inspect Saved\Logs\NightShift.log.' }
+        $Fingerprint | Set-Content $Stamp
+    }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }
     else { & $Exe $Project '/Engine/Maps/Entry' -game -windowed -ResX=1280 -ResY=720 -log }
 }

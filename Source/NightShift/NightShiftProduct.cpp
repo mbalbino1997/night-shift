@@ -1,0 +1,132 @@
+#include "NightShiftProduct.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/Engine.h"
+
+namespace {
+const FPackDefinition Catalog[]={
+    {TEXT("chips"), EPackShape::Bag, 18.00f, 6.00f, 25.00f},
+    {TEXT("pretzel"), EPackShape::Bag, 16.00f, 6.00f, 22.00f},
+    {TEXT("gummies"), EPackShape::Bag, 12.00f, 4.00f, 16.00f},
+    {TEXT("chocolate"), EPackShape::Bar, 6.00f, 2.00f, 14.00f},
+    {TEXT("ramen"), EPackShape::Pillow, 15.00f, 5.00f, 12.00f},
+    {TEXT("cupnoodle"), EPackShape::Cup, 10.00f, 10.00f, 12.00f},
+    {TEXT("pasta"), EPackShape::Box, 8.00f, 5.00f, 23.00f},
+    {TEXT("cereal"), EPackShape::Box, 19.00f, 6.00f, 28.00f},
+    {TEXT("cookies"), EPackShape::Bag, 15.00f, 6.00f, 20.00f},
+    {TEXT("crackers"), EPackShape::Box, 13.00f, 6.00f, 20.00f},
+    {TEXT("soup"), EPackShape::Can, 7.50f, 7.50f, 11.00f},
+    {TEXT("mac"), EPackShape::Box, 11.00f, 5.00f, 18.00f},
+    {TEXT("cola"), EPackShape::Can, 6.60f, 6.60f, 12.20f},
+    {TEXT("diet"), EPackShape::Can, 6.60f, 6.60f, 12.20f},
+    {TEXT("energy"), EPackShape::Can, 6.00f, 6.00f, 16.00f},
+    {TEXT("water"), EPackShape::Bottle, 6.50f, 6.50f, 21.00f},
+    {TEXT("milk"), EPackShape::Carton, 9.00f, 9.00f, 23.00f},
+    {TEXT("chocmilk"), EPackShape::Bottle, 7.00f, 7.00f, 17.00f},
+    {TEXT("juice"), EPackShape::Carton, 9.00f, 7.00f, 21.00f},
+    {TEXT("yogurt"), EPackShape::Cup, 8.00f, 8.00f, 7.00f},
+    {TEXT("sandwich"), EPackShape::Wedge, 13.00f, 6.00f, 14.00f},
+    {TEXT("eggs"), EPackShape::Box, 18.00f, 11.00f, 7.00f},
+    {TEXT("coffee"), EPackShape::Bottle, 7.00f, 7.00f, 19.00f},
+    {TEXT("cheese"), EPackShape::Pillow, 13.00f, 3.00f, 14.00f},
+    {TEXT("jerky"), EPackShape::Bag, 13.00f, 4.00f, 20.00f},
+    {TEXT("lemon"), EPackShape::Can, 6.60f, 6.60f, 12.20f},
+    {TEXT("sports"), EPackShape::Bottle, 7.00f, 7.00f, 22.00f},
+    {TEXT("icecream"), EPackShape::Cup, 10.00f, 10.00f, 11.00f},
+};
+struct FRing { double Z, X, Y, Exponent; };
+double PowSigned(double V,double E){ return FMath::Sign(V)*FMath::Pow(FMath::Abs(V),E); }
+}
+ANightShiftProduct::ANightShiftProduct() {
+    Mesh=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Package"));
+    SetRootComponent(Mesh);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetCastShadow(false);
+    PrimaryActorTick.bCanEverTick=false;
+}
+const FPackDefinition& ANightShiftProduct::Definition(int32 T) {
+    return Catalog[FMath::Clamp(T,0,static_cast<int32>(UE_ARRAY_COUNT(Catalog))-1)];
+}
+void ANightShiftProduct::Init(int32 InType,FVector Base,float Yaw,FVector Stand,bool bSelectable) {
+    Type=InType; StandingSpot=Stand; bPickable=bSelectable;
+    SetActorLocationAndRotation(Base,FRotator(0,Yaw,0));
+    ShelfTransform=GetActorTransform();
+    BuildMesh();
+}
+void ANightShiftProduct::Restore() {
+    bTaken=false; SetActorTransform(ShelfTransform); SetActorHiddenInGame(false);
+    Mesh->SetCastShadow(false);
+}
+void ANightShiftProduct::MarkAnomaly(bool bBad) {
+    SetActorScale3D(bBad?FVector(1,1,1.65):FVector::OneVector);
+}
+FVector ANightShiftProduct::GripPoint() const {
+    return GetActorLocation()+FVector(0,0,Definition(Type).Height*.48*GetActorScale3D().Z);
+}
+void ANightShiftProduct::BuildMesh() {
+    const auto& P=Definition(Type);
+    TArray<FRing> Rings;
+    auto R=[&](double Z,double X,double Y,double E){Rings.Add({Z*P.Height,X*P.Depth*.5,Y*P.Width*.5,E});};
+    switch(P.Shape) {
+    case EPackShape::Bag:
+        R(0,.18,.91,.46); R(.035,.27,.98,.44); R(.10,.82,.93,.62); R(.30,1,1,.65); R(.65,.94,1,.62); R(.90,.73,.92,.6); R(.96,.22,.98,.45); R(1,.17,.94,.45); break;
+    case EPackShape::Pillow:
+        R(0,.25,.95,.45); R(.08,.72,1,.55); R(.40,1,.97,.65); R(.72,.93,.98,.65); R(.92,.66,1,.55); R(1,.22,.95,.45); break;
+    case EPackShape::Can:
+        R(0,.84,.84,1); R(.025,.93,.93,1); R(.07,1,1,1); R(.91,1,1,1); R(.96,.87,.87,1); R(.99,.88,.88,1); R(1,.82,.82,1); break;
+    case EPackShape::Bottle:
+        R(0,.82,.82,1); R(.04,.97,.97,1); R(.12,1,1,1); R(.18,.95,.95,1); R(.55,.95,.95,1); R(.70,1,1,1); R(.82,.72,.72,1); R(.89,.38,.38,1); R(.92,.36,.36,1); R(.93,.47,.47,1); R(1,.47,.47,1); break;
+    case EPackShape::Cup:
+        R(0,.65,.65,1); R(.06,.68,.68,1); R(.88,.95,.95,1); R(.91,1,1,1); R(.98,1,1,1); R(1,.95,.95,1); break;
+    case EPackShape::Carton:
+        R(0,.97,.97,.13); R(.025,1,1,.13); R(.78,1,1,.13); R(.81,.98,.98,.13); R(.94,.12,.98,.13); R(1,.12,.98,.13); break;
+    case EPackShape::Wedge:
+        R(0,1,1,.14); R(.08,1,1,.14); R(.90,.9,.13,.14); R(1,.85,.05,.14); break;
+    default:
+        R(0,.91,.93,.16); R(.025,1,1,.13); R(.975,1,1,.13); R(1,.91,.93,.16); break;
+    }
+    const int N=32;
+    TArray<FVector> V,Normals;
+    TArray<FVector2D> UV,EmptyUV;
+    TArray<int32> Tri;
+    TArray<FLinearColor> Colors;
+    TArray<FProcMeshTangent> Tangents;
+    for(int K=0;K<Rings.Num();++K) {
+        const auto& Q=Rings[K];
+        for(int I=0;I<=N;++I) {
+            const double U=static_cast<double>(I)/N;
+            const double A=PI+2.0*PI*U;
+            const double X=Q.X*PowSigned(FMath::Cos(A),Q.Exponent);
+            const double Y=Q.Y*PowSigned(FMath::Sin(A),Q.Exponent);
+            V.Add(FVector(X,Y,Q.Z));
+            // Smooth curved sides; flatter face normals on cartons and boxes.
+            const double C=FMath::Cos(A), S=FMath::Sin(A);
+            FVector Normal(PowSigned(C,2.0-Q.Exponent)/FMath::Max(Q.X,.01),PowSigned(S,2.0-Q.Exponent)/FMath::Max(Q.Y,.01),0);
+            Normal.Normalize(); Normals.Add(Normal);
+            UV.Add(FVector2D(U,1.0-Q.Z/P.Height)); Colors.Add(FLinearColor::White);
+            Tangents.Add(FProcMeshTangent(-Normal.Y,Normal.X,0));
+        }
+    }
+    for(int K=0;K<Rings.Num()-1;++K) for(int I=0;I<N;++I) {
+        const int A=K*(N+1)+I,B=A+1,C=A+N+1,D=C+1;
+        Tri.Append({A,C,B,B,C,D});
+    }
+    // Closed top and bottom; map to the matching top/bottom band of the printed wrap.
+    for(int Side=0;Side<2;++Side) {
+        const int Ring=Side?Rings.Num()-1:0;
+        const int Center=V.Num();
+        V.Add(FVector(0,0,Rings[Ring].Z)); Normals.Add(Side?FVector::UpVector:-FVector::UpVector);
+        UV.Add(FVector2D(.5,Side?.012:.988)); Colors.Add(FLinearColor::White); Tangents.Add(FProcMeshTangent(1,0,0));
+        const int First=V.Num();
+        for(int I=0;I<=N;++I) {
+            V.Add(V[Ring*(N+1)+I]); Normals.Add(Side?FVector::UpVector:-FVector::UpVector);
+            UV.Add(FVector2D(static_cast<double>(I)/N,Side?.02:.98)); Colors.Add(FLinearColor::White); Tangents.Add(FProcMeshTangent(1,0,0));
+        }
+        for(int I=0;I<N;++I) { if(Side) Tri.Append({Center,First+I+1,First+I}); else Tri.Append({Center,First+I,First+I+1}); }
+    }
+    Mesh->CreateMeshSection_LinearColor(0,V,Tri,Normals,UV,EmptyUV,EmptyUV,EmptyUV,Colors,Tangents,false,false);
+    const FString Name=FString::Printf(TEXT("M_%s"),P.Id);
+    const FString Path=FString::Printf(TEXT("/Game/GeneratedProducts/%s.%s"),*Name,*Name);
+    if(auto* Mat=LoadObject<UMaterialInterface>(nullptr,*Path)) Mesh->SetMaterial(0,Mat);
+    else UE_LOG(LogTemp,Error,TEXT("Missing generated product material %s. Run BuildAndRun.ps1."),*Path);
+}

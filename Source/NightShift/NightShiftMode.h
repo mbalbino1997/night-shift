@@ -9,6 +9,7 @@ class APointLight;
 class APawn;
 class ATextRenderActor;
 class USoundWaveProcedural;
+class ANightShiftProduct;
 
 UCLASS()
 class NIGHTSHIFT_API ANightShiftMode : public AGameModeBase {
@@ -48,7 +49,23 @@ private:
     FVector CustomerPos;
     FString Status;
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> CustomerParts;
-    UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> Products;
+    UPROPERTY() TArray<TObjectPtr<ANightShiftProduct>> Stock;
+    UPROPERTY() TArray<TObjectPtr<ANightShiftProduct>> Products;
+    TArray<int32> ShoppingList;
+    int32 ShoppingIndex=0;
+    int32 PlaceIndex=0;
+    float GestureTime=0.f;
+    float WalkCycle=0.f;
+    float CustomerYaw=0.f;
+    bool bReaching=false;
+    FVector RightHandTarget=FVector::ZeroVector;
+    void PlanShopping();
+    void TickShopping(float DT);
+    void TickUnloading(float DT);
+    void PoseCustomer(float DT, bool bWalking);
+    FVector CarryPosition(int32 Index) const;
+    void ResetStock();
+    ANightShiftProduct* AddStock(int32 Type, FVector Base, float Yaw, FVector StandingSpot, bool bPickable);
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> Fixtures;
     UPROPERTY() TObjectPtr<AStaticMeshActor> Duplicate;
     UPROPERTY() TObjectPtr<ACameraActor> SecurityCamera;
