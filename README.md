@@ -32,3 +32,6 @@ New storefront with automatic sliding doors, roadside parking and trees, product
 
 ## 0.3 — Product art and physical shopping
 BuildAndRun generates original PNG wrap artwork on Windows and imports materials through the UE editor Python commandlet on first run. Use -RegenerateArt to rebuild. No external asset purchases or downloads. 28 food and drink SKUs, varied custom UV-mapped mesh profiles, refrigerated dairy, deli and beverages. The same shelf actor is taken, carried and deposited on the counter; interrupted turns restore stock. Customer limbs are still procedural placeholder geometry, with visible reach, grip and transfer motion. Local verification of editor import and animation is required.
+
+## 0.4 — Checkout set dressing
+Silent alarm recessed under the counter; register, monitor, drawer, receipt printer, card terminal, candy rack, bags and store notices. Physical double-sided window sign and mounted price boards. No floating ALARM label. R remains the reject action.

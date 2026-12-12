@@ -80,6 +80,7 @@ private:
     bool bPassedEntrance = false;
     bool bLeavingStore = false;
     void BuildStore();
+    void BuildStoreDetails();
     void UpdateStore(float DeltaSeconds);
     void PlayEntryChime();
     void UpdateClock();

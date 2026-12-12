@@ -118,7 +118,7 @@ void ANightShiftMode::BuildStore() {
     B(FVector(-665,-330,2),FVector(1.7,1.7,.025),Dark,false);
     Sign(FVector(-776,-330,260),FRotator(0,0,0),TEXT("EXIT"),14,FColor(30,130,65));
     Sign(FVector(-815,40,274),FRotator(0,180,0),TEXT("MILE 17  •  FOOD MART"),19,FColor(240,239,210));
-    Sign(FVector(-776,350,216),FRotator(0,0,0),TEXT("OPEN 24 HOURS"),13,FColor(200,45,38));
+    // The opening-hours board is mounted to the window in BuildStoreDetails.
     // Exterior: concrete forecourt, parking lines, road, wooded verge.
     B(FVector(-2850,0,-40),FVector(41,72,.42),FLinearColor(.025f,.045f,.025f));
     for(int Side : {-1,1}) {
@@ -209,7 +209,7 @@ void ANightShiftMode::BuildStore() {
             }
         }
         Sign(FVector(X,-397,209),FRotator(0,90,0),I<2?TEXT("COLD DRINKS"):I<4?TEXT("DAIRY & JUICE"):TEXT("FRESH & CHILLED"),9,FColor(220,230,222));
-        Lamp(FVector(X,-395,180),550,210,FLinearColor(.82f,.92f,1.f));
+        Lamp(FVector(X,-395,180),700,230,FLinearColor(.82f,.92f,1.f));
     }
     // Checkout: laminate counter, scanner window, card terminal, candy rack and notices.
     B(FVector(375,-100,52),FVector(.95,2.5,1.04),FLinearColor(.46f,.37f,.24f));
@@ -217,16 +217,7 @@ void ANightShiftMode::BuildStore() {
     B(FVector(375,-100,105),FVector(1.07,2.61,.045),Steel,false);
     B(FVector(375,-154,115),FVector(.47,.43,.045),Dark,false);
     B(FVector(375,-154,118),FVector(.37,.33,.014),FLinearColor(.12f,.18f,.17f),false);
-    B(FVector(391,-205,127),FVector(.42,.42,.3),Dark);
-    B(FVector(391,-205,144),FVector(.34,.32,.045),FLinearColor(.22f,.45f,.34f),false);
-    for(int J=0;J<3;++J) for(int K=0;K<3;++K)
-        B(FVector(394+J*7,-218+K*8,148),FVector(.045,.045,.02),White,false);
-    B(FVector(424,0,116),FVector(.24,.24,.055),Steel,false);
-    Cy(FVector(424,0,122),FVector(.17,.17,.08),Red);
-    Sign(FVector(427,0,138),FRotator(0,0,0),TEXT("ALARM"),5,FColor(210,55,45));
-    for(int J=0;J<4;++J) AddStock(J%2?3:2,FVector(348,-217+J*11,113),0.f,FVector::ZeroVector,false);
-    Sign(FVector(792,-100,220),FRotator(0,180,0),TEXT("THANK YOU FOR SHOPPING"),15,FColor(64,67,61));
-    Sign(FVector(792,95,165),FRotator(0,180,0),TEXT("NO CASH BACK  /  ID REQUIRED"),9,FColor(65,65,58));
+    BuildStoreDetails();
     // Analog clock facing the cashier, plus a small physical hour readout.
     B(ClockCenter+FVector(-8,0,-8),FVector(.09,.83,.85),Cream);
     auto* Rim=Cy(ClockCenter,FVector(.62,.62,.08),Dark);
@@ -250,6 +241,9 @@ void ANightShiftMode::BuildStore() {
         B(FVector(X,Y+8,292),FVector(2.35,.10,.045),White,false);
         Lamp(FVector(X,Y,258),4600,580,FLinearColor(.94f,.97f,.91f));
     }
+    Lamp(FVector(-300,85,200),700,300,FLinearColor(.96f,.96f,.91f));
+    Lamp(FVector(-300,280,210),650,280,FLinearColor(.96f,.96f,.91f));
+    Lamp(FVector(-2100,0,380),4000,1250,FLinearColor(.63f,.69f,.78f));
     CheckoutLight=Lamp(FVector(320,-100,245),2200,400,FLinearColor(.97f,.96f,.88f));
     SecurityCamera=GetWorld()->SpawnActor<ACameraActor>(FVector(690,-340,282),FRotator(-14,174,0));
     if(SecurityCamera) SecurityCamera->GetCameraComponent()->SetFieldOfView(94);
