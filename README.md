@@ -35,3 +35,6 @@ BuildAndRun generates original PNG wrap artwork on Windows and imports materials
 
 ## 0.4 — Checkout set dressing
 Silent alarm recessed under the counter; register, monitor, drawer, receipt printer, card terminal, candy rack, bags and store notices. Physical double-sided window sign and mounted price boards. No floating ALARM label. R remains the reject action.
+
+## 0.4 — Human character pipeline
+The first run also tries to fetch six selected rigged Microsoft Rocketbox avatars (MIT) using sparse Git checkout and imports FBX skeletal meshes. Internet is required for the initial asset fetch; later runs use local assets. A poseable mesh with procedural two-bone IK follows the existing shopping and placement state machine. If import or skeleton validation fails, existing placeholder bodies remain available. Use -SkipCustomerAssets for offline troubleshooting. Imported assets are not committed; see THIRD_PARTY_NOTICES.md. This is a first skinned-character integration, not yet validated photorealism or finished mocap. Adult profiles are provisional; the child companion is not yet implemented.

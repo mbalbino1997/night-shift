@@ -7,3 +7,4 @@ DerivedDataCache/
 *.VC.db
 *.user
 Content/GeneratedProducts/
+Content/GeneratedCustomers/

@@ -10,6 +10,7 @@ class APawn;
 class ATextRenderActor;
 class USoundWaveProcedural;
 class ANightShiftProduct;
+class ANightShiftHuman;
 
 UCLASS()
 class NIGHTSHIFT_API ANightShiftMode : public AGameModeBase {
@@ -49,6 +50,9 @@ private:
     FVector CustomerPos;
     FString Status;
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> CustomerParts;
+    UPROPERTY() TObjectPtr<ANightShiftHuman> Human;
+    UPROPERTY() TObjectPtr<ANightShiftHuman> DuplicateHuman;
+    float HumanIdleTime=0.f;
     UPROPERTY() TArray<TObjectPtr<ANightShiftProduct>> Stock;
     UPROPERTY() TArray<TObjectPtr<ANightShiftProduct>> Products;
     TArray<int32> ShoppingList;

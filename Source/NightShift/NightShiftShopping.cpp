@@ -1,10 +1,11 @@
 #include "NightShiftMode.h"
 #include "NightShiftProduct.h"
+#include "NightShiftHuman.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 
 namespace {
-const FVector CheckoutSpot(245,-100,0);
+const FVector CheckoutSpot(275,-45,0);
 const int Baskets[6][3]={{22,0,3},{4,14,2},{16,8,7},{20,18,3},{6,10,25},{12,5,24}};
 FVector Rotated(float Yaw,FVector V) { return FRotator(0,Yaw,0).RotateVector(V); }
 }
@@ -86,7 +87,7 @@ void ANightShiftMode::TickUnloading(float DT) {
     bReaching=true; CustomerYaw=0; GestureTime+=DT;
     const double H=ANightShiftProduct::Definition(P->Type).Height*.48;
     const FVector Start=CarryPosition(PlaceIndex);
-    const FVector End(337,-42+PlaceIndex*31,113);
+    const FVector End(345,-42+PlaceIndex*28,113);
     const FVector Rest=CustomerPos+FVector(15,-22,93);
     const float Transfer=FMath::SmoothStep(.28f,.98f,GestureTime);
     const FVector Lift=FMath::Lerp(Start,End,Transfer)+FVector(0,0,FMath::Sin(Transfer*PI)*14);
@@ -108,6 +109,10 @@ void ANightShiftMode::TickUnloading(float DT) {
 void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     if(CustomerParts.Num()<11) return;
     if(bWalking) WalkCycle+=DT*9.f;
+    HumanIdleTime+=DT;
+    if(Human) Human->Pose(CustomerPos,CustomerYaw,WalkCycle,bWalking,bReaching,RightHandTarget,
+        Products.Num()>PlaceIndex && (Phase==EShiftPhase::Shopping || Phase==EShiftPhase::Unloading),
+        Anomaly==EShiftAnomaly::Head,Anomaly==EShiftAnomaly::Hand,HumanIdleTime);
     const float Swing=bWalking?FMath::Sin(WalkCycle)*18.f:0.f;
     const double Bob=bWalking?FMath::Abs(FMath::Sin(WalkCycle))*2.0:0.0;
     auto Local=[&](FVector V){return CustomerPos+Rotated(CustomerYaw,V)+FVector(0,0,Bob);};

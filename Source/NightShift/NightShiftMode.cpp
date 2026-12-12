@@ -2,6 +2,7 @@
 #include "NightShiftPawn.h"
 #include "NightShiftHUD.h"
 #include "NightShiftProduct.h"
+#include "NightShiftHuman.h"
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -20,7 +21,7 @@ const FVector DoorInside(-560,-330,0);
 const FVector ShelfStop(-250,85,0);
 const FVector Till(245,-100,0);
 const FVector PlayerStart(525,-100,100);
-const TCHAR* Names[]={TEXT("Truck driver"),TEXT("Student"),TEXT("Office worker"),TEXT("Regular"),TEXT("Traveller"),TEXT("Night worker")};
+const TCHAR* Names[]={TEXT("Truck driver"),TEXT("Young customer"),TEXT("Businessman"),TEXT("Older customer"),TEXT("Mother"),TEXT("Night worker")};
 const FLinearColor Coats[]={FLinearColor(.22f,.32f,.5f),FLinearColor(.5f,.2f,.3f),FLinearColor(.12f,.12f,.16f),FLinearColor(.3f,.48f,.26f),FLinearColor(.56f,.36f,.15f),FLinearColor(.32f,.33f,.36f)};
 }
 ANightShiftMode::ANightShiftMode() {
@@ -71,6 +72,10 @@ EShiftAnomaly ANightShiftMode::SelectAnomaly() {
 }
 void ANightShiftMode::ClearCustomer() {
     for(const auto& A:CustomerParts) if(IsValid(A.Get())) A->Destroy();
+    if(IsValid(Human.Get())) Human->Destroy();
+    Human=nullptr;
+    if(IsValid(DuplicateHuman.Get())) DuplicateHuman->Destroy();
+    DuplicateHuman=nullptr;
     ResetStock();
     CustomerParts.Reset(); Products.Reset();
     if(IsValid(Duplicate.Get())) Duplicate->Destroy();
@@ -97,8 +102,17 @@ void ANightShiftMode::SpawnCustomer() {
     CustomerParts.Add(Shape(Entrance,FVector(.15f,.15f,.30f),Coat,false)); // right forearm
     CustomerParts.Add(Shape(Entrance,FVector(.15f,.15f,.30f),Coat,false)); // left forearm
     CustomerParts.Add(Shape(Entrance+FVector(0,0,145),FVector(.16f,.16f,.20f),FLinearColor(.62f,.40f,.29f),false));
-    PoseCustomer(0.f,false);
-    Phase=EShiftPhase::Arriving; Status=TEXT("A customer is approaching the store.");
+    HumanIdleTime=0;
+    Human=GetWorld()->SpawnActor<ANightShiftHuman>(Entrance,FRotator::ZeroRotator);
+    if(Human && Human->Init(Profile)) {
+        for(const auto& Part:CustomerParts) if(IsValid(Part.Get())) Part->SetActorHiddenInGame(true);
+    } else {
+        if(Human) Human->Destroy();
+        Human=nullptr;
+        UE_LOG(LogTemp,Warning,TEXT("NightShift: customer asset unavailable; using existing prototype body."));
+    }
+    Phase=EShiftPhase::Arriving;
+    PoseCustomer(0.f,false); Status=TEXT("A customer is approaching the store.");
 }
 void ANightShiftMode::SetCustomerPosition(FVector Pos) {
     const FVector Offset=Pos-CustomerPos;
@@ -114,7 +128,16 @@ void ANightShiftMode::EnterCheckout() {
     if(Anomaly==EShiftAnomaly::Light && CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) C->SetLightColor(FLinearColor(1,.03f,.03f)); }
     if(Anomaly==EShiftAnomaly::Duplicate || Anomaly==EShiftAnomaly::CCTV) {
         Duplicate=Shape(FVector(-680,-330,90),FVector(.40f,.50f,1.8f),FLinearColor(.12f,.13f,.14f),false);
-        if(Duplicate && Anomaly==EShiftAnomaly::CCTV) Duplicate->SetActorHiddenInGame(!bCCTV);
+        DuplicateHuman=GetWorld()->SpawnActor<ANightShiftHuman>(FVector(-680,-330,0),FRotator::ZeroRotator);
+        if(DuplicateHuman && DuplicateHuman->Init(Profile)) {
+            if(Duplicate) Duplicate->SetActorHiddenInGame(true);
+            DuplicateHuman->Pose(FVector(-680,-330,0),0,0,false,false,FVector::ZeroVector,false,false,false,0);
+            DuplicateHuman->SetActorHiddenInGame(Anomaly==EShiftAnomaly::CCTV && !bCCTV);
+        } else {
+            if(DuplicateHuman) DuplicateHuman->Destroy();
+            DuplicateHuman=nullptr;
+            if(Duplicate && Anomaly==EShiftAnomaly::CCTV) Duplicate->SetActorHiddenInGame(!bCCTV);
+        }
     }
 }
 void ANightShiftMode::Tick(float DT) {
@@ -171,7 +194,10 @@ void ANightShiftMode::ToggleCCTV() {
         bCCTV=!bCCTV;
         if(bCCTV) { ++CCTVUses; PC->SetViewTarget(SecurityCamera); PC->SetIgnoreMoveInput(true); PC->SetIgnoreLookInput(true); }
         else { PC->SetViewTarget(PC->GetPawn()); PC->SetIgnoreMoveInput(false); PC->SetIgnoreLookInput(false); }
-        if(Duplicate && Anomaly==EShiftAnomaly::CCTV) Duplicate->SetActorHiddenInGame(!bCCTV);
+        if(Anomaly==EShiftAnomaly::CCTV) {
+            if(DuplicateHuman) DuplicateHuman->SetActorHiddenInGame(!bCCTV);
+            else if(Duplicate) Duplicate->SetActorHiddenInGame(!bCCTV);
+        }
     }
 }
 void ANightShiftMode::RestartShift() {

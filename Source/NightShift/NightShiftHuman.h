@@ -1,0 +1,34 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "NightShiftHuman.generated.h"
+
+class UPoseableMeshComponent;
+class USkeletalMesh;
+
+// A visible, skinned human driven by the existing deterministic shopping state machine.
+// The reference skeleton and IK are kept local to this actor.
+UCLASS()
+class NIGHTSHIFT_API ANightShiftHuman : public AActor {
+    GENERATED_BODY()
+public:
+    ANightShiftHuman();
+    bool Init(int32 Profile);
+    void Pose(FVector Ground, float Yaw, float Cycle, bool Walking,
+              bool Reaching, FVector ReachWorld, bool Holding,
+              bool HeadAnomaly, bool HandAnomaly, float IdleTime);
+private:
+    UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;
+    UPROPERTY() TObjectPtr<USkeletalMesh> Model;
+    TArray<FTransform> Rest, Local, Component, RestComponent;
+    TArray<int32> Parents;
+    int32 Head=INDEX_NONE, Arm[2]={INDEX_NONE,INDEX_NONE}, Elbow[2]={INDEX_NONE,INDEX_NONE},
+          Hand[2]={INDEX_NONE,INDEX_NONE}, Thigh[2]={INDEX_NONE,INDEX_NONE},
+          Knee[2]={INDEX_NONE,INDEX_NONE}, Foot[2]={INDEX_NONE,INDEX_NONE};
+    double Scale=1, FloorOffset=0, ForwardYaw=0;
+    FVector Forward=FVector::ForwardVector, Right=FVector::RightVector;
+    int32 Find(const FString& Suffix) const;
+    void Rebuild();
+    void Aim(int32 Bone, int32 Child, FVector Target);
+    void Solve(int32 A,int32 B,int32 C,FVector Target,FVector Pole);
+};

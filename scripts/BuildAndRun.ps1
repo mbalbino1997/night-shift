@@ -1,4 +1,4 @@
-param([string]$UE = $env:UE_ROOT, [switch]$BuildOnly, [switch]$Editor, [switch]$RegenerateArt)
+param([string]$UE = $env:UE_ROOT, [switch]$BuildOnly, [switch]$Editor, [switch]$RegenerateArt, [switch]$SkipCustomerAssets)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Project = Join-Path $Root 'NightShift.uproject'
@@ -34,6 +34,25 @@ if (!$BuildOnly) {
         $Proc = Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
         if ($Proc.ExitCode -ne 0 -or !(Test-Path $Ready)) { throw 'Product asset import failed; inspect Saved\Logs\NightShift.log.' }
         $Fingerprint | Set-Content $Stamp
+    }
+    if (!$SkipCustomerAssets) {
+        $CustomerDir=Join-Path $Root 'Content\GeneratedCustomers'
+        $MissingCustomers=@(0..5 | Where-Object {!(Test-Path (Join-Path $CustomerDir ('SK_Customer_'+$_+'.uasset')))})
+        if($MissingCustomers.Count -gt 0) {
+            try {
+                & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root
+                $Ready=Join-Path $Root 'Saved\customers-ready.txt'
+                Remove-Item $Ready -ErrorAction SilentlyContinue
+                $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+                $Py=Join-Path $PSScriptRoot 'ImportCustomerAssets.py'
+                $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -FullStdOutLogOutput -Interchange.FeatureFlags.Import.FBX=0'
+                $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+                if($Proc.ExitCode -ne 0 -or !(Test-Path $Ready)){throw 'Customer asset import did not complete.'}
+                Write-Host "Human assets imported: $(Get-Content $Ready)/6"
+            } catch {
+                Write-Warning "Customer art unavailable: $_. The game will use the fallback bodies."
+            }
+        }
     }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }
     else { & $Exe $Project '/Engine/Maps/Entry' -game -windowed -ResX=1280 -ResY=720 -log }
