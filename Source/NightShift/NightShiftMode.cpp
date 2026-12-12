@@ -89,7 +89,7 @@ void ANightShiftMode::ClearCustomer() {
 }
 void ANightShiftMode::SpawnCustomer() {
     ClearCustomer();
-    Profile=Rules.Hour==0?2:Rules.Hour==1?3:0;
+    Profile=FShiftRules::CustomerProfile(Rules.Hour);
     Required=2; Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
     Anomaly=EShiftAnomaly::None; // Normality baseline: anomalies deliberately disabled.
     PlanShopping();
@@ -99,7 +99,7 @@ void ANightShiftMode::SpawnCustomer() {
     RoutineStep=0; RoutineTime=0; bPhoneVisible=false; bLookAtTarget=false;
     bRunWithoutPay=false; bTakingGoods=false;
     // Every third visit is an ordinary shoplifting scene, never a supernatural anomaly.
-    if(Profile==0) bRunWithoutPay=(++RushVisits%3==0);
+    if(Profile==0) bRunWithoutPay=FShiftRules::RushSkipsPayment(++RushVisits);
     if(Profile==2) {
         Phone=Shape(Entrance,FVector(.078,.009,.151),FLinearColor(.025f,.028f,.03f),false);
         PhoneScreen=Shape(Entrance,FVector(.069,.003,.137),FLinearColor(.28f,.42f,.52f),false);
@@ -208,6 +208,7 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
     bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
+    bLookAtTarget=false;
     bTakingGoods=!bReject;
     bPaid=!bReject && !bRunWithoutPay;
     bReaching=false; bGripActive=false; GestureTime=0; PlaceIndex=0;

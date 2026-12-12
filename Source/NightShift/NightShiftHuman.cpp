@@ -138,7 +138,7 @@ FVector ANightShiftHuman::PalmWorld(int32 Side) const {
     else if(Component.IsValidIndex(Elbow[S])) Palm+= (Wrist-Component[Elbow[S]].GetLocation()).GetSafeNormal()*(4.0/Scale);
     return GetActorTransform().TransformPosition(Palm);
 }
-void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running) {
+void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill) {
     if(!Model || Body->BoneSpaceTransforms.Num()!=Rest.Num()) return;
     const double Bob=FMath::Abs(FMath::Sin(Cycle))*(Running?3.5:1.6)*Gait;
     SetActorLocationAndRotation(Ground+FVector(0,0,FloorOffset+Bob),FRotator(0,Yaw-ForwardYaw,0));
@@ -147,6 +147,8 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     const FVector Targets[2]={LeftTarget,RightTarget};
     auto Cm=[this](double V){return V/Scale;};
     const FVector Target=GetActorTransform().InverseTransformPosition(UseRight?RightTarget:LeftTarget);
+    const double Stride=Running?135.0:Profile==3?90.0:Profile==0?135.0:120.0;
+    const double Stance=Running?.46:.60;
     // Transfer weight, rotate chest and tilt the upper body before solving arms.
     if(Pelvis!=INDEX_NONE && !Walking) {
         Local[Pelvis].AddToTranslation(FVector(0,0,Cm(Reaching?-2.4:-.5)));
@@ -168,14 +170,45 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     }
     for(int32 S=0;S<2;++S) {
         const double Side=S==0?-1.0:1.0;
+        const double Phase=FMath::Fmod((static_cast<double>(Cycle)+S*PI)/(2.0*PI),1.0);
+        const double Swing=FMath::Clamp((Phase-Stance)/(1.0-Stance),0.0,1.0);
+        const double Travel=Phase<Stance?Stride*(Stance*.5-Phase):Stride*Stance*(FMath::SmoothStep(0.0,1.0,Swing)-.5);
         const double Step=FMath::Sin(Cycle+S*PI)*Gait;
-        const double Lift=FMath::Max(0.0,FMath::Cos(Cycle+S*PI))*(Running?15.0:Profile==3?4.0:7.0)*Gait;
-        const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Step*(Running?34.0:Profile==3?15.0:22.0))+FVector(0,0,Cm(Lift-Bob));
+        double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==3?4.0:7.0)*Gait;
+        if(WaitingAtTill && Profile==0 && S==1) Lift+=FMath::Max(0.0,FMath::Sin(IdleTime*8.0))*1.6;
+        const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Travel*Gait)+FVector(0,0,Cm(Lift-Bob));
         Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
+        // Keep the shoe oriented to the floor during stance; lift the toe in swing.
+        FTransform FootPose=Component[Foot[S]];
+        FootPose.SetRotation((FQuat(Right,-.12*FMath::Sin(Swing*PI)*Gait)*RestComponent[Foot[S]].GetRotation()).GetNormalized());
+        Local[Foot[S]]=FootPose.GetRelativeTransform(Component[Parents[Foot[S]]]);
+        Rebuild();
         const FVector Shoulder=Component[Arm[S]].GetLocation();
         FVector Wrist=Shoulder+Right*Cm(Side*5.0)+Forward*Cm(-Step*(Running?25.0:17.0)+3.0)-FVector(0,0,Cm(48.0));
         if(Use[S]) Wrist=GetActorTransform().InverseTransformPosition(Targets[S])-Forward*Cm(3);
         Solve(Arm[S],Elbow[S],Hand[S],Wrist,-Forward-FVector::UpVector*.5+Right*Side*.3);
+        // Rotate the palm toward the item, not along the original T-pose.
+        if(Use[S] && Component.IsValidIndex(Finger[S])) {
+            Aim(Hand[S],Finger[S],Component[Hand[S]].GetLocation()+Forward*Cm(12)-FVector(0,0,Cm(2)));
+        }
+        // Curl articulated digits toward the palm when holding items.
+        if(Use[S]) {
+            const auto& Ref=Model->GetRefSkeleton();
+            for(int32 I=0;I<Local.Num();++I) {
+                int32 Parent=Parents[I];
+                if(Parent==INDEX_NONE || Parent==Hand[S]) continue;
+                int32 Ancestor=Parent;
+                while(Ancestor!=INDEX_NONE && Ancestor!=Hand[S]) Ancestor=Parents[Ancestor];
+                if(Ancestor!=Hand[S]) continue;
+                const FString Bone=Ref.GetBoneName(I).ToString().ToLower();
+                if(!Bone.Contains(TEXT("finger")) && !Bone.Contains(TEXT("thumb"))) continue;
+                if(Bone.Contains(TEXT("nub")) || Bone.Contains(TEXT("end"))) continue;
+                const FVector Axis=Local[I].GetRotation().UnrotateVector(FVector::UpVector);
+                const double Curl=CheckingPhone?.10:.24;
+                Local[I].SetRotation((Local[I].GetRotation()*FQuat(Axis,Side*Curl)).GetNormalized());
+            }
+            Rebuild();
+        }
     }
     if(Head!=INDEX_NONE) {
         double Look=Profile==0?.07*FMath::Sin(IdleTime*.8):Profile==1?.18*FMath::Sin(IdleTime*.7):.035*FMath::Sin(IdleTime*.5);
@@ -185,9 +218,11 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),-.85,.85);
             Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),-.65,.65);
         }
-        const FQuat Q(FVector::UpVector,Look);
+        SmoothedLook=FMath::FInterpTo(SmoothedLook,static_cast<float>(Look),DeltaTime,5.f);
+        SmoothedTilt=FMath::FInterpTo(SmoothedTilt,static_cast<float>(Tilt),DeltaTime,5.f);
+        const FQuat Q(FVector::UpVector,SmoothedLook);
         FTransform T=Component[Head];
-        T.SetRotation((FQuat(Right,Tilt)*Q*T.GetRotation()).GetNormalized());
+        T.SetRotation((FQuat(Right,SmoothedTilt)*Q*T.GetRotation()).GetNormalized());
         Local[Head]=Parents[Head]==INDEX_NONE?T:T.GetRelativeTransform(Component[Parents[Head]]);
     }
     Rebuild();

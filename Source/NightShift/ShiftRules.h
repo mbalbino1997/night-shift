@@ -7,6 +7,9 @@ enum class EShiftAnomaly : uint8 { None, Head, Hand, Product, CCTV, Light, Dupli
 
 struct FShiftRules {
     static constexpr int32 TargetHours = 3;
+    // Scene variation is independent of anomaly classification and scoring.
+    static int32 CustomerProfile(int32 Round) { return Round==0?2:Round==1?3:0; }
+    static bool RushSkipsPayment(int32 Visit) { return Visit>0 && Visit%3==0; }
     int32 Hour = 0;
     int32 Mistakes = 0;
     bool IsCorrect(bool bReject, EShiftAnomaly Anomaly) const {

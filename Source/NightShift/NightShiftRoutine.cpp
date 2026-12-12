@@ -24,7 +24,7 @@ bool ANightShiftMode::WalkAislesTo(FVector Target,float DT,float Speed) {
     if(!bRouteActive || !RouteGoal.Equals(Target,1.0)) {
         Route.Reset(); RouteGoal=Target; bRouteActive=true;
         const FVector A(CustomerPos.X,0,0),B(Target.X,0,0);
-        if(FVector::Dist2D(CustomerPos,Target)<75) Route.Add(Target);
+        if(FMath::IsNearlyEqual(CustomerPos.X,Target.X,1.0) || FMath::IsNearlyEqual(CustomerPos.Y,Target.Y,1.0) || FVector::Dist2D(CustomerPos,Target)<75) Route.Add(Target);
         else {
             if(FVector::Dist2D(CustomerPos,A)>3) Route.Add(A);
             if(FVector::Dist2D(A,B)>3) Route.Add(B);
@@ -91,7 +91,7 @@ void ANightShiftMode::UpdatePhone(){
     for(AStaticMeshActor* P:{Phone.Get(),PhoneScreen.Get(),PhoneScroll.Get()})if(P)P->SetActorHiddenInGame(!bPhoneVisible);
     if(!bPhoneVisible)return;
     const FVector Palm=Human?Human->PalmWorld(1):RightHandTarget;
-    const FRotator R(-20,VisualYaw,0);
+    const FRotator R(0,VisualYaw-90,-24);
     const FVector Center=Palm+R.RotateVector(FVector(0,0,3.8));
     Phone->SetActorLocationAndRotation(Center,R);
     if(PhoneScreen)PhoneScreen->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.7,0)),R);

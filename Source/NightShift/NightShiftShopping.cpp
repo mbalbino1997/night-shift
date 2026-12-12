@@ -5,7 +5,7 @@
 #include "Engine/World.h"
 
 namespace {
-const FVector CheckoutSpot(277,-46,0);
+const FVector CheckoutSpot(289,-46,0);
 const int Baskets[6][2]={{14,24},{4,14},{22,20},{16,7},{16,18},{12,5}};
 FVector Rotated(float Yaw,FVector V) { return FRotator(0,Yaw,0).RotateVector(V); }
 int32 HandFor(int32 Item){return Item==0?1:0;}
@@ -30,7 +30,9 @@ void ANightShiftMode::PlanShopping() {
         int32 Pick=INDEX_NONE;
         for(int32 J=0;J<Stock.Num();++J) {
             const auto& P=Stock[J];
-            if(IsValid(P.Get()) && P->bPickable && P->Type==Wanted && !ShoppingList.Contains(J)) { Pick=J; break; }
+            if(IsValid(P.Get()) && P->bPickable && P->Type==Wanted && !ShoppingList.Contains(J)) {
+                if(Pick==INDEX_NONE || FMath::Abs(P->GripPoint().Z-112.0)<FMath::Abs(Stock[Pick]->GripPoint().Z-112.0)) Pick=J;
+            }
         }
         if(Pick==INDEX_NONE) for(int32 J=0;J<Stock.Num();++J)
             if(IsValid(Stock[J].Get()) && Stock[J]->bPickable && !ShoppingList.Contains(J)) { Pick=J; break; }
@@ -130,7 +132,7 @@ void ANightShiftMode::UpdateHeldProducts() {
         else if(CustomerParts.IsValidIndex(Side==1?5:4) && IsValid(CustomerParts[Side==1?5:4].Get()))
             Palm=CustomerParts[Side==1?5:4]->GetActorLocation();
         const FVector Base=Palm-FVector(0,0,GripHeight(P));
-        P->SetActorLocationAndRotation(Base,FRotator(0,CustomerYaw+180,0));
+        P->SetActorLocationAndRotation(Base,FRotator(0,VisualYaw+180,0));
     };
     for(int32 I=0;I<Products.Num();++I) {
         const bool Held=Phase==EShiftPhase::Shopping ||
@@ -161,7 +163,8 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     bool Used[2]={Holding(1),Holding(0)};
     if(bReaching){Targets[ActiveHand]=RightHandTarget; Used[ActiveHand]=true;}
     if(bPhoneVisible){Used[0]=true;Targets[0]=LeftHandTarget;}
-    if(Human) Human->PoseHands(CustomerPos,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,bRunWithoutPay&&Phase==EShiftPhase::Departing);
+    if(Phase==EShiftPhase::Checkout && Profile==0) { bLookAtTarget=true; GazeTarget=FVector(-560,-330,160); }
+    if(Human) Human->PoseHands(CustomerPos,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,bRunWithoutPay&&bTakingGoods&&Phase==EShiftPhase::Departing,DT,bPhoneVisible,Phase==EShiftPhase::Checkout);
     const float Swing=bWalking?FMath::Sin(WalkCycle)*18.f:0.f;
     const double Bob=bWalking?FMath::Abs(FMath::Sin(WalkCycle))*2.0:0.0;
     auto Local=[&](FVector V){return CustomerPos+Rotated(CustomerYaw,V)+FVector(0,0,Bob);};
