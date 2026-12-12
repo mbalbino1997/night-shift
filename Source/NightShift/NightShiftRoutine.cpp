@@ -96,7 +96,7 @@ void ANightShiftMode::TickRoutine(float DT) {
             const float Raise=FMath::SmoothStep(.25f,1.25f,T)*(1.f-FMath::SmoothStep(5.3f,6.3f,T));
             bPhoneVisible=T>.35f && T<6.12f;
             bReaching=true; ActiveHand=1;
-            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(6,23,92),FVector(36,18,125),Raise));
+            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(6,23,92),FVector(31,18,131),Raise));
             // One-handed use: left arm remains relaxed. Right thumb scrolls.
             bLookAtTarget=true; GazeTarget=RightHandTarget+FVector(0,0,4);
             Status=TEXT("The customer is checking his phone.");

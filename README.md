@@ -58,3 +58,6 @@ The Same Minute replaces the previous music: an original 20.48-second pulse and 
 
 ## 0.10 — Businessman focus
 Dedicated hand articulation based on phalanx directions, reduced phone offset and revised viewing pose, continuous blink clock with per-eye travel calibration, composed head orientation and slower, gaze-led pickup/withdrawal. Other profiles retain their own routines. Native motion source discovery accepts the actual FBX basename throughout the upstream tree.
+
+## Elegant V3 — mandatory asset validation
+The build prepares an isolated mesh, exact source body/head/opacity atlases, and checks saved material bindings. Setup errors are printed with the JSON report and stop the normal launch rather than silently displaying the old avatar. The phone grip uses calibrated Biped phalanges and a lower palm mounting point. No claim of visual certification until the game runs locally.

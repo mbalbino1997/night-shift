@@ -32,10 +32,11 @@ void ANightShiftHuman::Rebuild() {
 bool ANightShiftHuman::Init(int32 Profile) {
     const FString Name=FString::Printf(TEXT("SK_Customer_%d"),Profile);
     const FString Path=FString::Printf(TEXT("/Game/GeneratedCustomers/%s.%s"),*Name,*Name);
-    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v2-ready.txt"))) {
-        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV2/SK_ElegantV2.SK_ElegantV2"));
-        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V2: using independently imported mesh and exact atlases"));
+    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v3-ready.txt"))) {
+        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV3/SK_ElegantV3.SK_ElegantV3"));
+        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V3: using independently imported mesh and exact atlases"));
     }
+    if(!Model && Profile==2) UE_LOG(LogTemp,Error,TEXT("Elegant V3 missing: build setup must complete before play"));
     if(!Model) Model=LoadObject<USkeletalMesh>(nullptr,*Path);
     if(!Model) return false;
     const auto& Ref=Model->GetRefSkeleton();
@@ -138,6 +139,7 @@ bool ANightShiftHuman::Init(int32 Profile) {
             UE_LOG(LogTemp,Display,TEXT("Elegant eyelid %d: upper %d lower %d travel %.2f cm"),S,UpperLid[S],LowerLid[S],Distance*Scale);
         }
     }
+    CalibrateDigits();
     const bool bWalkReady=LoadMotion(Profile,TEXT("walk"),WalkClip);
     const bool bIdleReady=LoadMotion(Profile,TEXT("idle"),IdleClip);
     if(Profile==2 && (!bWalkReady || !bIdleReady)) UE_LOG(LogTemp,Warning,TEXT("Elegant customer: native locomotion incomplete (walk=%d idle=%d); procedural fallback active"),bWalkReady,bIdleReady);
@@ -323,7 +325,11 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         const FVector Normal=Use[S]&&CheckingPhone?(-Forward*.45+FVector::UpVector*.89).GetSafeNormal():-Right*Side;
         // A prop pose must not twist the wrist independently of the forearm.
         OrientHand(S,FingerDir,Normal,(Elegant && CheckingPhone && S==1)?1.0:Use[S]?.92:.80);
-        if(Elegant && Use[S]) { CurlBusinessHand(S,CheckingPhone && S==1,HandBlend[S],IdleTime); continue; }
+        if(Elegant && Use[S]) {
+            if(CheckingPhone && S==1) PosePhoneGrip(HandBlend[S],IdleTime);
+            else CurlBusinessHand(S,false,HandBlend[S],IdleTime);
+            continue;
+        }
         // Only articulate recognized finger chains; small local curl, with
         // the thumb making tiny scrolling motions on the phone.
         if(Use[S]) {
@@ -555,6 +561,51 @@ FTransform ANightShiftHuman::PhoneFrame() const {
     const FTransform Grip=GripFrame(1);
     const FVector Long=Grip.GetUnitAxis(EAxis::X);
     const FVector Normal=Grip.GetUnitAxis(EAxis::Z);
-    const FVector Center=Grip.GetLocation()+Normal*1.1+Long*3.1;
+    // Keep the bottom edge close to the heel of the hand. The previous
+    // +3.1cm offset left the device balanced at the fingertips.
+    const FVector Across=Grip.GetUnitAxis(EAxis::Y);
+    const FVector Center=Grip.GetLocation()+Normal*1.5+Long*1.25-Across*.55;
     return FTransform(FRotationMatrix::MakeFromZY(Long,-Normal).ToQuat(),Center);
+}
+
+void ANightShiftHuman::CalibrateDigits() {
+    // Official 3ds Max Biped names: R Finger0, R Finger01, R Finger02,
+    // R Finger1, R Finger11, R Finger12, etc. Do not rely on arbitrary
+    // descendants or local X directions to define a grip.
+    for(int32 S=0;S<2;++S) for(int32 D=0;D<5;++D) for(int32 J=0;J<3;++J) {
+        const FString Side=S==0?TEXT("l"):TEXT("r");
+        const FString Suffix=Side+TEXT("finger")+FString::FromInt(D)+(J==0?FString():FString::FromInt(J));
+        const int32 I=Find(Suffix);
+        Digits[S][D][J]=I;
+        DigitFlexAxis[S][D][J]=FVector::ZeroVector;
+        if(!RestComponent.IsValidIndex(I)) continue;
+        int32 Child=INDEX_NONE;
+        for(int32 K=I+1;K<Parents.Num();++K) if(Parents[K]==I){Child=K;break;}
+        FVector Along;
+        if(RestComponent.IsValidIndex(Child)) Along=RestComponent[Child].GetLocation()-RestComponent[I].GetLocation();
+        else if(Parents[I]!=INDEX_NONE) Along=RestComponent[I].GetLocation()-RestComponent[Parents[I]].GetLocation();
+        Along=Along.GetSafeNormal();
+        const FVector Palm=RestComponent[Hand[S]].GetRotation().RotateVector(RestPalmNormal[S]);
+        const FVector Axis=FVector::CrossProduct(Along,Palm).GetSafeNormal();
+        DigitFlexAxis[S][D][J]=RestComponent[I].GetRotation().UnrotateVector(Axis);
+    }
+    if(CustomerProfile==2) {
+        int32 Found=0;
+        for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J)if(Digits[1][D][J]!=INDEX_NONE)++Found;
+        UE_LOG(LogTemp,Display,TEXT("Elegant V3: recognized %d/15 right finger joints"),Found);
+    }
+}
+void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {
+    // Closed grip defined for the actual phalanx joints: MCP/PIP/DIP.
+    // The thumb opposes the other fingers and moves independently.
+    const double Flex[5][3]={{.36,.40,.23},{.67,.88,.40},{.81,1.00,.49},{.89,1.04,.55},{.94,1.07,.58}};
+    for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J) {
+        const int32 I=Digits[1][D][J];
+        const FVector Axis=DigitFlexAxis[1][D][J];
+        if(!Local.IsValidIndex(I)||Axis.IsNearlyZero())continue;
+        const double Motion=D==0&&J==1?.075*FMath::Sin(Time*5.2):0.0;
+        const FQuat Closed=(Rest[I].GetRotation()*FQuat(Axis,Flex[D][J]+Motion)).GetNormalized();
+        Local[I].SetRotation(FQuat::Slerp(Rest[I].GetRotation(),Closed,Weight).GetNormalized());
+    }
+    Rebuild();
 }

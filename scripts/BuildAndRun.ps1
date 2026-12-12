@@ -95,20 +95,25 @@ if (!$BuildOnly) {
         }
     }
     if (!$SkipCustomerAssets) {
-        $ElegantStamp=Join-Path $Root 'Saved\elegant-v2-ready.txt'
-        $ElegantMesh=Join-Path $Root 'Content\GeneratedCustomers\ElegantV2\SK_ElegantV2.uasset'
+        $ElegantStamp=Join-Path $Root 'Saved\elegant-v3-ready.txt'
+        $ElegantMesh=Join-Path $Root 'Content\GeneratedCustomers\ElegantV3\SK_ElegantV3.uasset'
         if($RegenerateArt -or !(Test-Path $ElegantStamp) -or !(Test-Path $ElegantMesh)){
             try{
                 if(!(Test-Path (Join-Path $Root 'Saved\CustomerSources.json'))){ & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root }
                 Remove-Item $ElegantStamp -ErrorAction SilentlyContinue
                 $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
-                $Py=Join-Path $PSScriptRoot 'ImportElegantV2.py'
+                $Py=Join-Path $PSScriptRoot 'ImportElegantV3.py'
                 $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -Interchange.FeatureFlags.Import.FBX=0'
                 $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
-                if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantStamp)){throw 'Elegant V2 asset import failed. See Saved\elegant-v2-report.json.'}
-                Write-Host 'Elegant V2 verified atlas mapping.'
-            }catch{Write-Warning $_}
+                if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantStamp)){throw 'Elegant V3 asset import failed. See Saved\elegant-v3-report.json.'}
+                Write-Host 'Elegant V3 verified atlas mapping.'
+            }catch{
+                $Report=Join-Path $Root 'Saved\elegant-v3-report.json'
+                if(Test-Path $Report){Get-Content $Report | Write-Host}
+                throw "Elegant V3 setup failed; refusing to launch the old broken avatar. $_"
+            }
         }
+        Write-Host 'Night Shift: Elegant V3 asset required and present.'
     }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }
     else { & $Exe $Project '/Engine/Maps/Entry' -game -windowed -ResX=1280 -ResY=720 -log }

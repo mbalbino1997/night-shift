@@ -43,6 +43,10 @@ private:
     float LastFaceTime=0.f, BlinkAge=-1.f;
     int32 Neck=INDEX_NONE;
     void CurlBusinessHand(int32 Side,bool Phone,float Weight,float Time);
+    int32 Digits[2][5][3];
+    FVector DigitFlexAxis[2][5][3];
+    void CalibrateDigits();
+    void PosePhoneGrip(float Weight,float Time);
     struct FMotionClip { int32 Frames=0; TArray<int32> Bones; TArray<FQuat> Rotations; bool Ready() const { return Frames>1 && Bones.Num()>0 && Rotations.Num()==Frames*Bones.Num(); } };
     FMotionClip WalkClip, IdleClip;
     bool LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out);
