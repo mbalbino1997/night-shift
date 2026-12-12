@@ -37,3 +37,5 @@ NightShiftRoutine implements fixed waypoints, pauses, gaze, phone prop and centr
 
 ## 0.7 — Character pose polish
 One-handed phone with thumb motion; lateral arm target limits, outward elbow poles and eased wrist targets. Asymmetric older-woman gait, upright businessman and nervous hurried regular. Checkout clearance, separated handoff slots and elevated transfer arcs reduce clipping. Facial bone discovery and independent blink scheduler, mild brow and eye movement, plus SetBlinkSuppressed for future anomalies. If imported models lack matching facial bones, log a warning; verify closure and skin weights in-engine before enabling no-blink anomalies. Procedural animation is not motion capture.
+
+Grip polish: package-size-dependent lateral contact points, brief settle at shelf/counter, slower transfers, separate handoff positions, skip invisible primitive posing when a human mesh is available. These are geometric constraints, not a fully validated collision-aware hand rig.
