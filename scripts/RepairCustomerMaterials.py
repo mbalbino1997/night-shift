@@ -16,6 +16,10 @@ def kind(s):
     return "body"
 def usable(p):
     n=p.stem.lower()
+    # The Rocketbox opacity atlas is a COLOR texture with embedded alpha,
+    # not a standalone opacity mask. Preserve it in the candidate set.
+    if n.endswith("_opacity_color"):
+        return p.suffix.lower() in (".tga",".png",".tif",".tiff")
     return p.suffix.lower() in (".tga",".png",".jpg",".jpeg",".bmp",".tif",".tiff") and not any(x in n for x in ("normal","_nrm","_norm","bump","specular","_spec","_spc","roughness","_rough","opacity","_mask","gloss","_n.","_s.")) and not re.search(r"_(n|s|a|o|b)$",n)
 done=0
 for row in manifest:
@@ -147,4 +151,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v6.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v7.txt").write_text("ok",encoding="utf-8")

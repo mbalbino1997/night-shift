@@ -300,7 +300,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         // limb lengths. Avoid crossing the sternum or hyperextending elbows.
         HandBlend[S]=FMath::FInterpTo(HandBlend[S],Use[S]?1.f:0.f,DeltaTime,10.f);
         if(Use[S]) {
-            const FVector FingerDir=CheckingPhone?(FVector::UpVector*.73+Forward*.68).GetSafeNormal():(-FVector::UpVector*.8+Forward*.6).GetSafeNormal();
+            const FVector FingerDir=(CheckingPhone && S==1)?(FVector::UpVector*.73+Forward*.68).GetSafeNormal():(-FVector::UpVector*.8+Forward*.6).GetSafeNormal();
             FVector Wanted=GetActorTransform().InverseTransformPosition(Targets[S])-FingerDir*Cm(3.0);
             const FVector Chest=Spine!=INDEX_NONE?Component[Spine].GetLocation():Shoulder-Right*Cm(Side*17);
             const double Lateral=FVector::DotProduct(Wanted-Chest,Right)*Side;
@@ -319,7 +319,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         const FVector Normal=Use[S]&&CheckingPhone?(-Forward*.73+FVector::UpVector*.68).GetSafeNormal():-Right*Side;
         // A prop pose must not twist the wrist independently of the forearm.
         OrientHand(S,FingerDir,Normal,Use[S]?.92:.80);
-        if(Elegant && Use[S]) { CurlBusinessHand(S,CheckingPhone,HandBlend[S],IdleTime); continue; }
+        if(Elegant && Use[S]) { CurlBusinessHand(S,CheckingPhone && S==1,HandBlend[S],IdleTime); continue; }
         // Only articulate recognized finger chains; small local curl, with
         // the thumb making tiny scrolling motions on the phone.
         if(Use[S]) {
