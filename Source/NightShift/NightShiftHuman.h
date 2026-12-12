@@ -47,6 +47,10 @@ private:
     FVector DigitFlexAxis[2][5][3];
     void CalibrateDigits();
     void PosePhoneGrip(float Weight,float Time);
+    void CalibratePhoneContact();
+    FQuat PhoneJointPose[5][3];
+    bool bPhoneContactReady=false;
+    FVector DigitTipWorld(int32 Digit) const;
     struct FMotionClip { int32 Frames=0; TArray<int32> Bones; TArray<FQuat> Rotations; bool Ready() const { return Frames>1 && Bones.Num()>0 && Rotations.Num()==Frames*Bones.Num(); } };
     FMotionClip WalkClip, IdleClip;
     bool LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out);

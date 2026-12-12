@@ -154,6 +154,7 @@ bool ANightShiftHuman::Init(int32 Profile) {
     Body->SetForcedLOD(1);
     if(Body->BoneSpaceTransforms.Num()!=Rest.Num()) return false;
     Body->SetRelativeScale3D(FVector(Scale));
+    if(Profile==2) CalibratePhoneContact();
     UE_LOG(LogTemp,Display,TEXT("NightShift: loaded skinned human %s (%d bones), eyelid indices L=%d/%d R=%d/%d"),*Path,Rest.Num(),UpperLid[0],LowerLid[0],UpperLid[1],LowerLid[1]);
     if(UpperLid[0]==INDEX_NONE || UpperLid[1]==INDEX_NONE) {
         UE_LOG(LogTemp,Warning,TEXT("NightShift: incomplete bilateral eyelid rig; no-blink anomaly unavailable."));
@@ -228,6 +229,11 @@ FVector ANightShiftHuman::PalmWorld(int32 Side) const {
     if(!Component.IsValidIndex(Hand[S])) return GetActorLocation();
     const FVector Wrist=Component[Hand[S]].GetLocation();
     FVector Palm=Wrist;
+    if(CustomerProfile==2) {
+        FVector Knuckles=FVector::ZeroVector; int32 Count=0;
+        for(int32 D=1;D<5;++D) if(Component.IsValidIndex(Digits[S][D][0])) { Knuckles+=Component[Digits[S][D][0]].GetLocation(); ++Count; }
+        if(Count>=3) return GetActorTransform().TransformPosition(FMath::Lerp(Wrist,Knuckles/static_cast<double>(Count),.58));
+    }
     if(Component.IsValidIndex(Finger[S])) Palm=FMath::Lerp(Wrist,Component[Finger[S]].GetLocation(),.65);
     else if(Component.IsValidIndex(Elbow[S])) Palm+= (Wrist-Component[Elbow[S]].GetLocation()).GetSafeNormal()*(4.0/Scale);
     return GetActorTransform().TransformPosition(Palm);
@@ -573,7 +579,7 @@ FTransform ANightShiftHuman::PhoneFrame() const {
     // Keep the bottom edge close to the heel of the hand. The previous
     // +3.1cm offset left the device balanced at the fingertips.
     const FVector Across=Grip.GetUnitAxis(EAxis::Y);
-    const FVector Center=Grip.GetLocation()+Normal*1.0+Long*.85-Across*.35;
+    const FVector Center=Grip.GetLocation()+Normal*1.35+Long*1.8;
     return FTransform(FRotationMatrix::MakeFromZY(Long,-Normal).ToQuat(),Center);
 }
 
@@ -604,16 +610,97 @@ void ANightShiftHuman::CalibrateDigits() {
         UE_LOG(LogTemp,Display,TEXT("Elegant V5: recognized %d/15 right finger joints"),Found);
     }
 }
+
+FVector ANightShiftHuman::DigitTipWorld(int32 D) const {
+    const int32 I=Digits[1][D][2];
+    if(!Component.IsValidIndex(I)) return GetActorLocation();
+    for(int32 J=I+1;J<Parents.Num();++J)
+        if(Parents[J]==I) return GetActorTransform().TransformPosition(Component[J].GetLocation());
+    const int32 P=Digits[1][D][1];
+    if(!Component.IsValidIndex(P)) return GetActorTransform().TransformPosition(Component[I].GetLocation());
+    // Distal phalanx has no end marker on some Biped meshes.
+    const FVector Prev=RestComponent[I].GetLocation()-RestComponent[P].GetLocation();
+    const FVector LocalDir=RestComponent[I].GetRotation().UnrotateVector(Prev*.65);
+    return GetActorTransform().TransformPosition(Component[I].TransformPosition(LocalDir));
+}
+void ANightShiftHuman::CalibratePhoneContact() {
+    bPhoneContactReady=false;
+    for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J)
+        if(!Rest.IsValidIndex(Digits[1][D][J])||DigitFlexAxis[1][D][J].IsNearlyZero()) {
+            UE_LOG(LogTemp,Warning,TEXT("Elegant E5: phone contact solver unavailable, missing digit %d joint %d"),D,J);return;
+        }
+    Local=Rest; Rebuild();
+    const FTransform Phone=PhoneFrame();
+    const FVector ThumbBase=Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Digits[1][0][0]].GetLocation()));
+    const double ThumbSide=ThumbBase.X>=0?1.0:-1.0;
+    const double Initial[5][3]={{.35,.35,.20},{.55,.65,.30},{.65,.75,.35},{.72,.80,.40},{.78,.85,.42}};
+    double ErrorSum=0;
+    for(int32 D=0;D<5;++D) {
+        const double Side=D==0?ThumbSide:-ThumbSide;
+        const double Height=D==0?.5:4.2-D*1.8;
+        // Match the actual 6.1 x .7 x 12.3 cm prop. Fingertips reach
+        // around its edge, rather than passing into its back surface.
+        const FVector Target(Side*2.85,-.63,Height);
+        double A[4]={Initial[D][0],Initial[D][1],Initial[D][2],0.0};
+        const int32 Base=Digits[1][D][0];
+        const FVector Palm=RestComponent[Hand[1]].GetRotation().RotateVector(RestPalmNormal[1]);
+        const FVector SpreadAxis=RestComponent[Base].GetRotation().UnrotateVector(Palm);
+        auto Apply=[&](){
+            for(int32 J=0;J<3;++J) {
+                const int32 I=Digits[1][D][J];
+                FQuat Q=FQuat(DigitFlexAxis[1][D][J],A[J]);
+                if(J==0) Q=FQuat(SpreadAxis,A[3])*Q;
+                Local[I].SetRotation((Rest[I].GetRotation()*Q).GetNormalized());
+            }
+            Rebuild();
+        };
+        auto Score=[&](){
+            Apply();
+            const FVector Tip=Phone.InverseTransformPosition(DigitTipWorld(D));
+            double Cost=FVector::DistSquared(Tip,Target);
+            // Penalize joints or segment centers buried inside the phone.
+            FVector P=Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Base].GetLocation()));
+            for(int32 J=1;J<=3;++J) {
+                const FVector Q=J==3?Tip:Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Digits[1][D][J]].GetLocation()));
+                for(double T:{.25,.5,.75,1.0}) {
+                    const FVector X=FMath::Lerp(P,Q,T);
+                    const double Pen=FMath::Min3(3.35-FMath::Abs(X.X),.65-FMath::Abs(X.Y),6.4-FMath::Abs(X.Z));
+                    if(Pen>0)Cost+=80.0*Pen*Pen;
+                }
+                P=Q;
+            }
+            return Cost+.25*A[3]*A[3];
+        };
+        double Best=Score();
+        for(double Step:{.40,.20,.10,.045}) for(int32 Iter=0;Iter<3;++Iter) {
+            for(int32 J=0;J<4;++J) {
+                const double Old=A[J];
+                double Choice=Old;
+                for(double Sign:{-1.0,1.0}) {
+                    A[J]=FMath::Clamp(Old+Sign*Step,J==3?-.40:-.15,J==3?.40:J==0?1.45:1.75);
+                    const double Cost=Score();
+                    if(Cost<Best){Best=Cost;Choice=A[J];}
+                }
+                A[J]=Choice;
+            }
+        }
+        Apply();
+        ErrorSum+=FVector::Dist(Phone.InverseTransformPosition(DigitTipWorld(D)),Target);
+        for(int32 J=0;J<3;++J) PhoneJointPose[D][J]=Local[Digits[1][D][J]].GetRotation();
+    }
+    Local=Rest;Rebuild();
+    bPhoneContactReady=true;
+    UE_LOG(LogTemp,Display,TEXT("Elegant E5: calibrated 5 phone contacts, mean tip target error %.2f cm"),ErrorSum/5.0);
+}
 void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {
-    // Closed grip defined for the actual phalanx joints: MCP/PIP/DIP.
-    // The thumb opposes the other fingers and moves independently.
     const double Flex[5][3]={{.46,.42,.23},{.72,.92,.44},{.84,1.02,.52},{.91,1.08,.57},{.97,1.12,.60}};
     for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J) {
         const int32 I=Digits[1][D][J];
         const FVector Axis=DigitFlexAxis[1][D][J];
         if(!Local.IsValidIndex(I)||Axis.IsNearlyZero())continue;
-        const double Motion=D==0&&J==1?.075*FMath::Sin(Time*5.2):0.0;
-        const FQuat Closed=(Rest[I].GetRotation()*FQuat(Axis,Flex[D][J]+Motion)).GetNormalized();
+        const double Motion=D==0&&J==1?.035*FMath::Sin(Time*5.2):0.0;
+        FQuat Closed=bPhoneContactReady?PhoneJointPose[D][J]:(Rest[I].GetRotation()*FQuat(Axis,Flex[D][J])).GetNormalized();
+        Closed=(Closed*FQuat(Axis,Motion)).GetNormalized();
         Local[I].SetRotation(FQuat::Slerp(Rest[I].GetRotation(),Closed,Weight).GetNormalized());
     }
     Rebuild();

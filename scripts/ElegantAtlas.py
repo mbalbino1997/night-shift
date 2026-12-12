@@ -99,7 +99,7 @@ def pack(mesh, directory, out, report, bpy):
         rect[part]=(x,y,w,h)
     uv_layers=mesh.data.uv_layers
     if not uv_layers:raise ValueError("No UV map")
-    uv=uv_layers.active_render if hasattr(uv_layers,"active_render") else uv_layers.active
+    uv=next((layer for layer in uv_layers if layer.active_render),uv_layers.active)
     if uv is None:uv=uv_layers[0]
     # FBX exports the first UV layer. Make the remapped coordinates the
     # only UV set so the engine cannot select an unrelated channel.

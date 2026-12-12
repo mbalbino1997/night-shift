@@ -69,3 +69,5 @@ Native walk and idle are subsequently reimported specifically against the cleane
 
 ## Elegant V5 — unified UV atlas
 The source TGA files are decoded and packed into a padded RGBA atlas before FBX export. Polygon UVs are remapped by original material and only one UV layer/material is exported. Alpha remains opaque for body/face, and retains the original hair/lash opacity; opacity RGB is neutral dark brown. A matching normal atlas is generated. This removes dependency on imported section-to-texture order. New isolated mesh and motion paths; head rotation limits reduced. [E5] identifies the build. No visual verification in Unreal yet.
+
+E5 phone pose: estimate palm center from all four finger bases, then solve individual constrained finger angles once against the physical dimensions of the phone. Cache the resulting local rotations; log the average fingertip target error in centimeters. This geometric contact approximation does not validate the rendered skin surface.
