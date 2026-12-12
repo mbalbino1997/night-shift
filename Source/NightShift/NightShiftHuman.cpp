@@ -32,11 +32,11 @@ void ANightShiftHuman::Rebuild() {
 bool ANightShiftHuman::Init(int32 Profile) {
     const FString Name=FString::Printf(TEXT("SK_Customer_%d"),Profile);
     const FString Path=FString::Printf(TEXT("/Game/GeneratedCustomers/%s.%s"),*Name,*Name);
-    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v4-ready.txt"))) {
-        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV4/SK_ElegantV4.SK_ElegantV4"));
-        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V4: using independently imported mesh and exact atlases"));
+    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v5-ready.txt"))) {
+        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV5/SK_ElegantV5.SK_ElegantV5"));
+        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V5: using independently imported mesh and exact atlases"));
     }
-    if(!Model && Profile==2) { UE_LOG(LogTemp,Error,TEXT("Elegant V4 missing: build setup must complete before play")); return false; }
+    if(!Model && Profile==2) { UE_LOG(LogTemp,Error,TEXT("Elegant V5 missing: build setup must complete before play")); return false; }
     if(!Model) Model=LoadObject<USkeletalMesh>(nullptr,*Path);
     if(!Model) return false;
     const auto& Ref=Model->GetRefSkeleton();
@@ -366,8 +366,8 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         double Tilt=Reaching?.11:Profile==2?.075:0.0;
         if(LookAt) {
             const FVector D=(GetActorTransform().InverseTransformPosition(LookTarget)-Component[Head].GetLocation()).GetSafeNormal();
-            Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),-.85,.85);
-            Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),-.65,.65);
+            Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),Profile==2?-.32:-.85,Profile==2?.32:.85);
+            Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),Profile==2?-.20:-.65,Profile==2?.34:.65);
         }
         SmoothedLook=FMath::FInterpTo(SmoothedLook,static_cast<float>(Look),DeltaTime,5.f);
         SmoothedTilt=FMath::FInterpTo(SmoothedTilt,static_cast<float>(Tilt),DeltaTime,5.f);
@@ -498,7 +498,7 @@ FVector ANightShiftHuman::WristWorld(int32 Side) const {
 
 bool ANightShiftHuman::LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out) {
     Out=FMotionClip{};
-    const FString Path=FPaths::ProjectSavedDir()/(Profile==2?TEXT("ElegantMotion"):TEXT("MotionClips"))/FString::Printf(TEXT("%d_%s.txt"),Profile,Kind);
+    const FString Path=FPaths::ProjectSavedDir()/(Profile==2?TEXT("ElegantMotionV5"):TEXT("MotionClips"))/FString::Printf(TEXT("%d_%s.txt"),Profile,Kind);
     TArray<FString> Lines;
     if(!FFileHelper::LoadFileToStringArray(Lines,*Path)||Lines.Num()<3) return false;
     const int32 Count=FCString::Atoi(*Lines[0]);
@@ -601,7 +601,7 @@ void ANightShiftHuman::CalibrateDigits() {
     if(CustomerProfile==2) {
         int32 Found=0;
         for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J)if(Digits[1][D][J]!=INDEX_NONE)++Found;
-        UE_LOG(LogTemp,Display,TEXT("Elegant V4: recognized %d/15 right finger joints"),Found);
+        UE_LOG(LogTemp,Display,TEXT("Elegant V5: recognized %d/15 right finger joints"),Found);
     }
 }
 void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {

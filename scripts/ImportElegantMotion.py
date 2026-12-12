@@ -6,7 +6,7 @@ root=Path(unreal.Paths.project_dir()).resolve()
 lib=unreal.EditorAssetLibrary
 tools=unreal.AssetToolsHelpers.get_asset_tools()
 api=unreal.AnimationLibrary
-out=root/"Saved"/"ElegantMotion"
+out=root/"Saved"/"ElegantMotionV5"
 out.mkdir(exist_ok=True)
 manifest=json.loads((root/"Saved"/"MotionSources.json").read_text(encoding="utf-8-sig"))
 manifest=[r for r in manifest if r["profile"]==2]
@@ -15,9 +15,9 @@ success=0
 for row in manifest:
     try:
         profile,kind=row["profile"],row["kind"]
-        mesh=lib.load_asset("/Game/GeneratedCustomers/ElegantV4/SK_ElegantV4")
+        mesh=lib.load_asset("/Game/GeneratedCustomers/ElegantV5/SK_ElegantV5")
         if not mesh: raise RuntimeError("Missing target avatar")
-        folder=f"/Game/GeneratedCustomers/ElegantV4/Motion_{kind}"
+        folder=f"/Game/GeneratedCustomers/ElegantV5/Motion_{kind}"
         lib.make_directory(folder)
         name="A_"+kind
         path=folder+"/"+name
@@ -62,4 +62,4 @@ for row in manifest:
     except Exception as exc:
         unreal.log_error(f"Motion import {row}: {exc}")
 if success!=len(manifest):raise RuntimeError(f"Native motion imported {success}/{len(manifest)}")
-(root/"Saved"/"elegant-motion-v4.txt").write_text(str(success),encoding="utf-8")
+(root/"Saved"/"elegant-motion-v5.txt").write_text(str(success),encoding="utf-8")

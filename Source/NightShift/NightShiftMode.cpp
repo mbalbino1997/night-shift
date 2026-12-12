@@ -137,7 +137,7 @@ void ANightShiftMode::SpawnCustomer() {
         Human=nullptr;
         if(Profile==2) {
             ClearCustomer(); Phase=EShiftPhase::Won;
-            Status=TEXT("Elegant V4 load failed. Check asset report; no old avatar fallback.");
+            Status=TEXT("Elegant V5 load failed. Check asset report; no old avatar fallback.");
             UE_LOG(LogTemp,Error,TEXT("NightShift: required clean businessman failed to initialize")); return;
         }
         UE_LOG(LogTemp,Warning,TEXT("NightShift: customer asset unavailable; using existing prototype body."));

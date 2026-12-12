@@ -95,27 +95,27 @@ if (!$BuildOnly) {
         }
     }
     if (!$SkipCustomerAssets) {
-        $ElegantStamp=Join-Path $Root 'Saved\elegant-v4-ready.txt'
-        $ElegantMesh=Join-Path $Root 'Content\GeneratedCustomers\ElegantV4\SK_ElegantV4.uasset'
+        $ElegantStamp=Join-Path $Root 'Saved\elegant-v5-ready.txt'
+        $ElegantMesh=Join-Path $Root 'Content\GeneratedCustomers\ElegantV5\SK_ElegantV5.uasset'
         if($RegenerateArt -or !(Test-Path $ElegantStamp) -or !(Test-Path $ElegantMesh)){
             try{
                 if(!(Test-Path (Join-Path $Root 'Saved\CustomerSources.json'))){ & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root }
                 & (Join-Path $PSScriptRoot 'PrepareElegantGeometry.ps1') -Root $Root
                 Remove-Item $ElegantStamp -ErrorAction SilentlyContinue
                 $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
-                $Py=Join-Path $PSScriptRoot 'ImportElegantV4.py'
+                $Py=Join-Path $PSScriptRoot 'ImportElegantV5.py'
                 $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -Interchange.FeatureFlags.Import.FBX=0'
                 $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
-                if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantStamp)){throw 'Elegant V4 asset import failed. See Saved\elegant-v4-report.json.'}
-                Write-Host 'Elegant V4 verified atlas mapping.'
+                if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantStamp)){throw 'Elegant V5 asset import failed. See Saved\elegant-v5-report.json.'}
+                Write-Host 'Elegant V5 verified atlas mapping.'
             }catch{
-                $Report=Join-Path $Root 'Saved\elegant-v4-report.json'
+                $Report=Join-Path $Root 'Saved\elegant-v5-report.json'
                 if(Test-Path $Report){Get-Content $Report | Write-Host}
-                throw "Elegant V4 setup failed; refusing to launch the old broken avatar. $_"
+                throw "Elegant V5 setup failed; refusing to launch the old broken avatar. $_"
             }
         }
-        Write-Host 'Night Shift: Elegant V4 asset required and present.'
-        $ElegantMotionStamp=Join-Path $Root 'Saved\elegant-motion-v4.txt'
+        Write-Host 'Night Shift: Elegant V5 asset required and present.'
+        $ElegantMotionStamp=Join-Path $Root 'Saved\elegant-motion-v5.txt'
         if($RegenerateArt -or !(Test-Path $ElegantMotionStamp)){
             try{
                 if(!(Test-Path (Join-Path $Root 'Saved\MotionSources.json'))){ & (Join-Path $PSScriptRoot 'PrepareMotionAssets.ps1') -Root $Root }
@@ -125,7 +125,7 @@ if (!$BuildOnly) {
                 $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -Interchange.FeatureFlags.Import.FBX=0'
                 $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
                 if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantMotionStamp)){throw 'Clean-rig native motion setup incomplete.'}
-            }catch{Write-Warning "Elegant V4 will use procedural locomotion: $_"}
+            }catch{Write-Warning "Elegant V5 will use procedural locomotion: $_"}
         }
     }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }

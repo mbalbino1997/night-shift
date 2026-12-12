@@ -3,6 +3,8 @@ Keep only the highest-detail skinned mesh and its armature, not four overlapping
 LOD meshes. Preserve vertex weights, UVs and original material names.
 """
 import bpy,json,sys
+sys.path.insert(0,str(__import__("pathlib").Path(__file__).parent))
+from ElegantAtlas import pack
 from pathlib import Path
 args=sys.argv[sys.argv.index("--")+1:]
 root=Path(args[0])
@@ -42,6 +44,7 @@ try:
     report["face_bones"]=[b.name for b in rig.data.bones if any(k in b.name.lower() for k in ("blink","eyelid","eye","cheek","brow"))]
     if not all(any(part in n.lower() for n in report["materials"]) for part in ("body","head","opacity")):
         raise RuntimeError("Selected high-detail mesh lacks original body/head/opacity material slots")
+    pack(keep,Path(row["folder"])/"Textures",out,report,bpy)
     bpy.ops.object.select_all(action="DESELECT")
     keep.select_set(True);rig.select_set(True)
     bpy.context.view_layer.objects.active=rig
