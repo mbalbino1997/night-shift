@@ -21,7 +21,7 @@ const FVector DoorInside(-560,-330,0);
 const FVector ShelfStop(-250,85,0);
 const FVector Till(245,-100,0);
 const FVector PlayerStart(525,-100,100);
-const TCHAR* Names[]={TEXT("Truck driver"),TEXT("Young customer"),TEXT("Businessman"),TEXT("Older customer"),TEXT("Mother"),TEXT("Night worker")};
+const TCHAR* Names[]={TEXT("Truck driver"),TEXT("Young customer"),TEXT("Businessman"),TEXT("Older customer"),TEXT("Morning regular"),TEXT("Night worker")};
 const FLinearColor Coats[]={FLinearColor(.22f,.32f,.5f),FLinearColor(.5f,.2f,.3f),FLinearColor(.12f,.12f,.16f),FLinearColor(.3f,.48f,.26f),FLinearColor(.56f,.36f,.15f),FLinearColor(.32f,.33f,.36f)};
 }
 ANightShiftMode::ANightShiftMode() {
@@ -84,11 +84,11 @@ void ANightShiftMode::ClearCustomer() {
 }
 void ANightShiftMode::SpawnCustomer() {
     ClearCustomer();
-    Profile=Rules.Hour%6;
-    Required=2+(Profile%2); Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
-    Anomaly=SelectAnomaly();
+    Profile=Rules.Hour==0?0:Rules.Hour==1?1:4;
+    Required=2; Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
+    Anomaly=EShiftAnomaly::None; // Normality baseline: anomalies deliberately disabled.
     PlanShopping();
-    ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false;
+    ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false; bPaid=false; bGripActive=false; ActiveHand=1; InspectTime=0.f;
     CustomerPos=Entrance;
     const auto Coat=Coats[Profile];
     CustomerParts.Add(Shape(Entrance+FVector(0,0,108),FVector(.39f,.50f,.65f),Coat,false));
@@ -124,7 +124,7 @@ void ANightShiftMode::MoveCustomer(FVector Target,float DT,EShiftPhase Next) {
     if(FVector::DistSquared(CustomerPos,Target)<4.f) { Phase=Next; PhaseTime=0; if(Next==EShiftPhase::Checkout) EnterCheckout(); }
 }
 void ANightShiftMode::EnterCheckout() {
-    Status=TEXT("Inspect the customer and products. Make a decision.");
+    Status=TEXT("Scan both items, then accept payment.");
     if(Anomaly==EShiftAnomaly::Light && CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) C->SetLightColor(FLinearColor(1,.03f,.03f)); }
     if(Anomaly==EShiftAnomaly::Duplicate || Anomaly==EShiftAnomaly::CCTV) {
         Duplicate=Shape(FVector(-680,-330,90),FVector(.40f,.50f,1.8f),FLinearColor(.12f,.13f,.14f),false);
@@ -155,6 +155,7 @@ void ANightShiftMode::Tick(float DT) {
         break;
     case EShiftPhase::Shopping: TickShopping(DT); break;
     case EShiftPhase::Unloading: TickUnloading(DT); break;
+    case EShiftPhase::Collecting: TickCollecting(DT); break;
     case EShiftPhase::Departing:
         if(!bLeavingStore) {
             SetCustomerPosition(FMath::VInterpConstantTo(CustomerPos,DoorInside,DT,220.f));
@@ -163,6 +164,8 @@ void ANightShiftMode::Tick(float DT) {
         }
         SetCustomerPosition(FMath::VInterpConstantTo(CustomerPos,Entrance,DT,220.f));
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
+            // Refused customers leave their groceries behind until the loop resets.
+            if(!bPaid) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
             ClearCustomer();
             if(Rules.Won()) { Phase=EShiftPhase::Won; Status=TEXT("06:00. You survived. Press T to play again."); }
             else SpawnCustomer();
@@ -177,7 +180,7 @@ bool ANightShiftMode::AtCounter(APawn* P) const {
 }
 void ANightShiftMode::Scan(APawn* P) {
     if(Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
-    if(Scanned<Required) { ++Scanned; ++ScanUses; Status=TEXT("Product scanned. Inspect remaining evidence."); }
+    if(Scanned<Required) { ++Scanned; ++ScanUses; Status=TEXT("Product scanned. Scan remaining items."); }
 }
 void ANightShiftMode::Decide(APawn* P,bool bReject) {
     if(Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
@@ -185,8 +188,10 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
     bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
-    if(bCorrect) { bReaching=false; Status=bReject?TEXT("Correct. Customer rejected."):TEXT("Payment accepted."); Phase=EShiftPhase::Departing; }
-    else { Status=TEXT("WRONG DECISION. The clock resets."); ClearCustomer(); Phase=EShiftPhase::Resetting; }
+    bPaid=!bReject;
+    bReaching=false; bGripActive=false; GestureTime=0; PlaceIndex=0;
+    if(bPaid) { Status=TEXT("Payment accepted. The customer collects their groceries."); Phase=EShiftPhase::Collecting; }
+    else { Status=TEXT("Customer refused. Groceries remain on the counter."); Phase=EShiftPhase::Departing; }
 }
 void ANightShiftMode::ToggleCCTV() {
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {

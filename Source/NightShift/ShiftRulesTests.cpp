@@ -10,8 +10,8 @@ bool FNightShiftRulesTest::RunTest(const FString& Parameters) {
     TestEqual(TEXT("Wrong decision resets"),R.Hour,0);
     TestEqual(TEXT("Track mistakes"),R.Mistakes,1);
     TestFalse(TEXT("Anomaly accepted"),R.Resolve(false,EShiftAnomaly::Hand));
-    for(int32 I=0;I<6;++I) TestTrue(TEXT("Correct rejection"),R.Resolve(true,EShiftAnomaly::Product));
-    TestTrue(TEXT("Win after six correct decisions"),R.Won());
+    for(int32 I=0;I<FShiftRules::TargetHours;++I) TestTrue(TEXT("Correct rejection"),R.Resolve(true,EShiftAnomaly::Product));
+    TestTrue(TEXT("Win after three correct decisions"),R.Won());
     return true;
 }
 #endif

@@ -37,11 +37,14 @@ bool ANightShiftHuman::Init(int32 Profile) {
     Parents.SetNum(Rest.Num()); Component.SetNum(Rest.Num());
     for(int32 I=0;I<Rest.Num();++I) Parents[I]=Ref.GetParentIndex(I);
     Head=Find(TEXT("head"));
+    Spine=Find(TEXT("spine1")); if(Spine==INDEX_NONE) Spine=Find(TEXT("spine"));
+    Pelvis=Find(TEXT("pelvis"));
     for(int32 S=0;S<2;++S) {
         const FString Side=S==0?TEXT("l"):TEXT("r");
         Arm[S]=Find(Side+TEXT("upperarm"));
         Elbow[S]=Find(Side+TEXT("forearm"));
         Hand[S]=Find(Side+TEXT("hand"));
+        Finger[S]=Find(Side+TEXT("finger0")); if(Finger[S]==INDEX_NONE) Finger[S]=Find(Side+TEXT("finger1"));
         Thigh[S]=Find(Side+TEXT("thigh"));
         Knee[S]=Find(Side+TEXT("calf"));
         Foot[S]=Find(Side+TEXT("foot"));
@@ -121,6 +124,68 @@ void ANightShiftHuman::Pose(FVector Ground,float Yaw,float Cycle,bool Walking,bo
         }
     }
     if(HandAnomaly) Local[Hand[1]].SetScale3D(Local[Hand[1]].GetScale3D()*1.55);
+    Body->BoneSpaceTransforms=Local;
+    Body->RefreshBoneTransforms(nullptr);
+    Body->MarkRenderDynamicDataDirty();
+}
+
+FVector ANightShiftHuman::PalmWorld(int32 Side) const {
+    const int32 S=FMath::Clamp(Side,0,1);
+    if(!Component.IsValidIndex(Hand[S])) return GetActorLocation();
+    const FVector Wrist=Component[Hand[S]].GetLocation();
+    FVector Palm=Wrist;
+    if(Component.IsValidIndex(Finger[S])) Palm=FMath::Lerp(Wrist,Component[Finger[S]].GetLocation(),.65);
+    else if(Component.IsValidIndex(Elbow[S])) Palm+= (Wrist-Component[Elbow[S]].GetLocation()).GetSafeNormal()*(4.0/Scale);
+    return GetActorTransform().TransformPosition(Palm);
+}
+void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile) {
+    if(!Model || Body->BoneSpaceTransforms.Num()!=Rest.Num()) return;
+    const double Bob=Walking?FMath::Abs(FMath::Sin(Cycle))*1.6:0.0;
+    SetActorLocationAndRotation(Ground+FVector(0,0,FloorOffset+Bob),FRotator(0,Yaw-ForwardYaw,0));
+    Local=Rest; Rebuild();
+    const bool Use[2]={UseLeft,UseRight};
+    const FVector Targets[2]={LeftTarget,RightTarget};
+    auto Cm=[this](double V){return V/Scale;};
+    const FVector Target=GetActorTransform().InverseTransformPosition(UseRight?RightTarget:LeftTarget);
+    // Transfer weight, rotate chest and tilt the upper body before solving arms.
+    if(Pelvis!=INDEX_NONE && !Walking) {
+        Local[Pelvis].AddToTranslation(FVector(0,0,Cm(Reaching?-2.4:-.5)));
+        Rebuild();
+    }
+    if(Spine!=INDEX_NONE) {
+        double Lean=Walking?.025*FMath::Sin(Cycle):.012*FMath::Sin(IdleTime*1.7);
+        double Twist=Walking?.06*FMath::Sin(Cycle):0.0;
+        if(Reaching) {
+            const FVector Offset=Target-Component[Spine].GetLocation();
+            Lean=FMath::Clamp(FVector::DotProduct(Offset,Forward)*Scale/190.0,.03,.24);
+            Twist=FMath::Clamp(FVector::DotProduct(Offset,Right)*Scale/240.0,-.15,.15);
+        }
+        FTransform T=Component[Spine];
+        const FQuat Q=FQuat(Right,Lean)*FQuat(FVector::UpVector,Twist);
+        T.SetRotation((Q*T.GetRotation()).GetNormalized());
+        Local[Spine]=Parents[Spine]==INDEX_NONE?T:T.GetRelativeTransform(Component[Parents[Spine]]);
+        Rebuild();
+    }
+    for(int32 S=0;S<2;++S) {
+        const double Side=S==0?-1.0:1.0;
+        const double Step=Walking?FMath::Sin(Cycle+S*PI):0.0;
+        const double Lift=Walking?FMath::Max(0.0,FMath::Cos(Cycle+S*PI))*6.0:0.0;
+        const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Step*19.0)+FVector(0,0,Cm(Lift-Bob));
+        Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
+        const FVector Shoulder=Component[Arm[S]].GetLocation();
+        FVector Wrist=Shoulder+Right*Cm(Side*5.0)+Forward*Cm(-Step*17.0+3.0)-FVector(0,0,Cm(48.0));
+        if(Use[S]) Wrist=GetActorTransform().InverseTransformPosition(Targets[S])-Forward*Cm(3);
+        Solve(Arm[S],Elbow[S],Hand[S],Wrist,-Forward-FVector::UpVector*.5+Right*Side*.3);
+    }
+    if(Head!=INDEX_NONE && !Walking) {
+        double Look=Profile==0?.07*FMath::Sin(IdleTime*.8):Profile==1?.18*FMath::Sin(IdleTime*.7):.035*FMath::Sin(IdleTime*.5);
+        double Tilt=Reaching?.11:0.0;
+        const FQuat Q(FVector::UpVector,Look);
+        FTransform T=Component[Head];
+        T.SetRotation((FQuat(Right,Tilt)*Q*T.GetRotation()).GetNormalized());
+        Local[Head]=Parents[Head]==INDEX_NONE?T:T.GetRelativeTransform(Component[Parents[Head]]);
+    }
+    Rebuild();
     Body->BoneSpaceTransforms=Local;
     Body->RefreshBoneTransforms(nullptr);
     Body->MarkRenderDynamicDataDirty();

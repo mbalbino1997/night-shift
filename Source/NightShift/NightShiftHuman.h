@@ -17,7 +17,11 @@ public:
     void Pose(FVector Ground, float Yaw, float Cycle, bool Walking,
               bool Reaching, FVector ReachWorld, bool Holding,
               bool HeadAnomaly, bool HandAnomaly, float IdleTime);
+    FVector PalmWorld(int32 Side) const;
+    void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile);
 private:
+    int32 Spine=INDEX_NONE, Pelvis=INDEX_NONE;
+    int32 Finger[2]={INDEX_NONE,INDEX_NONE};
     UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;
     UPROPERTY() TObjectPtr<USkeletalMesh> Model;
     TArray<FTransform> Rest, Local, Component, RestComponent;

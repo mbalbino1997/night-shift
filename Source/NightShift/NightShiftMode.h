@@ -23,7 +23,7 @@ public:
     void Decide(APawn* Pawn, bool bReject);
     void ToggleCCTV();
     void RestartShift();
-    int32 GetHour() const { return Rules.Hour; }
+    int32 GetHour() const { return Rules.Hour*2; }
     int32 GetMistakes() const { return Rules.Mistakes; }
     bool IsCCTV() const { return bCCTV; }
     FString GetStatus() const;
@@ -62,6 +62,13 @@ private:
     float WalkCycle=0.f;
     float CustomerYaw=0.f;
     bool bReaching=false;
+    bool bPaid=false;
+    int32 ActiveHand=1;
+    bool bGripActive=false;
+    float InspectTime=0.f;
+    FVector LeftHandTarget=FVector::ZeroVector;
+    void TickCollecting(float DT);
+    void UpdateHeldProducts();
     FVector RightHandTarget=FVector::ZeroVector;
     void PlanShopping();
     void TickShopping(float DT);

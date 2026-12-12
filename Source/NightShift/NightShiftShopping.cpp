@@ -5,9 +5,12 @@
 #include "Engine/World.h"
 
 namespace {
-const FVector CheckoutSpot(275,-45,0);
-const int Baskets[6][3]={{22,0,3},{4,14,2},{16,8,7},{20,18,3},{6,10,25},{12,5,24}};
+const FVector CheckoutSpot(277,-46,0);
+const int Baskets[6][2]={{22,0},{4,14},{16,8},{20,18},{16,18},{12,5}};
 FVector Rotated(float Yaw,FVector V) { return FRotator(0,Yaw,0).RotateVector(V); }
+int32 HandFor(int32 Item){return Item==0?1:0;}
+FVector CounterSlot(int32 I){return FVector(342,-46+I*26,113);}
+double GripHeight(ANightShiftProduct* P){return ANightShiftProduct::Definition(P->Type).Height*.48;}
 }
 ANightShiftProduct* ANightShiftMode::AddStock(int32 Type,FVector Base,float Yaw,FVector Stand,bool bPickable) {
     auto* A=GetWorld()->SpawnActor<ANightShiftProduct>(Base,FRotator(0,Yaw,0));
@@ -17,7 +20,6 @@ ANightShiftProduct* ANightShiftMode::AddStock(int32 Type,FVector Base,float Yaw,
 void ANightShiftMode::ResetStock() {
     for(const auto& P:Products) if(IsValid(P.Get())) P->Restore();
     Products.Reset();
-    // Also recover items reserved by an interrupted reaching animation.
     for(int32 I:ShoppingList) if(Stock.IsValidIndex(I) && IsValid(Stock[I].Get())) Stock[I]->Restore();
     ShoppingList.Reset();
 }
@@ -37,14 +39,14 @@ void ANightShiftMode::PlanShopping() {
     Required=ShoppingList.Num();
 }
 FVector ANightShiftMode::CarryPosition(int32 Index) const {
-    // Products sit visibly across the left forearm, held against the chest.
-    const FVector Slots[]={FVector(22,11,101),FVector(35,26,99),FVector(23,30,116)};
-    return CustomerPos+Rotated(CustomerYaw,Slots[FMath::Clamp(Index,0,2)]);
+    // Desired palm positions; actual visible groceries are driven by solved palm transforms.
+    const double Side=HandFor(Index)==1?1.0:-1.0;
+    return CustomerPos+Rotated(CustomerYaw,FVector(23,Side*22,98));
 }
 void ANightShiftMode::TickShopping(float DT) {
     if(!ShoppingList.IsValidIndex(ShoppingIndex)) {
-        bReaching=false;
-        SetCustomerPosition(FMath::VInterpConstantTo(CustomerPos,CheckoutSpot,DT,140.f));
+        bReaching=false; bGripActive=false;
+        SetCustomerPosition(FMath::VInterpConstantTo(CustomerPos,CheckoutSpot,DT,Profile==4?105.f:135.f));
         if(FVector::DistSquared2D(CustomerPos,CheckoutSpot)<4) {
             CustomerYaw=0; Phase=EShiftPhase::Unloading; GestureTime=0; PlaceIndex=0;
             Status=TEXT("The customer is placing their groceries on the counter.");
@@ -54,71 +56,109 @@ void ANightShiftMode::TickShopping(float DT) {
     ANightShiftProduct* P=Stock[ShoppingList[ShoppingIndex]].Get();
     if(!IsValid(P)) { ++ShoppingIndex; return; }
     if(!bReaching) {
-        SetCustomerPosition(FMath::VInterpConstantTo(CustomerPos,P->StandingSpot,DT,140.f));
+        SetCustomerPosition(FMath::VInterpConstantTo(CustomerPos,P->StandingSpot,DT,Profile==4?95.f:135.f));
         if(FVector::DistSquared2D(CustomerPos,P->StandingSpot)<4) {
             CustomerYaw=(P->GetActorLocation()-CustomerPos).Rotation().Yaw;
-            bReaching=true; GestureTime=0;
+            bReaching=true; GestureTime=0; bGripActive=false; ActiveHand=HandFor(ShoppingIndex);
             Status=TEXT("The customer is choosing an item.");
         }
         return;
     }
     GestureTime+=DT;
-    const FVector ShelfGrip=P->ShelfTransform.GetLocation()+FVector(0,0,ANightShiftProduct::Definition(P->Type).Height*.48);
-    const FVector Rest=CustomerPos+Rotated(CustomerYaw,FVector(15,-22,93));
-    const FVector Carry=CarryPosition(Products.Num());
-    if(GestureTime<.55f) {
-        RightHandTarget=FMath::Lerp(Rest,ShelfGrip,FMath::SmoothStep(0.f,.55f,GestureTime));
-    } else {
-        const float A=FMath::SmoothStep(.55f,1.15f,GestureTime);
-        RightHandTarget=FMath::Lerp(ShelfGrip,Carry+FVector(0,0,ANightShiftProduct::Definition(P->Type).Height*.48),A);
-        P->SetActorLocation(RightHandTarget-FVector(0,0,ANightShiftProduct::Definition(P->Type).Height*.48));
-        P->bTaken=true;
-        if(GestureTime>=1.15f) {
-            Products.Add(P); ++ShoppingIndex; bReaching=false; GestureTime=0;
+    // Fixed recognizable habits: trucker reaches promptly, student examines the
+    // snack first, morning regular carefully pauses before picking up dairy.
+    const float Pause=Profile==0?.22f:Profile==1?1.10f:1.55f;
+    const float ReachEnd=Pause+.62f, Finish=ReachEnd+.70f;
+    const FVector ShelfGrip=P->ShelfTransform.GetLocation()+FVector(0,0,GripHeight(P));
+    const FVector Rest=CarryPosition(ShoppingIndex);
+    RightHandTarget=GestureTime<Pause?Rest:FMath::Lerp(Rest,ShelfGrip,FMath::SmoothStep(Pause,ReachEnd,GestureTime));
+    if(GestureTime>=ReachEnd) {
+        bGripActive=true; P->bTaken=true;
+        RightHandTarget=FMath::Lerp(ShelfGrip,Rest,FMath::SmoothStep(ReachEnd,Finish,GestureTime));
+        if(GestureTime>=Finish) {
+            Products.Add(P); ++ShoppingIndex; bReaching=false; bGripActive=false; GestureTime=0;
         }
     }
 }
 void ANightShiftMode::TickUnloading(float DT) {
     if(!Products.IsValidIndex(PlaceIndex)) {
-        bReaching=false; Phase=EShiftPhase::Checkout; PhaseTime=0; EnterCheckout(); return;
+        bReaching=false; bGripActive=false; Phase=EShiftPhase::Checkout; PhaseTime=0; EnterCheckout(); return;
     }
     auto* P=Products[PlaceIndex].Get();
     if(!IsValid(P)) { ++PlaceIndex; return; }
-    bReaching=true; CustomerYaw=0; GestureTime+=DT;
-    const double H=ANightShiftProduct::Definition(P->Type).Height*.48;
-    const FVector Start=CarryPosition(PlaceIndex);
-    const FVector End(345,-42+PlaceIndex*28,113);
-    const FVector Rest=CustomerPos+FVector(15,-22,93);
-    const float Transfer=FMath::SmoothStep(.28f,.98f,GestureTime);
-    const FVector Lift=FMath::Lerp(Start,End,Transfer)+FVector(0,0,FMath::Sin(Transfer*PI)*14);
-    if(GestureTime<.28f) {
-        P->SetActorLocationAndRotation(Start,FRotator(0,0,0));
-        RightHandTarget=FMath::Lerp(Rest,Start+FVector(0,0,H),FMath::SmoothStep(0.f,.28f,GestureTime));
-    } else if(GestureTime<.98f) {
-        P->SetActorLocationAndRotation(Lift,FRotator(0,0,0));
-        RightHandTarget=Lift+FVector(0,0,H);
+    bReaching=true; ActiveHand=HandFor(PlaceIndex); CustomerYaw=0; GestureTime+=DT;
+    const FVector Rest=CarryPosition(PlaceIndex);
+    const FVector End=CounterSlot(PlaceIndex)+FVector(0,0,GripHeight(P));
+    const float A=FMath::SmoothStep(0.f,.85f,GestureTime);
+    if(GestureTime<.85f) {
+        bGripActive=true;
+        RightHandTarget=FMath::Lerp(Rest,End,A)+FVector(0,0,FMath::Sin(A*PI)*8);
     } else {
-        P->SetActorLocationAndRotation(End,FRotator(0,0,0));
-        RightHandTarget=FMath::Lerp(End+FVector(0,0,H),Rest,FMath::SmoothStep(.98f,1.28f,GestureTime));
-        if(GestureTime>=1.28f) {
-            if(PlaceIndex==0 && Anomaly==EShiftAnomaly::Product) P->MarkAnomaly(true);
-            ++PlaceIndex; GestureTime=0; bReaching=false;
-        }
+        bGripActive=false;
+        P->SetActorLocationAndRotation(CounterSlot(PlaceIndex),FRotator(0,180,0));
+        RightHandTarget=FMath::Lerp(End,Rest,FMath::SmoothStep(.85f,1.22f,GestureTime));
+        if(GestureTime>=1.22f){ ++PlaceIndex; GestureTime=0; bReaching=false; }
     }
+}
+void ANightShiftMode::TickCollecting(float DT) {
+    if(!Products.IsValidIndex(PlaceIndex)) {
+        bReaching=false; bGripActive=false; Phase=EShiftPhase::Departing;
+        Status=TEXT("The customer is leaving with their purchases."); return;
+    }
+    auto* P=Products[PlaceIndex].Get();
+    if(!IsValid(P)) { ++PlaceIndex; return; }
+    ActiveHand=HandFor(PlaceIndex); bReaching=true; GestureTime+=DT;
+    const FVector Rest=CarryPosition(PlaceIndex);
+    const FVector From=CounterSlot(PlaceIndex)+FVector(0,0,GripHeight(P));
+    if(GestureTime<.60f) {
+        bGripActive=false;
+        RightHandTarget=FMath::Lerp(Rest,From,FMath::SmoothStep(0.f,.60f,GestureTime));
+    } else {
+        bGripActive=true;
+        RightHandTarget=FMath::Lerp(From,Rest,FMath::SmoothStep(.60f,1.25f,GestureTime));
+        if(GestureTime>=1.25f){ ++PlaceIndex; GestureTime=0; bGripActive=false; bReaching=false; }
+    }
+}
+void ANightShiftMode::UpdateHeldProducts() {
+    auto Hold=[&](ANightShiftProduct* P,int32 I) {
+        if(!IsValid(P)) return;
+        const int32 Side=HandFor(I);
+        FVector Palm=CarryPosition(I);
+        if(bReaching && ActiveHand==Side) Palm=RightHandTarget;
+        if(Human) Palm=Human->PalmWorld(Side);
+        else if(CustomerParts.IsValidIndex(Side==1?5:4) && IsValid(CustomerParts[Side==1?5:4].Get()))
+            Palm=CustomerParts[Side==1?5:4]->GetActorLocation();
+        const FVector Base=Palm-FVector(0,0,GripHeight(P));
+        P->SetActorLocationAndRotation(Base,FRotator(0,CustomerYaw+180,0));
+    };
+    for(int32 I=0;I<Products.Num();++I) {
+        const bool Held=Phase==EShiftPhase::Shopping ||
+            (Phase==EShiftPhase::Unloading && (I>PlaceIndex || (I==PlaceIndex && bGripActive))) ||
+            (Phase==EShiftPhase::Collecting && (I<PlaceIndex || (I==PlaceIndex && bGripActive))) ||
+            (Phase==EShiftPhase::Departing && bPaid);
+        if(Held) Hold(Products[I].Get(),I);
+    }
+    if(Phase==EShiftPhase::Shopping && bGripActive && ShoppingList.IsValidIndex(ShoppingIndex))
+        Hold(Stock[ShoppingList[ShoppingIndex]].Get(),ShoppingIndex);
 }
 void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     if(CustomerParts.Num()<11) return;
-    if(bWalking) WalkCycle+=DT*9.f;
+    if(bWalking) WalkCycle+=DT*(Profile==4?5.8f:8.f);
     HumanIdleTime+=DT;
-    if(Human) Human->Pose(CustomerPos,CustomerYaw,WalkCycle,bWalking,bReaching,RightHandTarget,
-        Products.Num()>PlaceIndex && (Phase==EShiftPhase::Shopping || Phase==EShiftPhase::Unloading),
-        Anomaly==EShiftAnomaly::Head,Anomaly==EShiftAnomaly::Hand,HumanIdleTime);
+    auto Holding=[&](int32 I) {
+        return Products.IsValidIndex(I) && (Phase==EShiftPhase::Shopping ||
+            (Phase==EShiftPhase::Unloading && I>=PlaceIndex) ||
+            (Phase==EShiftPhase::Collecting && I<PlaceIndex) ||
+            (Phase==EShiftPhase::Departing && bPaid));
+    };
+    FVector Targets[2]={CarryPosition(1),CarryPosition(0)};
+    bool Used[2]={Holding(1),Holding(0)};
+    if(bReaching){Targets[ActiveHand]=RightHandTarget; Used[ActiveHand]=true;}
+    if(Human) Human->PoseHands(CustomerPos,CustomerYaw,WalkCycle,bWalking,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile);
     const float Swing=bWalking?FMath::Sin(WalkCycle)*18.f:0.f;
     const double Bob=bWalking?FMath::Abs(FMath::Sin(WalkCycle))*2.0:0.0;
     auto Local=[&](FVector V){return CustomerPos+Rotated(CustomerYaw,V)+FVector(0,0,Bob);};
-    auto Part=[&](int32 I,FVector P,FRotator R) {
-        if(IsValid(CustomerParts[I].Get())) CustomerParts[I]->SetActorLocationAndRotation(P,R);
-    };
+    auto Part=[&](int32 I,FVector P,FRotator R) {if(IsValid(CustomerParts[I].Get())) CustomerParts[I]->SetActorLocationAndRotation(P,R);};
     auto Segment=[&](int32 I,FVector A,FVector B,double Width) {
         if(!IsValid(CustomerParts[I].Get())) return;
         const FVector Delta=B-A;
@@ -128,22 +168,14 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     Part(0,Local(FVector(0,0,113)),FRotator(0,CustomerYaw,0));
     Part(1,Local(FVector(0,0,164)),FRotator(0,CustomerYaw,0));
     Part(10,Local(FVector(0,0,145)),FRotator(0,CustomerYaw,0));
-    for(int Side:{-1,1}) {
-        const int Upper=Side<0?2:3, Hand=Side<0?4:5, Fore=Side<0?8:9, Leg=Side<0?6:7;
+    for(int S=0;S<2;++S) {
+        const int Side=S==0?-1:1,Upper=S==0?2:3,Hand=S==0?4:5,Fore=S==0?8:9,Leg=S==0?6:7;
         const FVector Shoulder=Local(FVector(0,Side*21,135));
-        FVector Wrist=Local(FVector(Side*Swing,Side*23,76));
-        const bool Holding=Side>0 && Products.Num()>PlaceIndex && (Phase==EShiftPhase::Shopping || Phase==EShiftPhase::Unloading);
-        if(Holding) Wrist=Local(FVector(32,9,105));
-        if(Side<0 && bReaching) Wrist=RightHandTarget;
+        const FVector Wrist=Used[S]?Targets[S]:Local(FVector(Side*Swing,Side*23,76));
         const FVector Mid=(Shoulder+Wrist)*.5+Rotated(CustomerYaw,FVector(-7,Side*7,0));
-        Segment(Upper,Shoulder,Mid,.13);
-        Segment(Fore,Mid,Wrist,.105);
+        Segment(Upper,Shoulder,Mid,.13); Segment(Fore,Mid,Wrist,.105);
         Part(Hand,Wrist,FRotator(0,CustomerYaw,0));
         Segment(Leg,Local(FVector(0,Side*11,80)),Local(FVector(-Side*Swing,Side*11,3)),.18);
     }
-    for(int32 I=0;I<Products.Num();++I) {
-        if(!IsValid(Products[I].Get())) continue;
-        if(Phase==EShiftPhase::Shopping || (Phase==EShiftPhase::Unloading && I>PlaceIndex))
-            Products[I]->SetActorLocationAndRotation(CarryPosition(I),FRotator(0,CustomerYaw,0));
-    }
+    UpdateHeldProducts();
 }
