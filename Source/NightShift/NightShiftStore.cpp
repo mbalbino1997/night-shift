@@ -14,6 +14,8 @@
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Kismet/GameplayStatics.h"
+#include "Components/AudioComponent.h"
+#include "TimerManager.h"
 
 namespace {
 const FVector EntranceCenter(-800,-330,0);
@@ -27,7 +29,7 @@ const FLinearColor White(.77f,.76f,.69f);
 ATextRenderActor* ANightShiftMode::Sign(FVector P, FRotator R, const FString& S, float Size, FColor Color) {
     auto* A=GetWorld()->SpawnActor<ATextRenderActor>(P,R);
     if(A) {
-        auto* T=A->GetTextRender();
+        UTextRenderComponent* T=A->GetTextRender();
         T->SetText(FText::FromString(S));
         T->SetHorizontalAlignment(EHTA_Center);
         T->SetVerticalAlignment(EVRTA_TextCenter);
@@ -43,7 +45,7 @@ AStaticMeshActor* ANightShiftMode::Cylinder(FVector P,FVector S,FLinearColor C,b
         if(Mesh) {
             auto* Comp=A->GetStaticMeshComponent();
             // The basic engine shapes share a material slot. Retain the color MID.
-            auto* M=Comp->GetMaterial(0);
+            UMaterialInterface* M=Comp->GetMaterial(0);
             Comp->SetStaticMesh(Mesh);
             if(M) Comp->SetMaterial(0,M);
         }
@@ -52,10 +54,14 @@ AStaticMeshActor* ANightShiftMode::Cylinder(FVector P,FVector S,FLinearColor C,b
 }
 void ANightShiftMode::BuildStore() {
     auto B=[this](FVector P,FVector S,FLinearColor C,bool Coll=true,bool Round=false) {
-        auto* A=Shape(P,S,C,Coll,Round); Fixtures.Add(A); return A;
+        auto* A=Shape(P,S,C,Coll,Round);
+        if(A && !Coll && S.GetMax()<.7) A->GetStaticMeshComponent()->SetCastShadow(false);
+        Fixtures.Add(A); return A;
     };
     auto Cy=[this](FVector P,FVector S,FLinearColor C,bool Coll=false) {
-        auto* A=Cylinder(P,S,C,Coll); Fixtures.Add(A); return A;
+        auto* A=Cylinder(P,S,C,Coll);
+        if(A && !Coll && S.GetMax()<.7) A->GetStaticMeshComponent()->SetCastShadow(false);
+        Fixtures.Add(A); return A;
     };
     auto Lamp=[this](FVector P,float Intensity,float Radius,FLinearColor Color) {
         auto* L=GetWorld()->SpawnActor<APointLight>(P,FRotator::ZeroRotator);
@@ -91,13 +97,14 @@ void ANightShiftMode::BuildStore() {
         }
         return A;
     };
-    for(int Y=-90;Y<=450;Y+=180) {
-        Pane(FVector(-800,Y,151),FVector(.025,1.76,2.02));
-        B(FVector(-791,Y-88,151),FVector(.09,.075,2.04),Steel);
-        B(FVector(-791,Y,52),FVector(.09,1.8,.07),Steel);
-        B(FVector(-791,Y,251),FVector(.09,1.8,.07),Steel);
+    for(int I=0;I<4;++I) {
+        const double Y=-60.0+I*150.0;
+        Pane(FVector(-800,Y,151),FVector(.025,1.47,2.02));
+        B(FVector(-791,Y-75,151),FVector(.09,.075,2.04),Steel);
+        B(FVector(-791,Y,52),FVector(.09,1.5,.07),Steel);
+        B(FVector(-791,Y,251),FVector(.09,1.5,.07),Steel);
     }
-    B(FVector(-791,538,151),FVector(.09,.08,2.04),Steel);
+    B(FVector(-791,465,151),FVector(.09,.08,2.04),Steel);
     B(FVector(-790,-330,245),FVector(.22,2.05,.17),Steel);
     for(int Side : {-1,1}) {
         auto& Parts=Side<0?DoorLeft:DoorRight;
@@ -112,6 +119,11 @@ void ANightShiftMode::BuildStore() {
     Sign(FVector(-815,40,274),FRotator(0,180,0),TEXT("MILE 17  •  FOOD MART"),19,FColor(240,239,210));
     Sign(FVector(-776,350,216),FRotator(0,0,0),TEXT("OPEN 24 HOURS"),13,FColor(200,45,38));
     // Exterior: concrete forecourt, parking lines, road, wooded verge.
+    B(FVector(-2850,0,-40),FVector(41,72,.42),FLinearColor(.025f,.045f,.025f));
+    for(int Side : {-1,1}) {
+        auto* Boundary=B(FVector(-790,Side*2050,150),FVector(.2,31,3),Dark);
+        if(Boundary) Boundary->GetStaticMeshComponent()->SetVisibility(false);
+    }
     B(FVector(-1550,0,-14),FVector(15,26,.26),FLinearColor(.22f,.22f,.20f));
     B(FVector(-980,0,-4),FVector(3.5,10,.08),FLinearColor(.37f,.36f,.33f));
     B(FVector(-2650,0,-17),FVector(7,70,.30),FLinearColor(.045f,.05f,.052f));
@@ -232,6 +244,7 @@ void ANightShiftMode::BuildStore() {
     Sign(FVector(792,-100,220),FRotator(0,180,0),TEXT("THANK YOU FOR SHOPPING"),15,FColor(64,67,61));
     Sign(FVector(792,95,165),FRotator(0,180,0),TEXT("NO CASH BACK  /  ID REQUIRED"),9,FColor(65,65,58));
     // Analog clock facing the cashier, plus a small physical hour readout.
+    B(ClockCenter+FVector(-8,0,-8),FVector(.09,.83,.85),Cream);
     auto* Rim=Cy(ClockCenter,FVector(.62,.62,.08),Dark);
     if(Rim) Rim->SetActorRotation(FRotator(90,0,0));
     auto* Face=Cy(ClockCenter+FVector(5,0,0),FVector(.55,.55,.035),White);
@@ -307,5 +320,11 @@ void ANightShiftMode::PlayEntryChime() {
     EntryChime->bLooping=false;
     EntryChime->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()),PCM.Num()*sizeof(int16));
     // Play at a restrained volume; no jump scare.
-    UGameplayStatics::PlaySoundAtLocation(this,EntryChime,EntranceCenter+FVector(0,0,240),.65f);
+    if(UAudioComponent* Audio=UGameplayStatics::SpawnSoundAtLocation(this,EntryChime,EntranceCenter+FVector(0,0,240),FRotator::ZeroRotator,.65f)) {
+        const TWeakObjectPtr<UAudioComponent> WeakAudio(Audio);
+        FTimerHandle StopHandle;
+        GetWorldTimerManager().SetTimer(StopHandle,FTimerDelegate::CreateLambda([WeakAudio]() {
+            if(UAudioComponent* Active=WeakAudio.Get()) Active->Stop();
+        }),Seconds+.12f,false);
+    }
 }
