@@ -18,7 +18,7 @@ public:
               bool Reaching, FVector ReachWorld, bool Holding,
               bool HeadAnomaly, bool HandAnomaly, float IdleTime);
     FVector PalmWorld(int32 Side) const;
-    void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile);
+    void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running);
 private:
     int32 Spine=INDEX_NONE, Pelvis=INDEX_NONE;
     int32 Finger[2]={INDEX_NONE,INDEX_NONE};

@@ -138,9 +138,9 @@ FVector ANightShiftHuman::PalmWorld(int32 Side) const {
     else if(Component.IsValidIndex(Elbow[S])) Palm+= (Wrist-Component[Elbow[S]].GetLocation()).GetSafeNormal()*(4.0/Scale);
     return GetActorTransform().TransformPosition(Palm);
 }
-void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile) {
+void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running) {
     if(!Model || Body->BoneSpaceTransforms.Num()!=Rest.Num()) return;
-    const double Bob=Walking?FMath::Abs(FMath::Sin(Cycle))*1.6:0.0;
+    const double Bob=FMath::Abs(FMath::Sin(Cycle))*(Running?3.5:1.6)*Gait;
     SetActorLocationAndRotation(Ground+FVector(0,0,FloorOffset+Bob),FRotator(0,Yaw-ForwardYaw,0));
     Local=Rest; Rebuild();
     const bool Use[2]={UseLeft,UseRight};
@@ -153,8 +153,8 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         Rebuild();
     }
     if(Spine!=INDEX_NONE) {
-        double Lean=Walking?.025*FMath::Sin(Cycle):.012*FMath::Sin(IdleTime*1.7);
-        double Twist=Walking?.06*FMath::Sin(Cycle):0.0;
+        double Lean=(Running?.15:Profile==3?.07:.02)+.025*FMath::Sin(Cycle)*Gait+.012*FMath::Sin(IdleTime*1.7);
+        double Twist=.075*FMath::Sin(Cycle)*Gait;
         if(Reaching) {
             const FVector Offset=Target-Component[Spine].GetLocation();
             Lean=FMath::Clamp(FVector::DotProduct(Offset,Forward)*Scale/190.0,.03,.24);
@@ -168,18 +168,23 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     }
     for(int32 S=0;S<2;++S) {
         const double Side=S==0?-1.0:1.0;
-        const double Step=Walking?FMath::Sin(Cycle+S*PI):0.0;
-        const double Lift=Walking?FMath::Max(0.0,FMath::Cos(Cycle+S*PI))*6.0:0.0;
-        const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Step*19.0)+FVector(0,0,Cm(Lift-Bob));
+        const double Step=FMath::Sin(Cycle+S*PI)*Gait;
+        const double Lift=FMath::Max(0.0,FMath::Cos(Cycle+S*PI))*(Running?15.0:Profile==3?4.0:7.0)*Gait;
+        const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Step*(Running?34.0:Profile==3?15.0:22.0))+FVector(0,0,Cm(Lift-Bob));
         Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
         const FVector Shoulder=Component[Arm[S]].GetLocation();
-        FVector Wrist=Shoulder+Right*Cm(Side*5.0)+Forward*Cm(-Step*17.0+3.0)-FVector(0,0,Cm(48.0));
+        FVector Wrist=Shoulder+Right*Cm(Side*5.0)+Forward*Cm(-Step*(Running?25.0:17.0)+3.0)-FVector(0,0,Cm(48.0));
         if(Use[S]) Wrist=GetActorTransform().InverseTransformPosition(Targets[S])-Forward*Cm(3);
         Solve(Arm[S],Elbow[S],Hand[S],Wrist,-Forward-FVector::UpVector*.5+Right*Side*.3);
     }
-    if(Head!=INDEX_NONE && !Walking) {
+    if(Head!=INDEX_NONE) {
         double Look=Profile==0?.07*FMath::Sin(IdleTime*.8):Profile==1?.18*FMath::Sin(IdleTime*.7):.035*FMath::Sin(IdleTime*.5);
         double Tilt=Reaching?.11:0.0;
+        if(LookAt) {
+            const FVector D=(GetActorTransform().InverseTransformPosition(LookTarget)-Component[Head].GetLocation()).GetSafeNormal();
+            Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),-.85,.85);
+            Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),-.65,.65);
+        }
         const FQuat Q(FVector::UpVector,Look);
         FTransform T=Component[Head];
         T.SetRotation((FQuat(Right,Tilt)*Q*T.GetRotation()).GetNormalized());

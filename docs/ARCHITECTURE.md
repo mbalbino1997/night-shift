@@ -31,3 +31,6 @@ NightShiftDecor adds physically mounted promotions, register and POS props, conc
 
 ## 0.5 — Normality baseline
 Temporarily disables anomalies. Three deterministic profiles, two items each. Adds Collecting phase, per-hand solved palm tracking, body lean, original product-image poster generation and separate texture/material repair for active avatars. The importer logs slot-to-source texture choices. These are heuristic mappings and require visual validation; not final mocap or photorealistic art.
+
+## 0.6 — Routine controller
+NightShiftRoutine implements fixed waypoints, pauses, gaze, phone prop and central aisle routing. The payment decision and whether the customer physically takes goods are independent. A deterministic every-third-visit departure variant does not enter anomaly scoring. Runtime skeletal animation is procedural and requires local playtesting.

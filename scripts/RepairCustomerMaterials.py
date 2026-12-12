@@ -20,7 +20,7 @@ def usable(p):
 done=0
 for row in manifest:
     i=row["profile"]
-    if i not in (0,1,4): continue
+    if i not in (0,2,3): continue
     mesh=lib.load_asset(f"/Game/GeneratedCustomers/SK_Customer_{i}")
     if not mesh: continue
     directory=Path(row["folder"])/"Textures"
@@ -83,4 +83,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v2.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v3.txt").write_text("ok",encoding="utf-8")

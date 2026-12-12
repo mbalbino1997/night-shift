@@ -41,3 +41,6 @@ The first run also tries to fetch six selected rigged Microsoft Rocketbox avatar
 
 ## 0.5 — Normality baseline
 Three fixed customers, all normal, at 00:00 / 02:00 / 04:00. Serve all to finish at 06:00. Paid items are collected and carried out; refused items stay until reset. Two-handed IK and torso movement, source-diffuse material repair, printed product-image ads, painted walls and back-counter shelving. Generated art is illustrative, not photographic scans. Local Unreal validation required.
+
+## 0.6 — Recognizable customer routines
+The businessman walks around the gondola, checks a handheld phone, then shops. The older woman surveys the shop and stares at the wall clock. The hurried regular takes items quickly; every third visit he leaves with the groceries before paying. This ordinary behavior never changes the accept/reject rule. All three are normal during the baseline. Movement accelerates/brakes, turns smoothly and uses distance-driven gait and head targets. Existing Rocketbox models are still provisional.

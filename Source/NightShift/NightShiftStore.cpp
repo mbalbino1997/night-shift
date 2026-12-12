@@ -211,7 +211,7 @@ void ANightShiftMode::BuildStore() {
             const double Gap=140.0/Count;
             for(int J=0;J<Count;++J) {
                 const FVector Base(X-70+Gap*(J+.5),-423,Z+2);
-                AddStock(Type,Base,90.f,FVector(Base.X,-360,0),J==Count/2 && L>=1);
+                AddStock(Type,Base,90.f,FVector(Base.X,-360,0),J==Count/2 && L>=0);
             }
         }
         Sign(FVector(X,-397,209),FRotator(0,90,0),I<2?TEXT("COLD DRINKS"):I<4?TEXT("DAIRY & JUICE"):TEXT("FRESH & CHILLED"),9,FColor(220,230,222));
