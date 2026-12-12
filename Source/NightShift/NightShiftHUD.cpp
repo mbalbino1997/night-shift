@@ -13,7 +13,7 @@ void ANightShiftHUD::DrawHUD() {
     const float W=Canvas->ClipX,H=Canvas->ClipY;
     DrawRect(FLinearColor(0,0,0,.7),16,16,420,102);
     DrawText(FString::Printf(TEXT("NIGHT SHIFT  |  %02d:00"),M->GetHour()),FLinearColor(.86,.95,.89),28,26,Font,1.8f);
-    DrawText(TEXT("Practice shift: serve all three customers."),FLinearColor::White,28,58,Font,1.15f);
+    DrawText(TEXT("Practice shift: serve all three customers. [E4]"),FLinearColor::White,28,58,Font,1.15f);
     DrawText(FString::Printf(TEXT("Resets: %d  |  3 customers / 06:00"),M->GetMistakes()),FLinearColor(.7,.74,.77),28,82,Font,1.15f);
     DrawText(M->GetStatus(),FLinearColor::White,28,H-100,Font,1.3f);
     if(M->IsCheckout()) DrawText(FString::Printf(TEXT("%s   |   Products scanned: %d/%d"),*M->GetCustomerLabel(),M->GetScanned(),M->GetRequired()),FLinearColor(.8,.9,.8),28,H-130,Font,1.3f);

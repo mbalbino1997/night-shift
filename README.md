@@ -61,3 +61,6 @@ Dedicated hand articulation based on phalanx directions, reduced phone offset an
 
 ## Elegant V3 — mandatory asset validation
 The build prepares an isolated mesh, exact source body/head/opacity atlases, and checks saved material bindings. Setup errors are printed with the JSON report and stop the normal launch rather than silently displaying the old avatar. The phone grip uses calibrated Biped phalanges and a lower palm mounting point. No claim of visual certification until the game runs locally.
+
+## Elegant V4 — source geometry isolation
+A Blender preprocessing step retains only one high-detail skinned mesh and the original facial rig if supplied, eliminating stacked source LOD geometry. The clean FBX is imported into an isolated path with explicit source alpha/materials. Existing installed Blender is reused; otherwise the official portable 4.5.3 archive is downloaded to Saved/Tools and checked against its official SHA256 listing. The older motion samples are intentionally disabled for this customer until re-exported on the new joint basis. No old businessman asset fallback. The [E4] HUD marker distinguishes this build. Geometry and import reports are in Saved. Actual visuals require in-engine validation.

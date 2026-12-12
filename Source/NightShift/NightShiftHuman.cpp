@@ -32,11 +32,11 @@ void ANightShiftHuman::Rebuild() {
 bool ANightShiftHuman::Init(int32 Profile) {
     const FString Name=FString::Printf(TEXT("SK_Customer_%d"),Profile);
     const FString Path=FString::Printf(TEXT("/Game/GeneratedCustomers/%s.%s"),*Name,*Name);
-    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v3-ready.txt"))) {
-        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV3/SK_ElegantV3.SK_ElegantV3"));
-        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V3: using independently imported mesh and exact atlases"));
+    if(Profile==2 && FPaths::FileExists(FPaths::ProjectSavedDir()/TEXT("elegant-v4-ready.txt"))) {
+        Model=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV4/SK_ElegantV4.SK_ElegantV4"));
+        if(Model) UE_LOG(LogTemp,Display,TEXT("Elegant V4: using independently imported mesh and exact atlases"));
     }
-    if(!Model && Profile==2) UE_LOG(LogTemp,Error,TEXT("Elegant V3 missing: build setup must complete before play"));
+    if(!Model && Profile==2) { UE_LOG(LogTemp,Error,TEXT("Elegant V4 missing: build setup must complete before play")); return false; }
     if(!Model) Model=LoadObject<USkeletalMesh>(nullptr,*Path);
     if(!Model) return false;
     const auto& Ref=Model->GetRefSkeleton();
@@ -93,6 +93,11 @@ bool ANightShiftHuman::Init(int32 Profile) {
         // Rocketbox's reference T-pose has palms facing down. Derive a
         // local hand basis from the actual finger direction, not world axes.
         FVector Normal=(-FVector::UpVector+Along*Along.Z).GetSafeNormal();
+        if(Profile==2 && Component.IsValidIndex(Thumb[S])) {
+            const FVector ThumbDir=(RestComponent[Thumb[S]].GetLocation()-Origin).GetSafeNormal();
+            const FVector Anatomical=FVector::CrossProduct(Along,ThumbDir).GetSafeNormal()*(S==1?1.0:-1.0);
+            if(!Anatomical.IsNearlyZero()) Normal=Anatomical;
+        }
         if(Normal.IsNearlyZero()) Normal=Forward;
         RestFingerAxis[S]=W.GetRotation().UnrotateVector(Along);
         RestPalmNormal[S]=W.GetRotation().UnrotateVector(Normal);
@@ -140,8 +145,10 @@ bool ANightShiftHuman::Init(int32 Profile) {
         }
     }
     CalibrateDigits();
-    const bool bWalkReady=LoadMotion(Profile,TEXT("walk"),WalkClip);
-    const bool bIdleReady=LoadMotion(Profile,TEXT("idle"),IdleClip);
+    // The Blender FBX roundtrip can change local joint bases. Old sampled
+    // rotations from the unclean skeleton must not be blindly applied.
+    const bool bWalkReady=Profile!=2 && LoadMotion(Profile,TEXT("walk"),WalkClip);
+    const bool bIdleReady=Profile!=2 && LoadMotion(Profile,TEXT("idle"),IdleClip);
     if(Profile==2 && (!bWalkReady || !bIdleReady)) UE_LOG(LogTemp,Warning,TEXT("Elegant customer: native locomotion incomplete (walk=%d idle=%d); procedural fallback active"),bWalkReady,bIdleReady);
     Body->SetSkinnedAssetAndUpdate(Model.Get(),true);
     Body->SetForcedLOD(1);
@@ -211,6 +218,7 @@ void ANightShiftHuman::Pose(FVector Ground,float Yaw,float Cycle,bool Walking,bo
     }
     if(HandAnomaly) Local[Hand[1]].SetScale3D(Local[Hand[1]].GetScale3D()*1.55);
     Body->BoneSpaceTransforms=Local;
+    Body->MarkRefreshTransformDirty();
     Body->RefreshBoneTransforms(nullptr);
     Body->MarkRenderDynamicDataDirty();
 }
@@ -381,6 +389,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     Rebuild();
     PoseFace(IdleTime,Profile,CheckingPhone,WaitingAtTill);
     Body->BoneSpaceTransforms=Local;
+    Body->MarkRefreshTransformDirty();
     Body->RefreshBoneTransforms(nullptr);
     Body->MarkRenderDynamicDataDirty();
 }
@@ -564,7 +573,7 @@ FTransform ANightShiftHuman::PhoneFrame() const {
     // Keep the bottom edge close to the heel of the hand. The previous
     // +3.1cm offset left the device balanced at the fingertips.
     const FVector Across=Grip.GetUnitAxis(EAxis::Y);
-    const FVector Center=Grip.GetLocation()+Normal*1.5+Long*1.25-Across*.55;
+    const FVector Center=Grip.GetLocation()+Normal*1.0+Long*.85-Across*.35;
     return FTransform(FRotationMatrix::MakeFromZY(Long,-Normal).ToQuat(),Center);
 }
 
@@ -592,13 +601,13 @@ void ANightShiftHuman::CalibrateDigits() {
     if(CustomerProfile==2) {
         int32 Found=0;
         for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J)if(Digits[1][D][J]!=INDEX_NONE)++Found;
-        UE_LOG(LogTemp,Display,TEXT("Elegant V3: recognized %d/15 right finger joints"),Found);
+        UE_LOG(LogTemp,Display,TEXT("Elegant V4: recognized %d/15 right finger joints"),Found);
     }
 }
 void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {
     // Closed grip defined for the actual phalanx joints: MCP/PIP/DIP.
     // The thumb opposes the other fingers and moves independently.
-    const double Flex[5][3]={{.36,.40,.23},{.67,.88,.40},{.81,1.00,.49},{.89,1.04,.55},{.94,1.07,.58}};
+    const double Flex[5][3]={{.46,.42,.23},{.72,.92,.44},{.84,1.02,.52},{.91,1.08,.57},{.97,1.12,.60}};
     for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J) {
         const int32 I=Digits[1][D][J];
         const FVector Axis=DigitFlexAxis[1][D][J];
