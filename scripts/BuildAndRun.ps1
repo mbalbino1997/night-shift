@@ -94,6 +94,22 @@ if (!$BuildOnly) {
             }catch{Write-Warning $_}
         }
     }
+    if (!$SkipCustomerAssets) {
+        $ElegantStamp=Join-Path $Root 'Saved\elegant-v2-ready.txt'
+        $ElegantMesh=Join-Path $Root 'Content\GeneratedCustomers\ElegantV2\SK_ElegantV2.uasset'
+        if($RegenerateArt -or !(Test-Path $ElegantStamp) -or !(Test-Path $ElegantMesh)){
+            try{
+                if(!(Test-Path (Join-Path $Root 'Saved\CustomerSources.json'))){ & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root }
+                Remove-Item $ElegantStamp -ErrorAction SilentlyContinue
+                $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+                $Py=Join-Path $PSScriptRoot 'ImportElegantV2.py'
+                $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -Interchange.FeatureFlags.Import.FBX=0'
+                $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+                if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantStamp)){throw 'Elegant V2 asset import failed. See Saved\elegant-v2-report.json.'}
+                Write-Host 'Elegant V2 verified atlas mapping.'
+            }catch{Write-Warning $_}
+        }
+    }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }
     else { & $Exe $Project '/Engine/Maps/Entry' -game -windowed -ResX=1280 -ResY=720 -log }
 }

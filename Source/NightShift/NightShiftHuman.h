@@ -19,6 +19,7 @@ public:
               bool HeadAnomaly, bool HandAnomaly, float IdleTime);
     FVector PalmWorld(int32 Side) const;
     FTransform GripFrame(int32 Side) const;
+    FTransform PhoneFrame() const;
     FVector WristWorld(int32 Side) const;
     void SetBlinkSuppressed(bool bSuppress) { bBlinkSuppressed=bSuppress; }
     void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill);

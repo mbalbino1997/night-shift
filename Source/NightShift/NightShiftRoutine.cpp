@@ -96,7 +96,7 @@ void ANightShiftMode::TickRoutine(float DT) {
             const float Raise=FMath::SmoothStep(.25f,1.25f,T)*(1.f-FMath::SmoothStep(5.3f,6.3f,T));
             bPhoneVisible=T>.35f && T<6.12f;
             bReaching=true; ActiveHand=1;
-            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(6,23,92),FVector(36,17,119),Raise));
+            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(6,23,92),FVector(36,18,125),Raise));
             // One-handed use: left arm remains relaxed. Right thumb scrolls.
             bLookAtTarget=true; GazeTarget=RightHandTarget+FVector(0,0,4);
             Status=TEXT("The customer is checking his phone.");
@@ -133,15 +133,10 @@ void ANightShiftMode::UpdatePhone(){
     if(!Phone)return;
     for(AStaticMeshActor* P:{Phone.Get(),PhoneScreen.Get(),PhoneScroll.Get()})if(P)P->SetActorHiddenInGame(!bPhoneVisible);
     if(!bPhoneVisible)return;
-    const FVector Palm=Human?Human->PalmWorld(1):RightHandTarget;
-    // X is the phone's width, Y its thickness, Z its length. Align the
-    // physical prop to the solved hand, with the screen facing the customer.
-    const FTransform Grip=Human?Human->GripFrame(1):FTransform(FRotator(0,VisualYaw,0),Palm);
-    const FVector Long=Grip.GetUnitAxis(EAxis::X);
-    const FVector Normal=Grip.GetUnitAxis(EAxis::Z);
-    const FRotator R=FRotationMatrix::MakeFromZY(Long,-Normal).Rotator();
-    const FVector Center=Palm+Normal*1.75+Long*.8;
+    const FTransform Mount=Human?Human->PhoneFrame():FTransform(FRotator(0,VisualYaw-90,-55),RightHandTarget);
+    const FRotator R=Mount.Rotator();
+    const FVector Center=Mount.GetLocation();
     Phone->SetActorLocationAndRotation(Center,R);
-    if(PhoneScreen)PhoneScreen->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.53,0)),R);
-    if(PhoneScroll)PhoneScroll->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.75,3.4-FMath::Fmod(RoutineTime*2.7f,6.8f))),R);
+    if(PhoneScreen)PhoneScreen->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.47,0)),R);
+    if(PhoneScroll)PhoneScroll->SetActorLocationAndRotation(Center+R.RotateVector(FVector(0,-.58,2.4-FMath::Fmod(RoutineTime*2.7f,5.6f))),R);
 }

@@ -105,9 +105,9 @@ void ANightShiftMode::SpawnCustomer() {
     // Every third visit is an ordinary shoplifting scene, never a supernatural anomaly.
     if(Profile==0) bRunWithoutPay=FShiftRules::RushSkipsPayment(++RushVisits);
     if(Profile==2) {
-        Phone=Shape(Entrance,FVector(.071,.008,.142),FLinearColor(.025f,.028f,.03f),false);
-        PhoneScreen=Shape(Entrance,FVector(.064,.002,.131),FLinearColor(.28f,.42f,.52f),false);
-        PhoneScroll=Shape(Entrance,FVector(.047,.001,.019),FLinearColor(.74f,.79f,.81f),false);
+        Phone=Shape(Entrance,FVector(.061,.007,.123),FLinearColor(.025f,.028f,.03f),false);
+        PhoneScreen=Shape(Entrance,FVector(.054,.002,.114),FLinearColor(.28f,.42f,.52f),false);
+        PhoneScroll=Shape(Entrance,FVector(.042,.001,.017),FLinearColor(.74f,.79f,.81f),false);
         if(Phone) Phone->SetActorHiddenInGame(true);
         if(PhoneScreen) PhoneScreen->SetActorHiddenInGame(true);
         if(PhoneScroll) PhoneScroll->SetActorHiddenInGame(true);
