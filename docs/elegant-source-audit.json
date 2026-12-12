@@ -1,0 +1,58 @@
+{
+  "source": "Microsoft-Rocketbox/Business_Male_01_facial.fbx",
+  "source_commit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+  "verified_by": "Independent binary FBX/TGA parsing and software rasterization; not Unreal Engine",
+  "geometry": {
+    "meshes": 1,
+    "vertices": 3925,
+    "triangles": 7435,
+    "corners": 22305,
+    "uv_coordinates": 4659,
+    "material_triangles": {
+      "body": 4122,
+      "head": 2928,
+      "opacity": 385
+    },
+    "skin_clusters": 80,
+    "max_influences": 4,
+    "weight_sum_min": 1,
+    "weight_sum_max": 1.0000000000000002
+  },
+  "texture_checks": {
+    "body": "2048x2048 RGB",
+    "head": "2048x2048 RGB",
+    "opacity": "1024x1024 RGBA",
+    "alpha_zero": 362626,
+    "alpha_partial": 242962,
+    "alpha_opaque": 442988
+  },
+  "source_preview": {
+    "views": [
+      "front",
+      "back",
+      "three-quarter",
+      "opacity disabled"
+    ],
+    "result": "No red or skin-colored stray hair polygons in original rasterized source."
+  },
+  "phone_search": {
+    "candidate_mounts": 288,
+    "source_palm_length_cm": 8.885,
+    "source_palm_width_cm": 6.39755,
+    "transverse_angle_deg": 90,
+    "offset_across_cm": -1,
+    "offset_normal_cm": 1.9,
+    "average_tip_target_error_cm": 0.4321,
+    "best_longitudinal_error_cm": 2.007,
+    "centerline_penetration_samples": 0,
+    "thumb_error_cm": 1.1503,
+    "limits": "Contact test on sampled finger centerlines and distal skin landmarks in reference pose. Does not certify full mesh or animation collision."
+  },
+  "morphs": {
+    "eye_blink_left_max_cm": 0.9374,
+    "eye_blink_right_max_cm": 0.9415,
+    "mouth_smile_left_max_cm": 0.4402,
+    "mouth_smile_right_max_cm": 0.4603
+  },
+  "unreal_runtime_status": "Not executed; local UE 5.8 build and rendered validation required."
+}

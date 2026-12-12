@@ -1,6 +1,8 @@
 #include "NightShiftHuman.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "ReferenceSkeleton.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -30,8 +32,14 @@ bool ANightShiftHuman::InitRawSource() {
         ANSICHAR Buffer[129]={};R.Serialize(Buffer,L);
         FString Name=UTF8_TO_TCHAR(Buffer);
         const FString Key=NormalizeBone(Name);
-        int32 B=Find(Key);
+        int32 B=INDEX_NONE;
+        const auto& Ref=Model->GetRefSkeleton();
+        for(int32 K=0;K<Ref.GetNum();++K) {
+            if(NormalizeBone(Ref.GetBoneName(K).ToString())==Key){B=K;break;}
+        }
+        if(B==INDEX_NONE) B=Find(Key);
         if(B==INDEX_NONE && Key.StartsWith(TEXT("bip01"))) B=Find(Key.Mid(5));
+        if(BoneMap.Contains(B)) { UE_LOG(LogTemp,Error,TEXT("Elegant E6 duplicate mapped bone %s"),*Name); return false; }
         if(B==INDEX_NONE){UE_LOG(LogTemp,Error,TEXT("Elegant E6 missing weighted bone %s"),*Name);return false;}
         if(Key.EndsWith(TEXT("pelvis")))SourcePelvis=I;
         if(Key.EndsWith(TEXT("lupperarm")))SourceLArm=I;
@@ -43,9 +51,25 @@ bool ANightShiftHuman::InitRawSource() {
     const double Ratio=FVector::Distance(RestComponent[BoneMap[SourceLArm]].GetLocation(),RestComponent[BoneMap[SourceRArm]].GetLocation())/
         FVector::Distance(SourceBind[SourceLArm],SourceBind[SourceRArm]);
     if(!FMath::IsFinite(Ratio)||Ratio<=0.0||Ratio>100.0)return false;
+    // Select the source forward sign by measured bind-pose error, not
+    // a guessed importer convention. Both fits use all weighted joints.
+    auto Fit=[&](FVector Fwd) {
+        auto A=[&](FVector P){return -Right*P.X-Fwd*P.Y+FVector::UpVector*P.Z;};
+        const FVector O=RestComponent[BoneMap[SourcePelvis]].GetLocation()-A(SourceBind[SourcePelvis])*Ratio;
+        double E=0;
+        for(int32 I=0;I<BoneMap.Num();++I) E+=FVector::DistSquared(O+A(SourceBind[I])*Ratio,RestComponent[BoneMap[I]].GetLocation());
+        return E;
+    };
+    if(Fit(-Forward)<Fit(Forward)) Forward=-Forward;
+    ForwardYaw=Forward.Rotation().Yaw;
     auto Axis=[&](FVector P){return -Right*P.X-Forward*P.Y+FVector::UpVector*P.Z;};
     const FVector Offset=RestComponent[BoneMap[SourcePelvis]].GetLocation()-Axis(SourceBind[SourcePelvis])*Ratio;
     auto Point=[&](FVector P){return Offset+Axis(P)*Ratio;};
+    // Original control-vertex bounds, independent of imported mesh bounds.
+    Scale=177.0/(180.6453037*Ratio);
+    FloorOffset=-Point(FVector(0,0,-.09261512756)).Z*Scale;
+    Body->SetRelativeScale3D(FVector(Scale));
+    const bool bFlipWinding=FVector::DotProduct(FVector::CrossProduct(Axis(FVector::ForwardVector),Axis(FVector::RightVector)),Axis(FVector::UpVector))<0.0;
     const double HeadError=FVector::Distance(Point(SourceBind[SourceHead]),RestComponent[BoneMap[SourceHead]].GetLocation())*Scale;
     double ErrorSquared=0;int32 Anchors=0;
     for(int32 I=0;I<BoneMap.Num();++I) {
@@ -83,7 +107,7 @@ bool ANightShiftHuman::InitRawSource() {
         if(S.CornerVertices.Num()!=Counts[M])return false;
         S.Positions.SetNum(Counts[M]);S.Normals.SetNum(Counts[M]);
         S.Indices.Reserve(Counts[M]);
-        for(int32 I=0;I<Counts[M];I+=3){S.Indices.Add(I);S.Indices.Add(I+2);S.Indices.Add(I+1);}
+        for(int32 I=0;I<Counts[M];I+=3){S.Indices.Add(I);S.Indices.Add(I+(bFlipWinding?2:1));S.Indices.Add(I+(bFlipWinding?1:2));}
         const FString MatPath=FString::Printf(TEXT("/Game/GeneratedCustomers/ElegantV6/M_Source_%s.M_Source_%s"),Parts[M],Parts[M]);
         auto* Mat=LoadObject<UMaterialInterface>(nullptr,*MatPath);
         if(!Mat)return false;

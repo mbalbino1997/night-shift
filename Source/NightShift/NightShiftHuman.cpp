@@ -94,6 +94,15 @@ bool ANightShiftHuman::Init(int32 Profile) {
         const FTransform W=RestComponent[Hand[S]];
         const FVector Origin=W.GetLocation();
         FVector Along=Component.IsValidIndex(Finger[S])?(RestComponent[Finger[S]].GetLocation()-Origin).GetSafeNormal():(Origin-RestComponent[Elbow[S]].GetLocation()).GetSafeNormal();
+        if(Profile==2) {
+            FVector Knuckles=FVector::ZeroVector; int32 Count=0;
+            const FString Side=S==0?TEXT("l"):TEXT("r");
+            for(int32 D=1;D<5;++D) {
+                const int32 B=Find(Side+TEXT("finger")+FString::FromInt(D));
+                if(RestComponent.IsValidIndex(B)){Knuckles+=RestComponent[B].GetLocation();++Count;}
+            }
+            if(Count==4) Along=(Knuckles/4.0-Origin).GetSafeNormal();
+        }
         if(Along.IsNearlyZero()) Along=Right*(S==0?-1.0:1.0);
         // Rocketbox's reference T-pose has palms facing down. Derive a
         // local hand basis from the actual finger direction, not world axes.
@@ -330,9 +339,13 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         // Keep each arm on its own side. Smooth targets, not the skeleton's
         // limb lengths. Avoid crossing the sternum or hyperextending elbows.
         HandBlend[S]=FMath::FInterpTo(HandBlend[S],Use[S]?1.f:0.f,DeltaTime,10.f);
+        const bool TransversePhone=Elegant && CheckingPhone && S==1;
+        const FVector PhoneNormal=(-Forward*.88+FVector::UpVector*.48).GetSafeNormal();
+        const FVector PhoneUp=(FVector::UpVector*.88+Forward*.48).GetSafeNormal();
+        const FVector PhoneFinger=FVector::CrossProduct(-PhoneNormal,PhoneUp).GetSafeNormal();
         if(Use[S]) {
-            const FVector FingerDir=(CheckingPhone && S==1)?(FVector::UpVector*.45+Forward*.89).GetSafeNormal():(-FVector::UpVector*.8+Forward*.6).GetSafeNormal();
-            FVector Wanted=GetActorTransform().InverseTransformPosition(Targets[S])-FingerDir*Cm(3.0);
+            const FVector FingerDir=TransversePhone?PhoneFinger:(CheckingPhone && S==1)?(FVector::UpVector*.45+Forward*.89).GetSafeNormal():(-FVector::UpVector*.8+Forward*.6).GetSafeNormal();
+            FVector Wanted=GetActorTransform().InverseTransformPosition(Targets[S])-FingerDir*Cm(TransversePhone?5.2:3.0);
             const FVector Chest=Spine!=INDEX_NONE?Component[Spine].GetLocation():Shoulder-Right*Cm(Side*17);
             const double Lateral=FVector::DotProduct(Wanted-Chest,Right)*Side;
             if(Lateral<Cm(8.0)) Wanted+=Right*Side*(Cm(8.0)-Lateral);
@@ -343,11 +356,11 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         }
         if(NativeWalk||NativeIdle) Wrist=Component[Hand[S]].GetLocation();
         Wrist=FMath::Lerp(Wrist,HandGoal[S],static_cast<double>(HandBlend[S]));
-        const FVector Pole=CheckingPhone&&Use[S]?(-Forward*.36-FVector::UpVector*.94+Right*Side*.10):(-Forward*.92+Right*Side*.13-FVector::UpVector*.15);
+        const FVector Pole=TransversePhone?(Right*.80-FVector::UpVector*.65+Forward*.20):CheckingPhone&&Use[S]?(-Forward*.36-FVector::UpVector*.94+Right*Side*.10):(-Forward*.92+Right*Side*.13-FVector::UpVector*.15);
         Solve(Arm[S],Elbow[S],Hand[S],Wrist,Pole);
-        const FVector FingerDir=Use[S]&&CheckingPhone?(FVector::UpVector*.45+Forward*.89).GetSafeNormal():
+        const FVector FingerDir=TransversePhone?PhoneFinger:Use[S]&&CheckingPhone?(FVector::UpVector*.45+Forward*.89).GetSafeNormal():
             (-FVector::UpVector*.92+Forward*(Use[S]?.35:.08)).GetSafeNormal();
-        const FVector Normal=Use[S]&&CheckingPhone?(-Forward*.45+FVector::UpVector*.89).GetSafeNormal():-Right*Side;
+        const FVector Normal=TransversePhone?PhoneNormal:Use[S]&&CheckingPhone?(-Forward*.45+FVector::UpVector*.89).GetSafeNormal():-Right*Side;
         // A prop pose must not twist the wrist independently of the forearm.
         OrientHand(S,FingerDir,Normal,(Elegant && CheckingPhone && S==1)?1.0:Use[S]?.92:.80);
         if(Elegant && Use[S]) {
@@ -405,6 +418,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     }
     Rebuild();
     PoseFace(IdleTime,Profile,CheckingPhone,WaitingAtTill);
+    if(bRawSourceReady) { UpdateRawSource(); return; }
     Body->BoneSpaceTransforms=Local;
     Body->MarkRefreshTransformDirty();
     Body->RefreshBoneTransforms(nullptr);
@@ -583,15 +597,16 @@ void ANightShiftHuman::CurlBusinessHand(int32 S,bool Phone,float Weight,float Ti
 }
 
 FTransform ANightShiftHuman::PhoneFrame() const {
-    // Separate phone mounting point, using palm center + hand frame.
-    // The device lies on the palm, with screen on the outward side, not
-    // inserted lengthwise between extended fingers.
     const FTransform Grip=GripFrame(1);
     const FVector Long=Grip.GetUnitAxis(EAxis::X);
     const FVector Normal=Grip.GetUnitAxis(EAxis::Z);
-    // Keep the bottom edge close to the heel of the hand. The previous
-    // +3.1cm offset left the device balanced at the fingertips.
     const FVector Across=Grip.GetUnitAxis(EAxis::Y);
+    // Verified against the original Business_Male_01 vertices and joints:
+    // portrait length follows the knuckles, width follows the finger chain.
+    if(CustomerProfile==2) {
+        const FVector Center=Grip.GetLocation()-Across*1.0+Normal*1.9;
+        return FTransform(FRotationMatrix::MakeFromZY(Across,-Normal).ToQuat(),Center);
+    }
     const FVector Center=Grip.GetLocation()+Normal*1.35+Long*1.8;
     return FTransform(FRotationMatrix::MakeFromZY(Long,-Normal).ToQuat(),Center);
 }
@@ -645,18 +660,15 @@ void ANightShiftHuman::CalibratePhoneContact() {
         }
     Local=Rest; Rebuild();
     const FTransform Phone=PhoneFrame();
-    const FVector ThumbBase=Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Digits[1][0][0]].GetLocation()));
-    const double ThumbSide=ThumbBase.X>=0?1.0:-1.0;
-    const double Initial[5][3]={{.35,.35,.20},{.55,.65,.30},{.65,.75,.35},{.72,.80,.40},{.78,.85,.42}};
+    const double Initial[5][3]={{.35,.35,.20},{.45,.65,.30},{.45,.65,.30},{.45,.65,.30},{.45,.65,.30}};
     double ErrorSum=0;
     for(int32 D=0;D<5;++D) {
-        const double Side=D==0?ThumbSide:-ThumbSide;
-        const double Height=D==0?.5:4.2-D*1.8;
-        // Match the actual 6.1 x .7 x 12.3 cm prop. Fingertips reach
-        // around its edge, rather than passing into its back surface.
-        const FVector Target(Side*2.85,-.63,Height);
-        double A[4]={Initial[D][0],Initial[D][1],Initial[D][2],0.0};
         const int32 Base=Digits[1][D][0];
+        const double BaseZ=Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Base].GetLocation())).Z;
+        const double Height=FMath::Clamp(BaseZ-(D==0?.8:0.0),-5.3,5.3);
+        // Opposed edges, at each finger's own height, on the screen side.
+        const FVector Target(D==0?-2.25:3.20,D==0?-.63:-.48,Height);
+        double A[4]={Initial[D][0],Initial[D][1],Initial[D][2],0.0};
         const FVector Palm=RestComponent[Hand[1]].GetRotation().RotateVector(RestPalmNormal[1]);
         const FVector SpreadAxis=RestComponent[Base].GetRotation().UnrotateVector(Palm);
         auto Apply=[&](){
