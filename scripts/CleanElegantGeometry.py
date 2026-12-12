@@ -38,6 +38,8 @@ try:
     report["selected_vertices"]=len(keep.data.vertices)
     report["materials"]=[s.material.name if s.material else "" for s in keep.material_slots]
     report["bones"]=[b.name for b in rig.data.bones]
+    report["finger_bones"]=[b.name for b in rig.data.bones if "finger" in b.name.lower()]
+    report["face_bones"]=[b.name for b in rig.data.bones if any(k in b.name.lower() for k in ("blink","eyelid","eye","cheek","brow"))]
     if not all(any(part in n.lower() for n in report["materials"]) for part in ("body","head","opacity")):
         raise RuntimeError("Selected high-detail mesh lacks original body/head/opacity material slots")
     bpy.ops.object.select_all(action="DESELECT")

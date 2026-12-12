@@ -64,3 +64,5 @@ The build prepares an isolated mesh, exact source body/head/opacity atlases, and
 
 ## Elegant V4 — source geometry isolation
 A Blender preprocessing step retains only one high-detail skinned mesh and the original facial rig if supplied, eliminating stacked source LOD geometry. The clean FBX is imported into an isolated path with explicit source alpha/materials. Existing installed Blender is reused; otherwise the official portable 4.5.3 archive is downloaded to Saved/Tools and checked against its official SHA256 listing. The older motion samples are intentionally disabled for this customer until re-exported on the new joint basis. No old businessman asset fallback. The [E4] HUD marker distinguishes this build. Geometry and import reports are in Saved. Actual visuals require in-engine validation.
+
+Native walk and idle are subsequently reimported specifically against the cleaned V4 skeleton, using a distinct motion cache. Failure is explicit and does not apply the obsolete motion samples. The geometry report also records finger and facial joints.

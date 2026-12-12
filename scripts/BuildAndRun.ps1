@@ -115,6 +115,18 @@ if (!$BuildOnly) {
             }
         }
         Write-Host 'Night Shift: Elegant V4 asset required and present.'
+        $ElegantMotionStamp=Join-Path $Root 'Saved\elegant-motion-v4.txt'
+        if($RegenerateArt -or !(Test-Path $ElegantMotionStamp)){
+            try{
+                if(!(Test-Path (Join-Path $Root 'Saved\MotionSources.json'))){ & (Join-Path $PSScriptRoot 'PrepareMotionAssets.ps1') -Root $Root }
+                Remove-Item $ElegantMotionStamp -ErrorAction SilentlyContinue
+                $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+                $Py=Join-Path $PSScriptRoot 'ImportElegantMotion.py'
+                $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -Interchange.FeatureFlags.Import.FBX=0'
+                $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+                if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantMotionStamp)){throw 'Clean-rig native motion setup incomplete.'}
+            }catch{Write-Warning "Elegant V4 will use procedural locomotion: $_"}
+        }
     }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }
     else { & $Exe $Project '/Engine/Maps/Entry' -game -windowed -ResX=1280 -ResY=720 -log }

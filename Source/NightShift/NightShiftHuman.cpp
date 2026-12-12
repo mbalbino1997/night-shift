@@ -147,8 +147,8 @@ bool ANightShiftHuman::Init(int32 Profile) {
     CalibrateDigits();
     // The Blender FBX roundtrip can change local joint bases. Old sampled
     // rotations from the unclean skeleton must not be blindly applied.
-    const bool bWalkReady=Profile!=2 && LoadMotion(Profile,TEXT("walk"),WalkClip);
-    const bool bIdleReady=Profile!=2 && LoadMotion(Profile,TEXT("idle"),IdleClip);
+    const bool bWalkReady=LoadMotion(Profile,TEXT("walk"),WalkClip);
+    const bool bIdleReady=LoadMotion(Profile,TEXT("idle"),IdleClip);
     if(Profile==2 && (!bWalkReady || !bIdleReady)) UE_LOG(LogTemp,Warning,TEXT("Elegant customer: native locomotion incomplete (walk=%d idle=%d); procedural fallback active"),bWalkReady,bIdleReady);
     Body->SetSkinnedAssetAndUpdate(Model.Get(),true);
     Body->SetForcedLOD(1);
@@ -498,7 +498,7 @@ FVector ANightShiftHuman::WristWorld(int32 Side) const {
 
 bool ANightShiftHuman::LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out) {
     Out=FMotionClip{};
-    const FString Path=FPaths::ProjectSavedDir()/TEXT("MotionClips")/FString::Printf(TEXT("%d_%s.txt"),Profile,Kind);
+    const FString Path=FPaths::ProjectSavedDir()/(Profile==2?TEXT("ElegantMotion"):TEXT("MotionClips"))/FString::Printf(TEXT("%d_%s.txt"),Profile,Kind);
     TArray<FString> Lines;
     if(!FFileHelper::LoadFileToStringArray(Lines,*Path)||Lines.Num()<3) return false;
     const int32 Count=FCString::Atoi(*Lines[0]);
