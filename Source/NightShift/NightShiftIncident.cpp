@@ -49,6 +49,8 @@ void ANightShiftMode::SetActionView(bool Enabled) {
         PC->GetPlayerViewPoint(ViewOrigin,ViewAngle);
         if(!ActionView) ActionView=GetWorld()->SpawnActor<ACameraActor>();
         ActionView->GetCameraComponent()->SetFieldOfView(83.f);
+        ActionView->GetCameraComponent()->PostProcessSettings.bOverride_MotionBlurAmount=true;
+        ActionView->GetCameraComponent()->PostProcessSettings.MotionBlurAmount=0;
         ActionView->SetActorLocationAndRotation(ViewOrigin,ViewAngle);
         PC->SetViewTarget(ActionView);
         if(auto* Body=Cast<ACharacter>(PC->GetPawn())) Body->GetCharacterMovement()->StopMovementImmediately();
@@ -64,7 +66,7 @@ void ANightShiftMode::ChangeIncident(EIncident Next) {
     Waypoint=0;
     Elapsed=SoundDelay=0;
     if(Next!=EIncident::Aisle && bCCTV) ToggleCCTV();
-    if(Next==EIncident::Call || Next==EIncident::TurnKey || Next==EIncident::Pull)
+    if(Next==EIncident::Call || Next==EIncident::TurnKey || Next==EIncident::Interference)
         SetActionView(Next!=EIncident::Call || !bOnSpeaker);
     if(Next==EIncident::TurnKey) {
         bDoorLocked=true;
@@ -80,7 +82,7 @@ void ANightShiftMode::ChangeIncident(EIncident Next) {
         SetActionView(true);
         ActionArm->SetVisibility(false);
     }
-    if(Next==EIncident::Pull || Next==EIncident::Rush || Next==EIncident::Blackout)
+    if(HasSnow(Next) || Next==EIncident::Rush || Next==EIncident::Blackout)
         PlayIncidentSound(Next);
 }
 
@@ -128,13 +130,8 @@ void ANightShiftMode::TickIncident(float DT) {
     auto Face=[&](float Weight,float Open,float Smile,float Twist) {
         if(Human) Human->SetDread(Weight,Open,Smile,Twist);
     };
-    auto Dim=[&]() {
-        // Irregular brownouts with long gaps between them.
-        const float Time=FMath::Fmod(Elapsed,3.8f);
-        const float Drop=FMath::SmoothStep(.2f,.31f,Time)*(1-FMath::SmoothStep(.54f,.80f,Time))
-            +FMath::SmoothStep(1.43f,1.56f,Time)*(1-FMath::SmoothStep(2.08f,2.4f,Time));
-        SetShopLights(.75f-.69f*Drop);
-    };
+    const FVector TillEye=CustomerPos+FVector(213,0,163);
+    const FVector FaceCenter=CustomerPos+FVector(0,0,158);
     switch(Incident) {
     case EIncident::Aisle: {
         GazeTarget=Lens;
@@ -147,22 +144,41 @@ void ANightShiftMode::TickIncident(float DT) {
         }
         break;
     }
-    case EIncident::Stare: {
-        Face(1,0,0,.06f);
-        Dim();
-        if(SoundDelay<=0) {PlayIncidentSound(Incident); SoundDelay=2.45f;}
-        // Let the player turn freely. Slowly draw their gaze to the sound
-        // after a few seconds so looking away cannot freeze the encounter.
-        const FVector ToTV=(TV-Eye).GetSafeNormal();
-        if(Elapsed>4.5f) PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),ToTV.Rotation(),DT,2.6f));
-        if((Elapsed>1.05f && FVector::DotProduct(Rotation.Vector(),ToTV)>.88) || Elapsed>7.f)
-            ChangeIncident(EIncident::Pull);
+    case EIncident::Interference: {
+        // A single continuous pan from the player's actual view and back to the customer.
+        const float Turn=FMath::SmoothStep(LookAtTV,ScreenInView,Elapsed);
+        const float Back=FMath::SmoothStep(SignalCut,BackAtTill,Elapsed);
+        const FVector ScreenEye(577,-202,146);
+        const FVector Camera=FMath::Lerp(FMath::Lerp(ViewOrigin,ScreenEye,Turn),TillEye,Back);
+        const FRotator ScreenAngle=(TV-ScreenEye).Rotation();
+        auto Pan=[](FRotator From,FRotator To,float Alpha) {
+            return From+(To-From).GetNormalized()*Alpha;
+        };
+        FRotator Angle=Pan(Pan(ViewAngle,ScreenAngle,Turn),(FaceCenter-TillEye).Rotation(),Back);
+        Angle.Roll+=2.4*FMath::Sin(PI*Turn)-3.*FMath::Sin(PI*Back);
+        ActionView->SetActorLocationAndRotation(Camera,Angle);
+        ActionView->GetCameraComponent()->SetFieldOfView(83-41*Turn+17*Back);
+        GazeTarget=Camera;
+        Face(1,0,0,0);
+        if(Elapsed>=ScreamAt) ChangeIncident(EIncident::Lunge);
         break;
     }
-    case EIncident::Pull:
-        AnimateIncident();
-        if(Elapsed>=2.12f) ChangeIncident(EIncident::Blackout);
+    case EIncident::Lunge: {
+        const float A=FMath::SmoothStep(0.f,.14f,Elapsed);
+        const float FlightProgress=Flight(Elapsed);
+        const float Hit=FMath::SmoothStep(Impact-.04f,Impact+.075f,Elapsed);
+        const float Shake=Hit*FMath::Sin((Elapsed-Impact)*57);
+        const FVector Camera=TillEye+FVector(7*Hit,1.4*Shake,-4*Hit);
+        FRotator Angle=(FaceCenter-TillEye).Rotation();
+        Angle.Pitch+=12*FMath::Sin(PI*FlightProgress)-4*Hit+2*Shake;
+        Angle.Roll=2*FlightProgress-7*Hit+3*Shake;
+        ActionView->SetActorLocationAndRotation(Camera,Angle);
+        ActionView->GetCameraComponent()->SetFieldOfView(59+14*FlightProgress+5*Hit);
+        GazeTarget=Camera;
+        Face(1,A,0,A*(.30f-.42f*FlightProgress));
+        if(Elapsed>=FatalCut) ChangeIncident(EIncident::Blackout);
         break;
+    }
     case EIncident::Grin: {
         if(Elapsed>=RefusalStare && Elapsed-DT<RefusalStare) PlayIncidentSound(Incident);
         const float A=RefusalReveal(Elapsed);

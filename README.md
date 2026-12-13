@@ -37,7 +37,7 @@ Run the full setup script after updating so that Unreal refreshes the facial rig
 
 Resolve all three visits to finish at 06:00. Press V in the main menu to choose the first visit. Anomaly is selected by default. Random gives either version an equal chance on each attempt. Normal keeps the original routine. The later customers remain unchanged.
 
-The businessman sometimes looks straight at camera 02 as he turns into the aisle. Watch his eyes and mouth. The rest of his routine, including the phone and the coffee, stays the same. This encounter includes flickering lights and a sudden scare.
+The businessman sometimes looks straight at camera 02 as he turns into the aisle. Watch his eyes and mouth. The rest of his routine, including the phone and the coffee, stays the same. Accepting payment from the anomalous customer triggers an automatic turn toward the TV, a sudden loud scream and a jump scare at the counter.
 
 If you refuse him, watch the front window under OPEN 24 HOURS. Press E by the till to pick up the phone. After ten seconds unanswered, the call goes to speaker. Once Ronny finishes, you have ten seconds to reach the inside of the front door and press E to turn the key. It is enough to start turning before the timer expires. The door returns to automatic operation once it is safe. Accepting his payment or missing the deadline returns you to midnight.
 

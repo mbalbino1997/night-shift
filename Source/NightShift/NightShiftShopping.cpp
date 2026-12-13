@@ -235,7 +235,20 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     if(Human) {
         Human->SetGrasp(Extension,Crouch,bReaching?ActiveHand:INDEX_NONE,Grasp);
         Human->SetExpression(Speech,IsCheckout()?PhaseTime:0,IsCheckout()?Complaints/3.f:0.f);
-        const FVector Stance=CustomerPos+Rotated(VisualYaw,FVector(ReachCorrection*Extension,0,0));
+        FVector Stance=CustomerPos+Rotated(VisualYaw,FVector(ReachCorrection*Extension,0,0));
+        if(Incident==EIncident::Lunge) {
+            const float FlightProgress=NightEncounter::Flight(Elapsed);
+            const float Load=FMath::SmoothStep(0.f,.17f,Elapsed)*(1-FMath::SmoothStep(.17f,NightEncounter::Takeoff,Elapsed));
+            Human->SetVault(Load,FlightProgress);
+            // Launch from the planted feet. Translate the pose without advancing the walk cycle.
+            Stance+=FVector(125*FlightProgress,0,42*FlightProgress+118*FlightProgress*(1-FlightProgress));
+            const float Reach=FMath::SmoothStep(.13f,.64f,Elapsed);
+            for(int Side=0;Side<2;++Side) {
+                Used[Side]=true;
+                Targets[Side]=Stance+FVector(12+84*Reach,(Side?1:-1)*(29+16*Reach-24*FlightProgress*FlightProgress),
+                    99+49*Reach-32*FlightProgress+(Side?4:-4));
+            }
+        } else Human->SetVault(0,0);
         const bool Sprint=Incident==EIncident::Rush;
         Human->PoseHands(Stance,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,Sprint,DT,(Profile==2 && Phase==EShiftPhase::Routine && RoutineStep==5),IsCheckout());
     }

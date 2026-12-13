@@ -77,7 +77,7 @@ private:
     void SetShopLights(float Amount);
     void SetActionView(bool Enabled);
     void AnimateIncident();
-    void DrawLimb(FVector Start,FVector Palm,FRotator Facing,float Grip,bool Monster);
+    void DrawLimb(FVector Start,FVector Palm,FRotator Facing,float Grip);
     void SetReceiver(FVector Center,FRotator Angle);
     void PlayIncidentSound(EIncident Cue);
     FShiftRules Rules;

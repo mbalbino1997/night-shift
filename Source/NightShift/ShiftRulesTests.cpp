@@ -20,6 +20,14 @@ bool FWatcherTest::RunTest(const FString& Parameters) {
     TestTrue(TEXT("Face changes gradually"),RefusalReveal(1.92f)>0.f && RefusalReveal(1.92f)<1.f);
     TestEqual(TEXT("Full face visible before turning"),RefusalReveal(RefusalTurn-1.f),1.f);
     TestEqual(TEXT("No fade on departure"),RefusalReveal(RefusalTurn),1.f);
+    TestTrue(TEXT("The noise leads the turn and the TV is visible for a second"),
+        LookAtTV>0 && ScreenInView>LookAtTV && SignalCut-ScreenInView>=1.f);
+    TestTrue(TEXT("See the normal customer before the scream"),BackAtTill>SignalCut && ScreamAt-BackAtTill>.4f);
+    TestTrue(TEXT("The cartoon returns outside the attack"),HasSnow(EIncident::Interference) &&
+        HasSnow(EIncident::Lunge) && !HasSnow(EIncident::Grin) && !HasSnow(EIncident::None));
+    TestEqual(TEXT("Feet planted during anticipation"),Flight(Takeoff),0.f);
+    TestEqual(TEXT("Contact before blackout"),Flight(Impact),1.f);
+    TestTrue(TEXT("Impact is visible"),FatalCut>Impact);
     const FVector InsideMat(-699,-321,100);
     TestTrue(TEXT("Key turn just before the deadline"),CanLock(InsideMat,9.999f));
     TestFalse(TEXT("Timeout"),CanLock(InsideMat,10.f));

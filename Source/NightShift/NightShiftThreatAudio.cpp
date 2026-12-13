@@ -5,6 +5,34 @@
 #include "Sound/SoundWaveProcedural.h"
 #include "Sound/SoundAttenuation.h"
 
+namespace {
+// Three vocal resonances shape the rough, pitched breath into an open vowel.
+struct FScream {
+    struct FResonance {
+        double Last=0,Previous=0;
+        double Filter(double X,double Coefficient,double Radius) {
+            const double Out=(1-Radius)*X+Coefficient*Last-Radius*Radius*Previous;
+            Previous=Last;
+            Last=Out;
+            return Out;
+        }
+    } Mouth,Throat,Edge;
+    double Phase=0;
+    double Sample(double T,double White,double Flutter) {
+        const double Pitch=162+327*FMath::SmoothStep(0.,.21,T)-174*FMath::SmoothStep(.25,.91,T)
+            +18*FMath::Sin(92*T)+33*Flutter;
+        Phase+=Pitch/24000.;
+        const double Cycle=Phase-FMath::FloorToDouble(Phase);
+        const double Pulse=FMath::Exp(-11*Cycle)-.091;
+        const double Voice=Pulse*(1.+.62*FMath::Sin(PI*Phase))+.16*White;
+        const double Vowel=1.6*Mouth.Filter(Voice,1.907,.976)
+            +1.4*Throat.Filter(Voice,1.802,.963)+Edge.Filter(Voice,1.403,.931);
+        const double Growl=.28*FMath::Sin(PI*Phase*.5)+.19*FMath::Sin(PI*Phase);
+        return .75*FMath::Tanh(2.1*Vowel+Growl+.11*White)*FMath::SmoothStep(0.,.046,T);
+    }
+};
+}
+
 void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
     if(IsValid(IncidentAudio.Get())) IncidentAudio->DestroyComponent();
     IncidentAudio=nullptr;
@@ -21,10 +49,10 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         FRandomStream Noise(1967);
         double Length=1.35;
         switch(Cue) {
-        case EIncident::Stare: Source=NightEncounter::TV;Length=2.36;break;
+        case EIncident::Interference: Source=NightEncounter::TV;Length=NightEncounter::SignalCut;break;
         case EIncident::Ring: Source=NightEncounter::PhoneBase;Length=1.4;break;
         case EIncident::TurnKey: Source=NightEncounter::Lock;Length=.42;break;
-        case EIncident::Pull: Length=2.12;Spatial=false;break;
+        case EIncident::Lunge: Length=NightEncounter::FatalCut;Spatial=false;break;
         case EIncident::Rush: Length=5.8;Spatial=false;break;
         case EIncident::Blackout: Length=1.22;Spatial=false;break;
         default: break;
@@ -32,6 +60,7 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         TArray<int16> Buffer;
         Buffer.SetNumUninitialized(FMath::RoundToInt(Length*Hz));
         double Low=0.,Mid=0.;
+        FScream Scream;
         auto Sin=[](double P){return FMath::Sin(2.*PI*P);};
         for(int32 I=0;I<Buffer.Num();++I) {
             const double T=double(I)/Hz;
@@ -46,9 +75,9 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
                 Y=Gate*FMath::Exp(-Striker*23)*(.35*Sin(948*T)+.24*Sin(1362*T)+.13*Sin(1951*T)+.07*White);
                 break;
             }
-            case EIncident::Stare:
-                Y=(.23+.72*FMath::Square(Sin(1.7*T)))*(.4*Mid+.18*Sin(53*T)+.16*Sin(96*T+Sin(.9*T)))+
-                  .2*Sin(415*T+26*Sin(.65*T))*FMath::Square(Sin(1.4*T));
+            case EIncident::Interference:
+                Y=(.34*Mid+.18*(White-Low)+.042*Sin(60*T)+.022*Sin(3170*T))*
+                    (.81+.19*Sin(9*T))*(FMath::Fmod(T,.37)<.019?.21:1.);
                 break;
             case EIncident::TurnKey: {
                 const double Hit=T<.13?T:T-.13;
@@ -62,10 +91,12 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
                 Y=FMath::Min(1.,.24+T*.26)*(.25*Mid+.38*Sin(71*T+3*T*T)+.17*Sin(118*T))*
                     (.16+.84*FMath::Exp(-FMath::Fmod(T,.164)*19.));
                 break;
-            case EIncident::Pull:
-                Y=(.23+.77*FMath::SmoothStep(.25,1.15,T))*(.45*Mid+.22*Sin(48*T+13*T*T)+.21*Sin(130*T+6*Sin(2*T)))+
-                    FMath::Exp(-12*FMath::Abs(T-1.11))*.39*White;
+            case EIncident::Lunge: {
+                const double Hit=FMath::Max(0.,T-NightEncounter::Impact);
+                Y=Scream.Sample(T,White,Mid)*FMath::Exp(-19*Hit);
+                if(Hit>0) Y+=FMath::Exp(-17*Hit)*(.61*Sin(80*Hit-145*Hit*Hit)+.34*Mid);
                 break;
+            }
             default:
                 Y=FMath::Exp(-6*T)*(.72*Mid+.53*Sin(89*T-45*T*T));
             }

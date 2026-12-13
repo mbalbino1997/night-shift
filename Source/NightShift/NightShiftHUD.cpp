@@ -137,7 +137,7 @@ void ANightShiftHUD::DrawHUD() {
             Print(Local(TEXT("YOU DIED"),TEXT("SEI MORTO"),TEXT("HAS MUERTO"),TEXT("VOUS ÊTES MORT")),640,333,48,Red,710,true);
         return;
     }
-    if(Scene==EIncident::Pull || Scene==EIncident::Stare || Scene==EIncident::Grin) return;
+    if(NightEncounter::HasSnow(Scene) || Scene==EIncident::Grin) return;
     DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
     Box(27,26,252,45,Glass);
     Box(27,26,5,45,Red);

@@ -159,16 +159,18 @@ void ANightShiftMode::BuildTelevision() {
 void ANightShiftMode::TickTelevision(float DT) {
     if(!Screen) return;
     ShowTime=FMath::Fmod(ShowTime+DT,32.f);
-    const int32 Frame=FMath::FloorToInt(ShowTime*15);
+    const bool StaticNoise=NightEncounter::HasSnow(Incident);
+    const int32 Frame=FMath::FloorToInt(ShowTime*(StaticNoise?30:15));
     if(TVFrame==Frame) return;
     TVFrame=Frame;
     FCartoon Film{new FColor[ScreenWidth*ScreenHeight]};
-    if(Incident==EIncident::Stare || Incident==EIncident::Pull) {
+    if(StaticNoise) {
         FRandomStream Snow(Frame+851);
         for(int Row=0;Row<ScreenHeight;++Row) {
-            const int Band=FMath::Abs((Row+Frame*7)%ScreenHeight-126);
+            const int Band=FMath::Abs((Row+Frame*5)%ScreenHeight-126);
+            const float Gain=(Row%2?.78f:1.f)*(Band<6?.32f:Band<22?1.12f:Snow.FRandRange(.76f,1.f));
             for(int Col=0;Col<ScreenWidth;++Col) {
-                const int Gray=Snow.RandRange(8,Band<13?225:128)*(Row%2?7:10)/10;
+                const int Gray=Snow.RandRange(9,216)*Gain;
                 Film.Pixels[Row*ScreenWidth+Col]=FColor(Gray*.87,Gray,Gray+12);
             }
         }

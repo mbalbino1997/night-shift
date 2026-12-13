@@ -364,6 +364,26 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         GroundOffset+=FMath::Clamp(-Lowest*Scale-FloorOffset,-7.0,7.0);
     }
     SetActorLocationAndRotation(Ground+FVector(0,0,GroundOffset),FRotator(0,Yaw-ForwardYaw,0));
+    if((VaultLoad>0 || VaultAir>0) && Pelvis!=INDEX_NONE) {
+        FTransform Hip=Component[Pelvis];
+        Hip.AddToTranslation((-Forward*4.-FVector::UpVector*13.)*Cm(VaultLoad));
+        const double Pitch=1.30*FMath::SmoothStep(0.f,.87f,VaultAir);
+        Hip.SetRotation((FQuat(Right,Pitch)*Hip.GetRotation()).GetNormalized());
+        Local[Pelvis]=Parents[Pelvis]==INDEX_NONE?Hip:Hip.GetRelativeTransform(Component[Parents[Pelvis]]);
+        Rebuild();
+        for(int S=0;S<2;++S) {
+            if(VaultAir<=0) {
+                Solve(Thigh[S],Knee[S],Foot[S],Plant[S].GetLocation(),Forward+Right*(S?.15:-.15));
+            } else {
+                // Fold both legs behind the hips to clear the counter.
+                FTransform Shin=Component[Knee[S]];
+                const double Fold=FMath::SmoothStep(0.f,.57f,VaultAir)*(S?.97:1.26);
+                Shin.SetRotation((FQuat(Right,Fold)*Shin.GetRotation()).GetNormalized());
+                Local[Knee[S]]=Shin.GetRelativeTransform(Component[Parents[Knee[S]]]);
+                Rebuild();
+            }
+        }
+    }
     if(Extension>0 && Pelvis!=INDEX_NONE) {
         const double Sign=GripSide==0?-1.:1.;
         OffsetBone(Pelvis,Forward*Cm(3.1*Extension-5*Crouch)+Right*Cm(2*Sign*Extension)-FVector::UpVector*Cm(2.2*Extension+16*Crouch));
@@ -384,6 +404,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         }
         double Twist=NativeWalk?0.0:(Profile==2?.045:Profile==3?.055:.10)*FMath::Sin(Cycle)*Gait;
         Lean+=.16*Extension+.23*Crouch+.011*Breath;
+        Lean+=.31*VaultLoad;
         if(CheckingPhone) Lean+=.06*ReachBlend;
         Twist+=(GripSide==0?1.:-1.)*(.105*Extension+.09*Crouch);
         FTransform T=Component[Spine];
@@ -464,7 +485,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             PosePhoneGrip(FMath::SmoothStep(0.f,.90f,HandBlend[S]),IdleTime);
             continue;
         }
-        const double Grip=GripSide==S?GripAmount:1.;
+        const double Grip=VaultLoad>0 || VaultAir>0?.16+.45*VaultAir*VaultAir:GripSide==S?GripAmount:1.;
         for(int32 Digit=0;Digit<5;++Digit) for(int32 Joint=0;Joint<3;++Joint) {
             const int32 Bone=Digits[S][Digit][Joint];
             const FVector Axis=DigitFlexAxis[S][Digit][Joint];

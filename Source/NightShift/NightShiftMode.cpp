@@ -243,7 +243,7 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
         PhaseTime=0;
         bTakingGoods=bFarewell=false;
         ClearRoute();
-        ChangeIncident(bReject?EIncident::Grin:EIncident::Stare);
+        ChangeIncident(bReject?EIncident::Grin:EIncident::Interference);
         return;
     }
     bCorrect=Rules.Resolve(bReject,Anomaly);
