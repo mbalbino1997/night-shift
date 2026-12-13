@@ -80,7 +80,7 @@ void ANightShiftMode::ChangeIncident(EIncident Next) {
         SetActionView(true);
         ActionArm->SetVisibility(false);
     }
-    if(Next==EIncident::Grin || Next==EIncident::Pull || Next==EIncident::Rush || Next==EIncident::Blackout)
+    if(Next==EIncident::Pull || Next==EIncident::Rush || Next==EIncident::Blackout)
         PlayIncidentSound(Next);
 }
 
@@ -163,10 +163,15 @@ void ANightShiftMode::TickIncident(float DT) {
         AnimateIncident();
         if(Elapsed>=2.12f) ChangeIncident(EIncident::Blackout);
         break;
-    case EIncident::Grin:
-        Face(1,0,FMath::SmoothStep(.22f,.95f,Elapsed),-.21f*FMath::SmoothStep(.35f,1.1f,Elapsed));
-        if(Elapsed>2.25f) {Face(0,0,0,0);ChangeIncident(EIncident::Exit);}
+    case EIncident::Grin: {
+        if(Elapsed>=RefusalStare && Elapsed-DT<RefusalStare) PlayIncidentSound(Incident);
+        const float A=RefusalReveal(Elapsed);
+        const float Jaw=FMath::SmoothStep(.32f,1.f,A);
+        // The grin opens into a scream. Keep this pose on the actor until despawn.
+        Face(1,Jaw,A*(1.f-.68f*Jaw),-.28f*A);
+        if(Elapsed>=RefusalTurn) ChangeIncident(EIncident::Exit);
         break;
+    }
     case EIncident::Exit: {
         bLookAtTarget=false;
         if(Waypoint==0) {
@@ -181,7 +186,6 @@ void ANightShiftMode::TickIncident(float DT) {
     case EIncident::Deadline:
     case EIncident::TurnKey:
         CustomerYaw=(Position-CustomerPos).Rotation().Yaw;
-        Face(1,0,.68f,.18f);
         if(Incident==EIncident::Window && Elapsed>2.4f) ChangeIncident(EIncident::Ring);
         if(Incident==EIncident::Ring) {
             if(SoundDelay<=0) {PlayIncidentSound(Incident);SoundDelay=2.3f;}
@@ -213,8 +217,7 @@ void ANightShiftMode::TickIncident(float DT) {
         }
         break;
     case EIncident::Safe:
-        if(Elapsed<1.6f) {Face(1,0,1,-.38f);break;}
-        Face(0,0,0,0);
+        if(Elapsed<1.6f) break;
         bLookAtTarget=false;
         if(WalkTo({-1360,615,0},DT,235.f)) {
             Rules.Resolve(true,Anomaly);
@@ -224,7 +227,6 @@ void ANightShiftMode::TickIncident(float DT) {
         }
         break;
     case EIncident::Rush: {
-        Face(1,1,0,.24f);
         // Keep him outside the glass until he reaches the actual opening.
         if(Waypoint<2) {
             if(WalkTo(Waypoint==0?Outside:FVector(-710,-330,0),DT,532.f)) ++Waypoint;

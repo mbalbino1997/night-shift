@@ -16,6 +16,10 @@ bool FWatcherTest::RunTest(const FString& Parameters) {
     TestTrue(TEXT("Random visit can vary"),IsThreat(EVisit::Random,2,true) && !IsThreat(EVisit::Random,2,false));
     TestEqual(TEXT("One full second of eye contact"),Reveal(.18f)*Reveal(1.18f),1.f);
     TestEqual(TEXT("Normal again before shopping"),Reveal(1.43f),0.f);
+    TestEqual(TEXT("Refusal starts with a silent stare"),RefusalReveal(1.5f),0.f);
+    TestTrue(TEXT("Face changes gradually"),RefusalReveal(1.92f)>0.f && RefusalReveal(1.92f)<1.f);
+    TestEqual(TEXT("Full face visible before turning"),RefusalReveal(RefusalTurn-1.f),1.f);
+    TestEqual(TEXT("No fade on departure"),RefusalReveal(RefusalTurn),1.f);
     const FVector InsideMat(-699,-321,100);
     TestTrue(TEXT("Key turn just before the deadline"),CanLock(InsideMat,9.999f));
     TestFalse(TEXT("Timeout"),CanLock(InsideMat,10.f));

@@ -25,4 +25,9 @@ namespace NightEncounter {
     inline float Reveal(float Time) {
         return FMath::SmoothStep(0.f,.18f,Time)*(1.f-FMath::SmoothStep(1.18f,1.42f,Time));
     }
+    constexpr float RefusalStare=1.6f;
+    constexpr float RefusalTurn=RefusalStare+.65f+1.35f;
+    inline float RefusalReveal(float Time) {
+        return FMath::SmoothStep(RefusalStare,RefusalStare+.65f,Time);
+    }
 }
