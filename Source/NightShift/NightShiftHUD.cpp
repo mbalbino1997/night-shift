@@ -73,6 +73,10 @@ void ANightShiftHUD::DrawHUD() {
         Print(Local(TEXT("Voices in English"),TEXT("Voci in inglese"),TEXT("Voces en inglés"),TEXT("Voix en anglais")),118,472,22,Mint,390);
         Box(118,535,408,59,Cream);
         Print(Local(TEXT("[ENTER]    Start shift"),TEXT("[INVIO]    Inizia il turno"),TEXT("[INTRO]    Iniciar turno"),TEXT("[ENTRÉE]    Commencer")),322,549,29,Pine,370,true);
+        const TCHAR* Mode=Shift->VisitMode()==EVisit::Strange?Local(TEXT("Anomaly"),TEXT("Anomalia"),TEXT("Anomalía"),TEXT("Anomalie")):
+            Shift->VisitMode()==EVisit::Random?Local(TEXT("Random"),TEXT("Casuale"),TEXT("Aleatorio"),TEXT("Aléatoire")):
+            Local(TEXT("Normal"),TEXT("Normale"),TEXT("Normal"),TEXT("Normal"));
+        Print(FString::Printf(TEXT("[V]    %s    /    %s"),Local(TEXT("First visit"),TEXT("Prima visita"),TEXT("Primera visita"),TEXT("Première visite")),Mode),322,602,23,Mint,400,true);
         return;
     }
     if(Shift->IsReading()) {
@@ -126,6 +130,14 @@ void ANightShiftHUD::DrawHUD() {
         }
         return;
     }
+    const EIncident Scene=Shift->IncidentState();
+    if(Scene==EIncident::Blackout) {
+        DrawRect(FLinearColor::Black,0,0,Width,Height);
+        if(Shift->IncidentSeconds()>.48f)
+            Print(Local(TEXT("YOU DIED"),TEXT("SEI MORTO"),TEXT("HAS MUERTO"),TEXT("VOUS ÊTES MORT")),640,333,48,Red,710,true);
+        return;
+    }
+    if(Scene==EIncident::Pull || Scene==EIncident::Stare || Scene==EIncident::Grin) return;
     DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
     Box(27,26,252,45,Glass);
     Box(27,26,5,45,Red);
@@ -151,6 +163,16 @@ void ANightShiftHUD::DrawHUD() {
         Box(0,294,1280,124,Glass);
         Print(Local(TEXT("06:00   /   Shift complete"),TEXT("06:00   /   Turno completato"),TEXT("06:00   /   Fin del turno"),TEXT("06:00   /   Fin du service")),640,330,48,Mint,1100,true);
     } else if(Shift->GetPhase()==EShiftPhase::Won) Prompt=Shift->GetStatus();
+    if(Scene!=EIncident::None && Scene!=EIncident::Aisle) {
+        Prompt=Shift->IncidentHint();
+        if(Scene==EIncident::Deadline) {
+            const float LeftTime=FMath::Max(0.f,NightEncounter::Seconds-Shift->IncidentSeconds());
+            Box(520,25,240,64,Glass);
+            Print(FString::Printf(TEXT("%04.1f"),FMath::CeilToFloat(LeftTime*10.f)/10.f),640,30,44,LeftTime<4.f?FLinearColor(1,.21f,.09f):Cream,216,true);
+            Box(520,85,240*LeftTime/NightEncounter::Seconds,4,Red);
+        }
+        if(Prompt.IsEmpty()) return;
+    }
     Box(283,648,714,45,Glass);
     Print(Prompt,640,658,23,Cream,684,true);
 }

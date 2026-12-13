@@ -56,12 +56,32 @@ for part in ("body","head"):
     mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_OPAQUE)
     node=mel.create_material_expression(mat,unreal.MaterialExpressionTextureSample,-500,0)
     node.set_editor_property("texture",tex)
-    require(mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR),"RGB output missing")
+    if part=="head":
+        effect=mel.create_material_expression(mat,unreal.MaterialExpressionCustom,-190,10)
+        uv=mel.create_material_expression(mat,unreal.MaterialExpressionTextureCoordinate,-520,-180)
+        sources=[("Albedo",node,"RGB"),("Atlas",uv,"")]
+        for i,key in enumerate(("Hollow","Scream")):
+            param=mel.create_material_expression(mat,unreal.MaterialExpressionScalarParameter,-520,-300-100*i)
+            param.set_editor_property("parameter_name",key)
+            sources.append((key,param,""))
+        pins=[]
+        for key,source,pin in sources:
+            entry=unreal.CustomInput()
+            entry.set_editor_property("input_name",key)
+            pins.append(entry)
+        effect.set_editor_property("inputs",pins)
+        effect.set_editor_property("output_type",unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        effect.set_editor_property("code",(root/"scripts"/"Watcher.usf").read_text(encoding="utf-8"))
+        for key,source,pin in sources:
+            require(mel.connect_material_expressions(source,pin,effect,key),"Cannot bind "+key)
+        require(mel.connect_material_property(effect,"",unreal.MaterialProperty.MP_BASE_COLOR),"Head material missing")
+    else:
+        require(mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR),"RGB output missing")
     for prop,value,y in [(unreal.MaterialProperty.MP_ROUGHNESS,.78 if part!="head" else .62,180),(unreal.MaterialProperty.MP_SPECULAR,.23,300)]:
         v=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,y)
         v.set_editor_property("r",value)
         require(mel.connect_material_property(v,"",prop),"Scalar output missing")
     mel.recompile_material(mat)
     require(lib.save_loaded_asset(mat,False),"Cannot save original material")
-stamp.write_text("raw-source-8-expression",encoding="utf-8")
+stamp.write_text("raw-source-9-watcher",encoding="utf-8")
 unreal.log("Elegant E6: verified original source mesh/UV/skin/morph data and separate materials: "+json.dumps(report))

@@ -4,6 +4,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "ReferenceSkeleton.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
@@ -116,6 +117,7 @@ bool ANightShiftHuman::InitRawSource() {
         auto* Mat=LoadObject<UMaterialInterface>(nullptr,*MatPath);
         if(!Mat)return false;
         RawVisual->SetMaterial(M,Mat);
+        if(M==1) FaceMaterial=RawVisual->CreateDynamicMaterialInstance(M,Mat);
     }
     // Only the original source sections are rendered; the imported FBX is
     // retained as a hidden rig. No imported UVs/material slots can leak in.
@@ -127,13 +129,17 @@ bool ANightShiftHuman::InitRawSource() {
 }
 void ANightShiftHuman::UpdateRawSource(bool Create) {
     if(!bRawSourceReady)return;
+    if(FaceMaterial) {
+        FaceMaterial->SetScalarParameterValue(TEXT("Hollow"),FMath::Max(Gape,Grin*.94f));
+        FaceMaterial->SetScalarParameterValue(TEXT("Scream"),Gape);
+    }
     for(int32 B=0;B<SourceDeltas.Num();++B)SourceDeltas[B]=RestComponent[B].Inverse()*Component[B];
     for(int32 I=0;I<SourceVertices.Num();++I) {
         const auto& V=SourceVertices[I];
         const FVector RestP=V.RestPosition+(V.Morph[0]+V.Morph[1])*RawBlink+
-            (V.Morph[2]+V.Morph[3])*RawSmile+V.Morph[4]*(Speaking*.32f)+
+            (V.Morph[2]+V.Morph[3])*(RawSmile+Grin*2.35f)+V.Morph[4]*(Speaking*.32f+Gape*2.85f+Grin*.49f)+
             (V.Morph[5]+V.Morph[6])*.5*Concentration+V.Morph[7]*Surprise+
-            (V.Morph[8]*.65+V.Morph[9]*.35)*Lips;
+            (V.Morph[8]*.65+V.Morph[9]*.35)*Lips+V.Morph[7]*(Gape*.9f+Grin*.55f);
         FVector P=FVector::ZeroVector;
         for(const auto& W:V.Weights)P+=SourceDeltas[W.Bone].TransformPosition(RestP)*W.Weight;
         SourcePosed[I]=P;

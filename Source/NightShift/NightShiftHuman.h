@@ -16,6 +16,9 @@ class NIGHTSHIFT_API ANightShiftHuman : public AActor {
 public:
     ANightShiftHuman();
     bool Init(int32 Profile);
+    void SetDread(float Stare,float Scream,float Smile,float Twist) {
+        Fixation=Stare; Gape=Scream; Grin=Smile; HeadRoll=Twist;
+    }
     void SetGrasp(float Reach,float Bend,int32 Side,float Grip) {
         Extension=Reach;
         Crouch=Bend;
@@ -37,6 +40,8 @@ public:
     void SetBlinkSuppressed(bool bSuppress) { bBlinkSuppressed=bSuppress; }
     void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill);
 private:
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> FaceMaterial;
+    float Fixation=0,Gape=0,Grin=0,HeadRoll=0;
     float Extension=0,Crouch=0,GripAmount=0;
     int32 GripSide=INDEX_NONE;
     float Speaking=0, TillTime=0, Stress=0;

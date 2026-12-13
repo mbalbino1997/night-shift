@@ -48,6 +48,7 @@ void ANightShiftMode::StartPlay() {
     Random.GenerateNewSeed();
     BuildStore();
     PlaceNote();
+    BuildIncidentProps();
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
         if(!PC->GetPawn()) {
             FActorSpawnParameters Params;
@@ -68,14 +69,8 @@ void ANightShiftMode::StartPlay() {
     }
 }
 EShiftAnomaly ANightShiftMode::SelectAnomaly() {
-    if(bFirst) { bFirst=false; return EShiftAnomaly::None; }
-    if(Random.FRand()<.43f) return EShiftAnomaly::None;
-    // Adaptive weights are bounded; all evidence remains stable for each encounter.
-    const float W[]={1.f,1.f,ScanUses>Rules.Mistakes+3?.8f:1.6f,CCTVUses>3?.8f:1.5f,1.f,1.f};
-    float Total=0; for(float X:W) Total+=X;
-    float Pick=Random.FRandRange(0,Total);
-    for(int32 I=0;I<6;++I) { Pick-=W[I]; if(Pick<=0) return static_cast<EShiftAnomaly>(I+1); }
-    return EShiftAnomaly::Duplicate;
+    return NightEncounter::IsThreat(Visit,Profile,Visit==EVisit::Random && Random.FRand()<.5f)
+        ? EShiftAnomaly::Watcher : EShiftAnomaly::None;
 }
 void ANightShiftMode::ClearCustomer() {
     StopVoice();
@@ -105,7 +100,8 @@ void ANightShiftMode::SpawnCustomer() {
     Profile=FShiftRules::CustomerProfile(Rules.Hour);
     Required=FShiftRules::BasketSize(Profile); Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
     Grasp=Extension=Crouch=0;
-    Anomaly=EShiftAnomaly::None; // Normality baseline: anomalies deliberately disabled.
+    Anomaly=SelectAnomaly();
+    bRevealed=false;
     PlanShopping();
     ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false; bGripActive=false; ActiveHand=1; ReachCorrection=0.f;
     CustomerPos=Entrance;
@@ -195,7 +191,8 @@ void ANightShiftMode::Tick(float DT) {
     TickTelevision(DT);
     TickNightMusic();
     const FVector PreviousPosition=CustomerPos;
-    switch(Phase) {
+    if(Incident!=EIncident::None) TickIncident(DT);
+    else switch(Phase) {
     case EShiftPhase::Arriving:
         if(!bPassedEntrance) {
             const double OldX=CustomerPos.X;
@@ -233,12 +230,22 @@ bool ANightShiftMode::AtCounter(APawn* P) const {
     return P && !bCCTV && FVector::Dist2D(P->GetActorLocation(),PlayerStart)<245.f;
 }
 void ANightShiftMode::Scan(APawn* P) {
+    if(Incident!=EIncident::None) { UseIncident(P); return; }
     if(bMenu || bReading || Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
     if(Scanned<Required) { ++Scanned; ++ScanUses; Status=TEXT("Product scanned. Scan remaining items."); }
 }
 void ANightShiftMode::Decide(APawn* P,bool bReject) {
     if(bMenu || bReading || Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
     if(!bReject && Scanned<Required) { Status=TEXT("Scan all products before accepting payment."); return; }
+    if(Anomaly==EShiftAnomaly::Watcher) {
+        StopVoice();
+        Phase=EShiftPhase::Incident;
+        PhaseTime=0;
+        bTakingGoods=bFarewell=false;
+        ClearRoute();
+        ChangeIncident(bReject?EIncident::Grin:EIncident::Stare);
+        return;
+    }
     bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
@@ -251,7 +258,7 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
     else { Status=TEXT("Customer refused. Groceries remain on the counter."); Phase=EShiftPhase::Departing; }
 }
 void ANightShiftMode::ToggleCCTV() {
-    if(bMenu || bReading) return;
+    if(bMenu || bReading || (Incident!=EIncident::None && Incident!=EIncident::Aisle && !bCCTV)) return;
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
         if(Feeds.Num()!=4 || !PC->GetPawn()) return;
         bCCTV=!bCCTV;
@@ -267,7 +274,8 @@ void ANightShiftMode::ToggleCCTV() {
 void ANightShiftMode::RestartShift() {
     if(bMenu || bReading) return;
     if(bCCTV) ToggleCCTV();
-    Rules=FShiftRules{}; UpdateClock(); bFirst=true; CCTVUses=0; ScanUses=0; CCTVSeconds=0; SpawnCustomer();
+    ResetIncident();
+    Rules=FShiftRules{}; UpdateClock(); CCTVUses=0; ScanUses=0; CCTVSeconds=0; SpawnCustomer();
 }
 FString ANightShiftMode::GetStatus() const { return Status; }
 FString ANightShiftMode::GetCustomerLabel() const { return Names[Profile]; }

@@ -1,6 +1,6 @@
 # Night Shift
 
-Work the midnight shift at Ronny's Mile 17 Food Mart. Learn the routines of the same three customers before the anomaly rounds are introduced.
+Work the midnight shift at Ronny's Mile 17 Food Mart. Learn the routines of three regulars, watch the cameras and decide whom to serve.
 
 ## Requirements
 - Windows, Unreal Engine 5.8 (or adjust EngineAssociation for your installed compatible UE5 version)
@@ -35,7 +35,13 @@ Run the full setup script after updating so that Unreal refreshes the facial rig
 | 02:00 | Older woman | Silver hair, wire glasses, necklace, tilted head. Checks the clock and bends down to pick up a single carton of milk. |
 | 04:00 | Hurried regular | Hoodie, dark watch, energy drink and jerky. Checks the exit and taps a foot. Reminds you once at 6, 13 and 22 seconds after unloading. Thanks you for quick service. |
 
-Serve all three to finish at 06:00. Anomalies are disabled. The lines and translations live in `Source/NightShift/ShiftDialogue.h`. The timing rules live in `ShiftRules.h`.
+Resolve all three visits to finish at 06:00. Press V in the main menu to choose the first visit. Anomaly is selected by default. Random gives either version an equal chance on each attempt. Normal keeps the original routine. The later customers remain unchanged.
+
+The businessman sometimes looks straight at camera 02 as he turns into the aisle. Watch his eyes and mouth. The rest of his routine, including the phone and the coffee, stays the same. This encounter includes flickering lights and a sudden scare.
+
+If you refuse him, watch the front window under OPEN 24 HOURS. Press E by the till to pick up the phone. After ten seconds unanswered, the call goes to speaker. Once Ronny finishes, you have ten seconds to reach the inside of the front door and press E to turn the key. It is enough to start turning before the timer expires. The door returns to automatic operation once it is safe. Accepting his payment or missing the deadline returns you to midnight.
+
+The lines and translations live in `Source/NightShift/ShiftDialogue.h` and `NightShiftDialogue.cpp`. The timing rules live in `ShiftRules.h` and `NightEncounter.h`.
 
 Each of the 14 dialogue cues has four English recordings. The game remembers the previous recording for each cue in `Saved/DialogueTakes.bin` so consecutive visits use different lines. Breathing follows each customer's chest motion and is audible only at close range.
 
@@ -63,7 +69,7 @@ The businessman walks around the gondola, checks a handheld phone, then shops. T
 One-handed phone, safer reach poses, three distinct gait profiles, checkout clearance and facial animation where compatible eyelid bones exist. See architecture notes. Anomalies remain off.
 
 ## 0.8 — Customer and audio polish
-Obstacle-expanded visibility graph, relaxed arm lengths, physical palm frame, bilateral facial bone lookup and blink envelope. Original instrumental store-radio loop Last Light at Mile 17, synthesized locally with no third-party music. No anomalies enabled. Verify actual skin weighting and visual grips in Unreal.
+Obstacle-expanded visibility graph, relaxed arm lengths, physical palm frame, bilateral facial bone lookup and blink envelope. Original instrumental store-radio loop Last Light at Mile 17, synthesized locally with no third-party music.
 
 ## 0.9 — Native motion pipeline
 Fetches native Rocketbox neutral walk and idle FBX clips and imports them onto the existing avatar skeletons. Exports sampled local bone rotations and blends them into the runtime pose; prop interactions keep IK. Missing or incompatible motion files retain the procedural fallback. Bilateral lid translation is calibrated from the imported face rig. Engine validation required.

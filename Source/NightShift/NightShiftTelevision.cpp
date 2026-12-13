@@ -163,7 +163,16 @@ void ANightShiftMode::TickTelevision(float DT) {
     if(TVFrame==Frame) return;
     TVFrame=Frame;
     FCartoon Film{new FColor[ScreenWidth*ScreenHeight]};
-    Film.Draw(ShowTime);
+    if(Incident==EIncident::Stare || Incident==EIncident::Pull) {
+        FRandomStream Snow(Frame+851);
+        for(int Row=0;Row<ScreenHeight;++Row) {
+            const int Band=FMath::Abs((Row+Frame*7)%ScreenHeight-126);
+            for(int Col=0;Col<ScreenWidth;++Col) {
+                const int Gray=Snow.RandRange(8,Band<13?225:128)*(Row%2?7:10)/10;
+                Film.Pixels[Row*ScreenWidth+Col]=FColor(Gray*.87,Gray,Gray+12);
+            }
+        }
+    } else Film.Draw(ShowTime);
     static FUpdateTextureRegion2D Region(0,0,0,0,ScreenWidth,ScreenHeight);
     Screen->UpdateTextureRegions(0,1,&Region,ScreenWidth*sizeof(FColor),sizeof(FColor),
         reinterpret_cast<uint8*>(Film.Pixels),[](uint8* Data,const FUpdateTextureRegion2D*) {

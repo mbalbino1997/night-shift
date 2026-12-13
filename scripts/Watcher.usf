@@ -1,0 +1,12 @@
+// The separate iris islands and the eye sockets both need to go dark.
+if (Hollow <= 0.001) return Albedo;
+float2 d = float2(abs(Atlas.x-.5), Atlas.y);
+float eye = length((d-float2(.067,.284))/float2(.036,.021));
+float socket = 1-smoothstep(.86,1.8,eye);
+float mask = max(socket,step(.81,d.y)*step(.18,Atlas.x));
+float inner = step(.58,d.y)*step(Atlas.x,.19);
+float jaw = length((d-float2(0,.405))/float2(.059,.021));
+float3 pale = lerp(Albedo,dot(Albedo,float3(.3,.6,.1)).xxx,.67*Hollow);
+float dark = max(mask, max(inner*Scream,(1-smoothstep(.58,1.2,jaw))*Scream*.84));
+float trail = (1-smoothstep(.0008,.0032,abs(d.x-.069-.003*sin(d.y*76))))*(1-smoothstep(.305,.362,d.y))*smoothstep(.285,.305,d.y);
+return lerp(pale,float3(.0005,.0001,.0002),saturate(Hollow*(dark+.73*trail)));

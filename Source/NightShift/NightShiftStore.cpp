@@ -71,6 +71,7 @@ void ANightShiftMode::BuildStore() {
             C->SetMobility(EComponentMobility::Movable); C->SetIntensity(Intensity);
             C->SetAttenuationRadius(Radius); C->SetLightColor(Color);
             C->SetSourceRadius(22.f); C->SetSoftSourceRadius(35.f);
+            if(P.X>-800) { ShopLights.Add(L); Brightness.Add(Intensity); }
         }
         return L;
     };
@@ -362,7 +363,7 @@ void ANightShiftMode::UpdateStore(float DT) {
     bool bPlayer=false;
     if(auto* PC=GetWorld()->GetFirstPlayerController()) if(APawn* P=PC->GetPawn())
         bPlayer=FVector::Dist2D(P->GetActorLocation(),EntranceCenter)<185.f;
-    DoorHold=(bCustomer||bPlayer)?.65f:FMath::Max(0.f,DoorHold-DT);
+    DoorHold=bDoorLocked?0.f:(bCustomer||bPlayer)?.65f:FMath::Max(0.f,DoorHold-DT);
     const float Previous=DoorOpen;
     DoorOpen=FMath::FInterpConstantTo(DoorOpen,DoorHold>0.f?1.f:0.f,DT,DoorHold>0.f?2.25f:1.35f);
     const double Delta=(StoreLayout::DoorAperture(DoorOpen)-StoreLayout::DoorAperture(Previous))*96.0;

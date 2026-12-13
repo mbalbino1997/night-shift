@@ -3,8 +3,33 @@
 #include "Misc/AutomationTest.h"
 #include "StoreLayout.h"
 #include "RegularGait.h"
+#include "NightEncounter.h"
 #include "ShiftDialogue.h"
 #include "Misc/FileHelper.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWatcherTest,"NightShift.Incidents.FirstVisit",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FWatcherTest::RunTest(const FString& Parameters) {
+    using namespace NightEncounter;
+    TestTrue(TEXT("Direct access to strange visit"),IsThreat(EVisit::Strange,2,false));
+    TestFalse(TEXT("Normal visit stays normal"),IsThreat(EVisit::Ordinary,2,true));
+    for(int32 Profile:{0,3}) TestFalse(TEXT("Later regulars unchanged"),IsThreat(EVisit::Strange,Profile,true));
+    TestTrue(TEXT("Random visit can vary"),IsThreat(EVisit::Random,2,true) && !IsThreat(EVisit::Random,2,false));
+    TestEqual(TEXT("One full second of eye contact"),Reveal(.18f)*Reveal(1.18f),1.f);
+    TestEqual(TEXT("Normal again before shopping"),Reveal(1.43f),0.f);
+    const FVector InsideMat(-699,-321,100);
+    TestTrue(TEXT("Key turn just before the deadline"),CanLock(InsideMat,9.999f));
+    TestFalse(TEXT("Timeout"),CanLock(InsideMat,10.f));
+    TestFalse(TEXT("No remote locking from the till"),CanLock(PhoneBase,1.f));
+    TestFalse(TEXT("Inside only"),CanLock({-840,-227,100},1.f));
+    TArray<uint8> Clip;
+    TestTrue(TEXT("Ronny on the phone"),FFileHelper::LoadFileToArray(Clip,*(FPaths::ProjectContentDir()/TEXT("Voices/Ronny.pcm"))) && Clip.Num()>48000 && Clip.Num()%2==0);
+    FShiftRules Shift;
+    TestTrue(TEXT("Secure the door to advance"),Shift.Resolve(true,EShiftAnomaly::Watcher));
+    TestEqual(TEXT("Next regular"),Shift.Hour,1);
+    TestFalse(TEXT("Serving the watcher is fatal"),Shift.Resolve(false,EShiftAnomaly::Watcher));
+    TestEqual(TEXT("Back to midnight"),Shift.Hour,0);
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRegularGaitTest,"NightShift.Customers.FootContact",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRegularGaitTest::RunTest(const FString& Parameters) {

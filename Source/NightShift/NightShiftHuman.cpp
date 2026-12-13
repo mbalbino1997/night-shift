@@ -502,6 +502,13 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             const FQuat Reference=RestComponent[Head].GetRotation();
             const FQuat Base=FQuat::Slerp(Reference,(NeckDelta*Reference).GetNormalized(),.25);
             T.SetRotation((FQuat(Right,SmoothedTilt)*Q*Base).GetNormalized());
+            if(Fixation>0 && LookAt) {
+                const FVector Direction=(GetActorTransform().InverseTransformPosition(LookTarget)-T.GetLocation()).GetSafeNormal();
+                const FQuat Face=FRotationMatrix::MakeFromXZ(Direction,FVector::UpVector).ToQuat()*
+                    FRotationMatrix::MakeFromXZ(Forward,FVector::UpVector).ToQuat().Inverse();
+                const FQuat Horror=FQuat(Direction,HeadRoll)*Face*Reference;
+                T.SetRotation(FQuat::Slerp(T.GetRotation(),Horror,Fixation).GetNormalized());
+            }
         } else T.SetRotation((FQuat(Right,SmoothedTilt)*Q*T.GetRotation()).GetNormalized());
         Local[Head]=Parents[Head]==INDEX_NONE?T:T.GetRelativeTransform(Component[Parents[Head]]);
     }
@@ -582,6 +589,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     Surprise=(.05f+.21f*Speaking)*(.7f+.3f*Squint);
     Lips=Speaking*(.15f+.13f*FMath::Sin(Time*13.4f));
     if(bRawSourceReady) RawBlink+=.06f*(1.f-Blink)*Squint;
+    RawBlink*=1.f-Fixation;
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
     if(!bRawSourceReady && Speaking>0.f) {

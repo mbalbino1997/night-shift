@@ -13,7 +13,7 @@ void ANightShiftMode::InstallCameras() {
     struct FMount { FVector Corner,Look; float Field; };
     const FMount Mounts[]={
         {{-749,-380,275},{-370,-130,52},96},
-        {{-747,443,275},{-185,236,76},82},
+        {NightEncounter::Lens,{-185,236,76},82},
         {{745,442,275},{304,-21,68},76},
         {{737,-381,275},{250,-198,76},86}
     };

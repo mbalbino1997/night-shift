@@ -12,13 +12,14 @@
 
 bool ANightShiftMode::CanRead() const {
     auto* Player=GetWorld()->GetFirstPlayerController();
-    return !bMenu && Player && AtCounter(Player->GetPawn());
+    return !bMenu && Incident==EIncident::None && Player && AtCounter(Player->GetPawn());
 }
 
 void ANightShiftMode::MenuKey(FKey Key) {
     auto* Player=GetWorld()->GetFirstPlayerController();
     if(!Player || !Player->GetPawn()) return;
     if(bMenu) {
+        if(Key==EKeys::V) Visit=static_cast<EVisit>((static_cast<int>(Visit)+1)%3);
         if(Key==EKeys::Left || Key==EKeys::Right)
             SubtitleLanguage=(SubtitleLanguage+ShiftDialogue::Choices+(Key==EKeys::Left?-1:1))%ShiftDialogue::Choices;
         if(Key!=EKeys::Enter) return;
@@ -177,6 +178,11 @@ void ANightShiftMode::TickDialogue(float DT) {
 }
 
 FString ANightShiftMode::Subtitle() const {
+    if(Incident==EIncident::Call && SubtitleLanguage!=ShiftDialogue::Off && Elapsed>=.85f && Elapsed<.85f+CallDuration)
+        return ShiftDialogue::FTextSet{TEXT("Ronny  /  It's Ronny. Listen to me. Lock the front door. Right now!"),
+            TEXT("Ronny  /  Sono Ronny. Ascoltami. Chiudi a chiave l’ingresso. Subito!"),
+            TEXT("Ronny  /  Soy Ronny. Escúchame. ¡Cierra la entrada con llave ya!"),
+            TEXT("Ronny  /  C’est Ronny. Écoute. Ferme l’entrée à clé. Tout de suite !")}.In(SubtitleLanguage);
     if(SubtitleLanguage==ShiftDialogue::Off || Line==ECustomerLine::None || VoiceGain<=.05f) return {};
     return ShiftDialogue::Lines[RecordingIndex].Caption.In(SubtitleLanguage);
 }

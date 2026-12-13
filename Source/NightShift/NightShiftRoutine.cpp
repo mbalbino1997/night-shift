@@ -17,8 +17,9 @@ bool ANightShiftMode::WalkTo(FVector Target,float DT,float Speed) {
     CustomerYaw=Offset.Rotation().Yaw;
     const float Turn=FMath::Abs(FMath::FindDeltaAngleDegrees(VisualYaw,CustomerYaw));
     const float Facing=1.f-FMath::SmoothStep(20.f,85.f,Turn);
-    const float Desired=FMath::Min(Speed*Uneven*Facing,static_cast<float>(FMath::Sqrt(2.0*250.0*Distance)));
-    MoveSpeed=FMath::FInterpConstantTo(MoveSpeed,Desired,DT,250.f);
+    const float Acceleration=Incident==EIncident::Rush?1250.f:250.f;
+    const float Desired=FMath::Min(Speed*Uneven*Facing,static_cast<float>(FMath::Sqrt(2.0*Acceleration*Distance)));
+    MoveSpeed=FMath::FInterpConstantTo(MoveSpeed,Desired,DT,Acceleration);
     const double Step=FMath::Min(Distance,static_cast<double>(MoveSpeed)*DT);
     if(Step>=Distance-1.0) { SetCustomerPosition(Target); MoveSpeed=0; return true; }
     SetCustomerPosition(CustomerPos+Offset.GetSafeNormal2D()*Step);
@@ -96,6 +97,12 @@ void ANightShiftMode::TickRoutine(float DT) {
     if(Profile==2) {
         // The businessman makes one recognizable loop around the central gondola.
         const FVector Stops[]={FVector(-535,45,0),FVector(-535,StoreLayout::MiddleLane,0),FVector(222,StoreLayout::MiddleLane,0),FVector(222,12,0),FVector(-175,12,0)};
+        if(RoutineStep==2 && Anomaly==EShiftAnomaly::Watcher && !bRevealed && CustomerPos.X>=-414) {
+            bRevealed=true;
+            MoveSpeed=0;
+            ChangeIncident(EIncident::Aisle);
+            return;
+        }
         if(RoutineStep<5){if(WalkAislesTo(Stops[RoutineStep],DT,102.f))Advance();return;}
         if(RoutineStep==5) {
             CustomerYaw=0;

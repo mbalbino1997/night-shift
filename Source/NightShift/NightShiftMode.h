@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "ShiftRules.h"
 #include "ShiftDialogue.h"
+#include "NightEncounter.h"
 #include "NightShiftMode.generated.h"
 class AStaticMeshActor;
 class ACameraActor;
@@ -16,6 +17,7 @@ class USoundWaveProcedural;
 class UAudioComponent;
 class ANightShiftProduct;
 class ANightShiftHuman;
+class UProceduralMeshComponent;
 
 UCLASS()
 class NIGHTSHIFT_API ANightShiftMode : public AGameModeBase {
@@ -45,12 +47,43 @@ public:
     int32 GetRequired() const { return Required; }
     bool IsCheckout() const { return Phase == EShiftPhase::Checkout; }
     bool IsWon() const { return Rules.Won(); }
+    EVisit VisitMode() const { return Visit; }
+    EIncident IncidentState() const { return Incident; }
+    float IncidentSeconds() const { return Elapsed; }
+    FString IncidentHint() const;
 private:
+    EVisit Visit=EVisit::Strange;
+    EIncident Incident=EIncident::None;
+    float Elapsed=0, SoundDelay=0, CallDuration=0;
+    int32 Waypoint=0;
+    bool bRevealed=false, bDoorLocked=false, bOnSpeaker=false;
+    bool bHandsBusy=false;
+    FVector ViewOrigin=FVector::ZeroVector, ChaseGoal=FVector::ZeroVector;
+    FRotator ViewAngle=FRotator::ZeroRotator;
+    UPROPERTY() TObjectPtr<ACameraActor> ActionView;
+    UPROPERTY() TObjectPtr<UAudioComponent> IncidentAudio;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> Receiver;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> DoorKey;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> LockIndicator;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> ActionArm;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cord;
+    UPROPERTY() TArray<TObjectPtr<APointLight>> ShopLights;
+    TArray<float> Brightness;
+    void BuildIncidentProps();
+    void ChangeIncident(EIncident Next);
+    void TickIncident(float DT);
+    void UseIncident(APawn* Pawn);
+    void ResetIncident();
+    void SetShopLights(float Amount);
+    void SetActionView(bool Enabled);
+    void AnimateIncident();
+    void DrawLimb(FVector Start,FVector Palm,FRotator Facing,float Grip,bool Monster);
+    void SetReceiver(FVector Center,FRotator Angle);
+    void PlayIncidentSound(EIncident Cue);
     FShiftRules Rules;
     EShiftPhase Phase = EShiftPhase::Arriving;
     EShiftAnomaly Anomaly = EShiftAnomaly::None;
     FRandomStream Random;
-    bool bFirst = true;
     bool bCCTV = false;
     bool bCorrect = false;
     int32 Scanned = 0;
