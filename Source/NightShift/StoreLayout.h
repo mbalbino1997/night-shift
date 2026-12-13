@@ -9,6 +9,14 @@ inline constexpr int32 RackClearance=72;
 inline constexpr double DoorPlane=-817.0;
 inline const FVector EntranceCenter(DoorPlane,-330,0);
 
+// Walkable surfaces along the customer path, including the raised door
+// track and ribbed entrance mat. Heights are measured in centimetres.
+inline double FloorHeight(const FVector& Point) {
+    if(FMath::Abs(Point.Y-EntranceCenter.Y)<96.5 && FMath::Abs(Point.X-DoorPlane)<=10.5) return 2.3;
+    if(FMath::Abs(Point.Y-EntranceCenter.Y)<82. && FMath::Abs(Point.X+702.)<=85.) return 2.55;
+    return Point.X<-800.?0.:1.2;
+}
+
 inline float DoorAperture(float Travel) {
     return FMath::SmoothStep(0.f,1.f,Travel);
 }

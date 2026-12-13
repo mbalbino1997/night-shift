@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "RegularGait.h"
 #include "NightShiftHuman.generated.h"
 
 class UPoseableMeshComponent;
@@ -58,6 +59,9 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> RawVisual;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Glasses;
     void FitGlasses();
+    FRegularGait RegularGait;
+    void PlantRegularFeet(float Yaw);
+    int32 Toe[2]={INDEX_NONE,INDEX_NONE};
     struct FSourceInfluence { int32 Bone; float Weight; };
     struct FSourceVertex { FVector RestPosition; FVector Morph[10]; TArray<FSourceInfluence> Weights; };
     struct FSourceSection { TArray<int32> CornerVertices; TArray<FVector> RestNormals, Positions, Normals; TArray<FVector2D> UVs; TArray<int32> Indices; };

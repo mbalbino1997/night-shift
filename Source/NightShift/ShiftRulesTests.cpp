@@ -2,8 +2,36 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "StoreLayout.h"
+#include "RegularGait.h"
 #include "ShiftDialogue.h"
 #include "Misc/FileHelper.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRegularGaitTest,"NightShift.Customers.FootContact",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRegularGaitTest::RunTest(const FString& Parameters) {
+    for(int32 FPS:{24,30,60,120}) {
+        FRegularGait Gait;
+        FVector Root=FVector::ZeroVector;
+        double Heading=0., Peak[2]={}, MaxSlip=0.;
+        Gait.Update(Root,Heading,0.);
+        for(int32 I=0;I<FPS*8;++I) {
+            const FVector Previous[2]={Gait.Feet[0].Point,Gait.Feet[1].Point};
+            if(I<FPS*3) Root.X+=68./FPS;
+            else if(I<FPS*4) Heading+=90./FPS;
+            else if(I<FPS*6) Root.Y+=64./FPS;
+            Gait.Update(Root,Heading,1./FPS);
+            MaxSlip=FMath::Max(MaxSlip,FMath::Min(FVector::Dist(Previous[0],Gait.Feet[0].Point),
+                                                  FVector::Dist(Previous[1],Gait.Feet[1].Point)));
+            for(int32 S=0;S<2;++S) Peak[S]=FMath::Max(Peak[S],Gait.Feet[S].Point.Z);
+        }
+        TestTrue(TEXT("At least one shoe stays planted even while turning"),MaxSlip<.01);
+        for(int32 S=0;S<2;++S) {
+            TestTrue(TEXT("Foot clears the floor"),Peak[S]>3. && Peak[S]<9.);
+            TestTrue(TEXT("Both soles settle when stopped"),FMath::Abs(Gait.Feet[S].Point.Z)<.01);
+            TestTrue(TEXT("Feet finish under the hips"),FVector::Dist(Root,Gait.Feet[S].Point)<18.);
+        }
+    }
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNightShiftDialogueTest,"NightShift.Dialogue.CuesAndAssets",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FNightShiftDialogueTest::RunTest(const FString& Parameters) {

@@ -160,4 +160,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v8.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v9.txt").write_text("ok",encoding="utf-8")

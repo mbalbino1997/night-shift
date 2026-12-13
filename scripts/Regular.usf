@@ -1,13 +1,20 @@
 float Strand = dot(Diffuse, float3(.28,.61,.11));
-float3 Silver = float3(.94,.92,.89) * (.042 + .94*sqrt(Strand));
+float3 Silver = float3(.96,.95,.93) * (.052 + .89*sqrt(Strand));
 if (HairLayer) return Silver;
 float Side = abs(AtlasUV.x - .5);
 float Down = AtlasUV.y;
+// f018 stores the crown and sideburns around the face. Keep the hairline
+// soft but don't let bright highlights in the source turn brown again.
 float Edge = .131 + .235 * pow(saturate(Side / .32), 2.45);
-float Hair = 1 - smoothstep(Edge-.02, Edge+.022, Down);
-Hair *= 1 - smoothstep(.37,.45,Down);
-Hair = max(Hair,smoothstep(.72,.76,Down)*smoothstep(.325,.38,AtlasUV.x));
-Hair *= 1-smoothstep(.25,.55,Diffuse.r);
+float Hair = 1 - smoothstep(Edge-.018, Edge+.021, Down);
+Hair = max(Hair, smoothstep(.255,.38,Side)*(1-smoothstep(.37,.45,Down)));
+// Separate nape and shoulder strands wrap around the neck UVs. The lower
+// left corner shares space with the eyes, mouth and teeth.
+float Back = smoothstep(.814,.824,Down + .54*Side);
+float MouthEdge = .106 + .085*smoothstep(.69,.86,Down);
+float EyeCutout = smoothstep(.862,.875,Down)*(1-smoothstep(.316,.329,AtlasUV.x+.22*max(Down-.91,0.)));
+Back *= smoothstep(MouthEdge-.009,MouthEdge,AtlasUV.x)*(1-EyeCutout);
+Hair = max(Hair,Back);
 float3 Skin = lerp(Diffuse,Strand.xxx,.15);
 float Noise = frac(sin(dot(floor(AtlasUV*870),float2(12.9898,78.233)))*43758.5453);
 float Brow = Down + .003*cos(56*Side) - .0015*Noise;

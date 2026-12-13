@@ -1,5 +1,6 @@
 #include "NightShiftHuman.h"
 #include "ShiftRules.h"
+#include "StoreLayout.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "ReferenceSkeleton.h"
@@ -83,6 +84,7 @@ bool ANightShiftHuman::Init(int32 Profile) {
         Thigh[S]=Find(Side+TEXT("thigh"));
         Knee[S]=Find(Side+TEXT("calf"));
         Foot[S]=Find(Side+TEXT("foot"));
+        Toe[S]=Find(Side+TEXT("toe0"));
         if(Arm[S]==INDEX_NONE || Elbow[S]==INDEX_NONE || Hand[S]==INDEX_NONE ||
            Thigh[S]==INDEX_NONE || Knee[S]==INDEX_NONE || Foot[S]==INDEX_NONE) {
             UE_LOG(LogTemp,Warning,TEXT("NightShift: unsupported skeleton for %s"),*Path);
@@ -323,22 +325,26 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     const bool NativeIdle=IdleClip.Ready();
     const bool Elegant=Profile==2;
     if(NativeIdle) SampleMotion(IdleClip,FMath::Fmod(static_cast<double>(IdleTime)*.15,1.0),1.0);
-    if(NativeWalk) SampleMotion(WalkClip,Cycle/(2.0*PI),Gait);
+    const bool ShortSteps=Profile==3 && !Running;
+    if(ShortSteps) {
+        RegularGait.Update(Ground,Yaw,DeltaTime);
+        if(NativeWalk) SampleMotion(WalkClip,RegularGait.MotionPhase,Gait*.64);
+    } else if(NativeWalk) SampleMotion(WalkClip,Cycle/(2.0*PI),Gait);
     Rebuild();
     const bool Use[2]={UseLeft,UseRight};
     const FVector Targets[2]={LeftTarget,RightTarget};
     auto Cm=[this](double V){return V/Scale;};
-    const double Stride=Running?135.0:Profile==3?74.0:Profile==0?122.0:110.0;
-    const double BaseStance=Running?.46:Profile==3?.68:.60;
+    const double Stride=Running?135.0:Profile==0?122.0:110.0;
+    const double BaseStance=Running?.46:.60;
     const FTransform Plant[2]={Component[Foot[0]],Component[Foot[1]]};
     const double Pulse=FShiftRules::BreathingPhase(IdleTime,Profile);
     const double Breath=(.71*FMath::Sin(Pulse)+.13*FMath::Sin(Pulse*2-.5))*(1-.45*Gait);
     // Transfer weight, rotate chest and tilt the upper body before solving arms.
     if(Pelvis!=INDEX_NONE) {
         FTransform Hip=Component[Pelvis];
-        const double Sway=NativeWalk?1.15*FMath::Sin(Cycle-.95)*Gait:-1.45*FMath::Sin(Cycle)*Gait;
-        const double Limp=!NativeWalk && Profile==3?-.9*FMath::Max(0.0,FMath::Sin(Cycle))*Gait:0.0;
-        Hip.AddToTranslation(Right*Cm(Sway)+FVector(0,0,Cm(-.4+Limp)));
+        const double Sway=ShortSteps?RegularGait.WeightShift:NativeWalk?1.15*FMath::Sin(Cycle-.95)*Gait:-1.45*FMath::Sin(Cycle)*Gait;
+        const double Dip=ShortSteps?Gait*(3.25-RegularGait.Lowering):0.;
+        Hip.AddToTranslation(Right*Cm(Sway)+FVector(0,0,Cm(-.4-Dip)));
         Local[Pelvis]=Parents[Pelvis]==INDEX_NONE?Hip:Hip.GetRelativeTransform(Component[Parents[Pelvis]]);
         Rebuild();
     }
@@ -361,7 +367,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     if(Extension>0 && Pelvis!=INDEX_NONE) {
         const double Sign=GripSide==0?-1.:1.;
         OffsetBone(Pelvis,Forward*Cm(3.1*Extension-5*Crouch)+Right*Cm(2*Sign*Extension)-FVector::UpVector*Cm(2.2*Extension+16*Crouch));
-        for(int32 Leg=0;Leg<2;++Leg) {
+        if(!ShortSteps) for(int32 Leg=0;Leg<2;++Leg) {
             Solve(Thigh[Leg],Knee[Leg],Foot[Leg],Plant[Leg].GetLocation(),Forward+Right*(Leg==0?-.16:.16));
             FTransform Shoe=Component[Foot[Leg]];
             Shoe.SetRotation(Plant[Leg].GetRotation());
@@ -369,6 +375,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             Rebuild();
         }
     }
+    if(ShortSteps) PlantRegularFeet(Yaw);
     if(Spine!=INDEX_NONE) {
         double Lean=(Running?.17:Profile==3?.10:Profile==0?.095:.0)+.007*FMath::Sin(IdleTime*1.7);
         if(WaitingAtTill) {
@@ -388,14 +395,14 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     }
     for(int32 S=0;S<2;++S) {
         const double Side=S==0?-1.0:1.0;
-        const double Stance=Profile==3?(S==0?.73:.62):BaseStance;
-        const double Offset=Profile==3 && S==1?.44*2.0*PI:S*PI;
+        const double Stance=BaseStance;
+        const double Offset=S*PI;
         const double Phase=FMath::Fmod((static_cast<double>(Cycle)+Offset)/(2.0*PI),1.0);
         const double Swing=FMath::Clamp((Phase-Stance)/(1.0-Stance),0.0,1.0);
-        const double StepLength=Stride*(Profile==3 && S==1?.72:1.0);
+        const double StepLength=Stride;
         const double Travel=Phase<Stance?StepLength*(Stance*.5-Phase):StepLength*Stance*(FMath::SmoothStep(0.0,1.0,Swing)-.5);
         const double Step=FMath::Clamp(Travel/(StepLength*Stance*.5),-1.0,1.0)*Gait;
-        double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==3?(S==1?2.3:4.5):Profile==2?5.0:8.0)*Gait;
+        double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==2?5.0:8.0)*Gait;
         if(WaitingAtTill && Profile==0 && S==1) {
             const double Tap=FMath::Max(0.0,FMath::Sin(TillTime*10.0))*FMath::SmoothStep(1.f,5.f,TillTime);
             Lift+=Tap*2.1;
@@ -408,7 +415,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             }
         }
         const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Travel*Gait)+FVector(0,0,Cm(Lift-Bob));
-        if((!NativeWalk || Running) && Extension<=0) {
+        if(!ShortSteps && (!NativeWalk || Running) && Extension<=0) {
         Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
         // Keep the shoe oriented to the floor during stance; lift the toe in swing.
         FTransform FootPose=Component[Foot[S]];
@@ -505,6 +512,40 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     Body->MarkRefreshTransformDirty();
     Body->RefreshBoneTransforms(nullptr);
     Body->MarkRenderDynamicDataDirty();
+}
+
+void ANightShiftHuman::PlantRegularFeet(float Yaw) {
+    // Measure the ankle height on the actual mesh and solve both legs from
+    // the same pelvis position, including when she bends to pick up milk.
+    FVector Target[2];
+    double Drop=0.;
+    for(int32 S=0;S<2;++S) {
+        const auto& Step=RegularGait.Feet[S];
+        const FVector Axis=FRotator(0,Step.Heading,0).Vector();
+        const double Floor=FMath::Max3(StoreLayout::FloorHeight(Step.Point-Axis*5.5),
+                                     StoreLayout::FloorHeight(Step.Point),
+                                     StoreLayout::FloorHeight(Step.Point+Axis*12.));
+        const double Ankle=RestComponent[Foot[S]].GetLocation().Z*Scale+FloorOffset;
+        Target[S]=GetActorTransform().InverseTransformPosition(Step.Point+FVector(0,0,Ankle+Floor));
+        const FVector Hip=Component[Thigh[S]].GetLocation();
+        const FVector Joint=Component[Knee[S]].GetLocation();
+        const double Length=FVector::Dist(Hip,Joint)+FVector::Dist(Joint,Component[Foot[S]].GetLocation())-.28/Scale;
+        const double Vertical=FMath::Sqrt(FMath::Max(0.,Length*Length-FVector::DistSquared2D(Hip,Target[S])));
+        Drop=FMath::Max(Drop,Hip.Z-Target[S].Z-Vertical);
+    }
+    if(Drop>0) OffsetBone(Pelvis,-FVector::UpVector*Drop);
+    for(int32 S=0;S<2;++S) {
+        const auto& Step=RegularGait.Feet[S];
+        const double Side=S==0?-1.:1.;
+        const double Turn=FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(double(Yaw),Step.Heading));
+        const FQuat Alignment(FVector::UpVector,Turn-Side*.12);
+        Solve(Thigh[S],Knee[S],Foot[S],Target[S],FQuat(FVector::UpVector,Turn*.45).RotateVector(Forward+Right*(Side*.09)));
+        FTransform Shoe=Component[Foot[S]];
+        Shoe.SetRotation((Alignment*FQuat(Right,Step.Pitch)*RestComponent[Foot[S]].GetRotation()).GetNormalized());
+        Local[Foot[S]]=Shoe.GetRelativeTransform(Component[Parents[Foot[S]]]);
+        if(Local.IsValidIndex(Toe[S])) Local[Toe[S]]=Rest[Toe[S]];
+        Rebuild();
+    }
 }
 
 void ANightShiftHuman::OffsetBone(int32 Bone,FVector Delta) {

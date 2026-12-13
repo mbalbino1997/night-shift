@@ -72,7 +72,7 @@ if (!$BuildOnly) {
         }
     }
     if (!$SkipCustomerAssets) {
-        $RepairStamp=Join-Path $Root 'Saved\customer-materials-v8.txt'
+        $RepairStamp=Join-Path $Root 'Saved\customer-materials-v9.txt'
         if($RegenerateArt -or !(Test-Path $RepairStamp)) {
             try {
                 if(!(Test-Path (Join-Path $Root 'Saved\CustomerSources.json'))) { & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root }
