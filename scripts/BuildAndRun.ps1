@@ -97,7 +97,7 @@ if (!$BuildOnly) {
     if (!$SkipCustomerAssets) {
         $ElegantStamp=Join-Path $Root 'Saved\elegant-v6-ready.txt'
         $ElegantMesh=Join-Path $Root 'Content\GeneratedCustomers\ElegantV6\SK_ElegantV6.uasset'
-        if($RegenerateArt -or !(Test-Path $ElegantStamp) -or !(Test-Path $ElegantMesh) -or !(Test-Path (Join-Path $Root 'Saved\ElegantRaw\elegant-source.bin'))){
+        if($RegenerateArt -or !(Test-Path $ElegantStamp) -or (Get-Content $ElegantStamp -Raw) -ne 'raw-source-6-rig2' -or !(Test-Path $ElegantMesh) -or !(Test-Path (Join-Path $Root 'Saved\ElegantRaw\elegant-source.bin'))){
             try{
                 if(!(Test-Path (Join-Path $Root 'Saved\CustomerSources.json'))){ & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root }
                 & (Join-Path $PSScriptRoot 'PrepareElegantRaw.ps1') -Root $Root
@@ -107,7 +107,8 @@ if (!$BuildOnly) {
                 $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout -Interchange.FeatureFlags.Import.FBX=0'
                 $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
                 if($Proc.ExitCode -ne 0 -or !(Test-Path $ElegantStamp)){throw 'Elegant V6 asset import failed. See Saved\elegant-v6-report.json.'}
-                Write-Host 'Elegant V6 verified atlas mapping.'
+                Remove-Item (Join-Path $Root 'Saved\elegant-motion-v6.txt') -ErrorAction SilentlyContinue
+                Write-Host 'Elegant V6 rig and opaque materials ready.'
             }catch{
                 $Report=Join-Path $Root 'Saved\elegant-v6-report.json'
                 if(Test-Path $Report){Get-Content $Report | Write-Host}

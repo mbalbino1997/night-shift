@@ -69,7 +69,7 @@ bool ANightShiftHuman::InitRawSource() {
     Scale=177.0/(180.6453037*Ratio);
     FloorOffset=-Point(FVector(0,0,-.09261512756)).Z*Scale;
     Body->SetRelativeScale3D(FVector(Scale));
-    const bool bFlipWinding=FVector::DotProduct(FVector::CrossProduct(Axis(FVector::ForwardVector),Axis(FVector::RightVector)),Axis(FVector::UpVector))<0.0;
+    const bool bFlipWinding=FVector::DotProduct(FVector::CrossProduct(Axis(FVector::ForwardVector),Axis(FVector::RightVector)),Axis(FVector::UpVector))>0.0;
     const double HeadError=FVector::Distance(Point(SourceBind[SourceHead]),RestComponent[BoneMap[SourceHead]].GetLocation())*Scale;
     double ErrorSquared=0;int32 Anchors=0;
     for(int32 I=0;I<BoneMap.Num();++I) {
@@ -83,6 +83,7 @@ bool ANightShiftHuman::InitRawSource() {
     SourceDeltas.SetNum(RestComponent.Num());
     for(uint32 I=0;I<NV;++I) {
         auto& V=SourceVertices[I];V.RestPosition=Point(ReadVector());
+        if(V.RestPosition.Z*Scale+FloorOffset<4.0) SoleVertices.Add(I);
         for(int J=0;J<4;++J)V.Morph[J]=Axis(ReadVector())*Ratio;
         uint32 N=0;R<<N;if(N==0||N>16)return false;
         double Sum=0;V.Weights.Reserve(N);
@@ -93,16 +94,19 @@ bool ANightShiftHuman::InitRawSource() {
         }
         if(FMath::Abs(Sum-1.0)>.001)return false;
     }
+    int32 HairCardCorners=0;
     for(uint32 I=0;I<NC;++I) {
         uint32 M=0,V=0;float U=0,T=0;R<<M<<V<<U<<T;
         const FVector N=Axis(ReadVector()).GetSafeNormal();
         if(M>=3||V>=NV||!FMath::IsFinite(U)||!FMath::IsFinite(T)||U<0||U>1||T<0||T>1)return false;
+        if(M==2){++HairCardCorners;continue;}
         auto& S=SourceSections[M];S.CornerVertices.Add(V);S.UVs.Add(FVector2D(U,T));S.RestNormals.Add(N);
     }
     if(R.IsError()||R.Tell()!=R.TotalSize())return false;
-    const int32 Counts[3]={4122*3,2928*3,385*3};
-    const TCHAR* Parts[3]={TEXT("body"),TEXT("head"),TEXT("opacity")};
-    for(int32 M=0;M<3;++M) {
+    if(HairCardCorners!=385*3)return false;
+    const int32 Counts[2]={4122*3,2928*3};
+    const TCHAR* Parts[2]={TEXT("body"),TEXT("head")};
+    for(int32 M=0;M<2;++M) {
         auto& S=SourceSections[M];
         if(S.CornerVertices.Num()!=Counts[M])return false;
         S.Positions.SetNum(Counts[M]);S.Normals.SetNum(Counts[M]);
@@ -118,27 +122,8 @@ bool ANightShiftHuman::InitRawSource() {
     Body->SetVisibility(false,false);Body->SetHiddenInGame(true,false);Body->SetCastShadow(false);
     RawVisual->SetVisibility(true,false);RawVisual->SetHiddenInGame(false,false);RawVisual->SetCastShadow(true);
     bRawSourceReady=true;
-    UE_LOG(LogTemp,Display,TEXT("Elegant E6: raw original mesh active, 7435 triangles, 3 verified source materials"));
+    UE_LOG(LogTemp,Display,TEXT("Elegant E6: 7050 triangles, opaque scalp and body, no alpha hair cards"));
     return true;
-}
-void ANightShiftHuman::FindSourceTips() {
-    for(int32 D=0;D<5;++D) {
-        const int32 I=Digits[1][D][2],P=Digits[1][D][1];
-        if(!RestComponent.IsValidIndex(I)||!RestComponent.IsValidIndex(P))continue;
-        const FVector Origin=RestComponent[I].GetLocation();
-        const FVector Along=(Origin-RestComponent[P].GetLocation()).GetSafeNormal();
-        double Max=-1.e20;
-        TArray<FVector> Candidates;
-        for(const auto& V:SourceVertices) {
-            float Influence=0;
-            for(const auto& W:V.Weights)if(W.Bone==I)Influence+=W.Weight;
-            if(Influence<.5f)continue;
-            Candidates.Add(V.RestPosition);Max=FMath::Max(Max,FVector::DotProduct(V.RestPosition-Origin,Along));
-        }
-        FVector Center=FVector::ZeroVector;int32 Count=0;
-        for(const FVector& V:Candidates)if(FVector::DotProduct(V-Origin,Along)>Max-.5/Scale){Center+=V;++Count;}
-        if(Count>0){SourceTip[D]=RestComponent[I].InverseTransformPosition(Center/Count);bSourceTip[D]=true;}
-    }
 }
 void ANightShiftHuman::UpdateRawSource(bool Create) {
     if(!bRawSourceReady)return;
@@ -153,8 +138,7 @@ void ANightShiftHuman::UpdateRawSource(bool Create) {
     const TArray<FLinearColor> Colors;
     const TArray<FProcMeshTangent> Tangents;
     const TArray<FVector2D> EmptyUV;
-    const TCHAR* Parts[3]={TEXT("body"),TEXT("head"),TEXT("opacity")};
-    for(int32 M=0;M<3;++M) {
+    for(int32 M=0;M<2;++M) {
         auto& S=SourceSections[M];
         for(int32 I=0;I<S.CornerVertices.Num();++I) {
             const int32 V=S.CornerVertices[I]; S.Positions[I]=SourcePosed[V];
@@ -164,8 +148,6 @@ void ANightShiftHuman::UpdateRawSource(bool Create) {
         }
         if(Create) {
             RawVisual->CreateMeshSection_LinearColor(M,S.Positions,S.Indices,S.Normals,S.UVs,EmptyUV,EmptyUV,EmptyUV,Colors,Tangents,false,false);
-            const FString Path=FString::Printf(TEXT("/Game/GeneratedCustomers/ElegantV6/M_Source_%s.M_Source_%s"),Parts[M],Parts[M]);
-            RawVisual->SetMaterial(M,LoadObject<UMaterialInterface>(nullptr,*Path));
         } else RawVisual->UpdateMeshSection_LinearColor(M,S.Positions,S.Normals,S.UVs,EmptyUV,EmptyUV,EmptyUV,Colors,Tangents,false);
     }
 }

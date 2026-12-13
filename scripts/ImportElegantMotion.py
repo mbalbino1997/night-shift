@@ -38,7 +38,7 @@ for row in manifest:
         if anim.get_editor_property("skeleton")!=mesh.get_editor_property("skeleton"):raise RuntimeError("Imported motion uses a different skeleton")
         names=[str(n) for n in api.get_animation_track_names(anim)]
         def body(n):
-            key=n.lower().replace(" ","").replace("_","")
+            key=n.lower().replace(" ","").replace("_","").replace("-","")
             return any(key.endswith(x) for x in ("spine","spine1","spine2","neck","head","pelvis","lclavicle","rclavicle","lupperarm","rupperarm","lforearm","rforearm","lhand","rhand","lthigh","rthigh","lcalf","rcalf","lfoot","rfoot","ltoe0","rtoe0"))
         names=[n for n in names if body(n)]
         if len(names)<14:raise RuntimeError(f"Only {len(names)} matched body tracks")

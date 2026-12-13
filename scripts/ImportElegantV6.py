@@ -19,7 +19,7 @@ def require(value,msg):
     return value
 target=folder+"/SK_ElegantV6"
 mesh=lib.load_asset(target) if lib.does_asset_exist(target) else None
-if not isinstance(mesh,unreal.SkeletalMesh):
+if not isinstance(mesh,unreal.SkeletalMesh) or not mesh.get_editor_property("skeleton"):
     ui=unreal.FbxImportUI()
     for k,v in {"automated_import_should_detect_type":False,"mesh_type_to_import":unreal.FBXImportType.FBXIT_SKELETAL_MESH,"import_as_skeletal":True,"import_mesh":True,"import_materials":False,"import_textures":False,"import_animations":False,"create_physics_asset":False}.items():ui.set_editor_property(k,v)
     ui.skeletal_mesh_import_data.set_editor_property("import_mesh_lo_ds",False)
@@ -34,8 +34,10 @@ if not isinstance(mesh,unreal.SkeletalMesh):
     if mesh.get_path_name().split(".")[0]!=target:
         require(lib.rename_asset(mesh.get_path_name(),target),"Cannot rename original rig")
         mesh=lib.load_asset(target)
+    skeleton=require(mesh.get_editor_property("skeleton"),"FBX import did not produce a skeleton")
+    require(lib.save_loaded_asset(skeleton,False),"Cannot save skeleton")
     require(lib.save_loaded_asset(mesh,False),"Cannot save rig")
-for part in ("body","head","opacity"):
+for part in ("body","head"):
     texname="T_Source_"+part
     task=unreal.AssetImportTask()
     for k,v in {"filename":str(out/(part+".png")),"destination_path":folder,"destination_name":texname,"automated":True,"replace_existing":True,"save":True}.items():task.set_editor_property(k,v)
@@ -51,18 +53,15 @@ for part in ("body","head","opacity"):
     require(mat,"Cannot create source material")
     mel.delete_all_material_expressions(mat)
     mat.set_editor_property("two_sided",True)
-    mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_MASKED if part=="opacity" else unreal.BlendMode.BLEND_OPAQUE)
+    mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_OPAQUE)
     node=mel.create_material_expression(mat,unreal.MaterialExpressionTextureSample,-500,0)
     node.set_editor_property("texture",tex)
     require(mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR),"RGB output missing")
-    if part=="opacity":
-        mat.set_editor_property("opacity_mask_clip_value",.5)
-        require(mel.connect_material_property(node,"A",unreal.MaterialProperty.MP_OPACITY_MASK),"Alpha output missing")
-    for prop,value,y in [(unreal.MaterialProperty.MP_ROUGHNESS,.78 if part!="head" else .62,180),(unreal.MaterialProperty.MP_SPECULAR,.05 if part=="opacity" else .23,300)]:
+    for prop,value,y in [(unreal.MaterialProperty.MP_ROUGHNESS,.78 if part!="head" else .62,180),(unreal.MaterialProperty.MP_SPECULAR,.23,300)]:
         v=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,y)
         v.set_editor_property("r",value)
         require(mel.connect_material_property(v,"",prop),"Scalar output missing")
     mel.recompile_material(mat)
     require(lib.save_loaded_asset(mat,False),"Cannot save original material")
-stamp.write_text("raw-source-6",encoding="utf-8")
+stamp.write_text("raw-source-6-rig2",encoding="utf-8")
 unreal.log("Elegant E6: verified original source mesh/UV/skin/morph data and separate materials: "+json.dumps(report))

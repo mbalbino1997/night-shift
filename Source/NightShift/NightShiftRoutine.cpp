@@ -13,7 +13,10 @@ bool ANightShiftMode::WalkTo(FVector Target,float DT,float Speed) {
     if(Distance<1.5) { CustomerPos=Target; MoveSpeed=0; return true; }
     // Accelerate and brake, rather than snapping to a constant walk speed.
     const float Uneven=Profile==0 && Speed<250.f?1.f+.095f*FMath::Sin(HumanIdleTime*3.1f)+.04f*FMath::Sin(HumanIdleTime*5.2f):1.f;
-    const float Desired=FMath::Min(Speed*Uneven,static_cast<float>(FMath::Sqrt(2.0*260.0*Distance)));
+    CustomerYaw=Offset.Rotation().Yaw;
+    const float Turn=FMath::Abs(FMath::FindDeltaAngleDegrees(VisualYaw,CustomerYaw));
+    const float Facing=1.f-FMath::SmoothStep(20.f,85.f,Turn);
+    const float Desired=FMath::Min(Speed*Uneven*Facing,static_cast<float>(FMath::Sqrt(2.0*250.0*Distance)));
     MoveSpeed=FMath::FInterpConstantTo(MoveSpeed,Desired,DT,250.f);
     const double Step=FMath::Min(Distance,static_cast<double>(MoveSpeed)*DT);
     if(Step>=Distance-1.0) { SetCustomerPosition(Target); MoveSpeed=0; return true; }
@@ -91,14 +94,16 @@ void ANightShiftMode::TickRoutine(float DT) {
         const FVector Stops[]={FVector(-535,45,0),FVector(-535,275,0),FVector(222,275,0),FVector(222,35,0),FVector(-175,35,0)};
         if(RoutineStep<5){if(WalkAislesTo(Stops[RoutineStep],DT,102.f))Advance();return;}
         if(RoutineStep==5) {
-            CustomerYaw=0; RoutineTime+=DT;
+            CustomerYaw=0;
+            if(FMath::Abs(FMath::FindDeltaAngleDegrees(VisualYaw,CustomerYaw))>12.f) return;
+            RoutineTime+=DT;
             const float T=RoutineTime;
             const float Raise=FMath::SmoothStep(.25f,1.25f,T)*(1.f-FMath::SmoothStep(5.3f,6.3f,T));
-            bPhoneVisible=T>.35f && T<6.12f;
-            bReaching=true; ActiveHand=1;
-            RightHandTarget=CustomerPos+Rot(CustomerYaw,FMath::Lerp(FVector(6,23,92),FVector(31,15,128),Raise));
+            bPhoneVisible=T>.30f && T<6.22f;
+            bReaching=T<6.25f; ActiveHand=1;
+            RightHandTarget=CustomerPos+Rot(VisualYaw,FMath::Lerp(FVector(18,18,98),FVector(39,9,134),Raise));
             // One-handed use: left arm remains relaxed. Right thumb scrolls.
-            bLookAtTarget=true; GazeTarget=RightHandTarget+FVector(0,0,4);
+            bLookAtTarget=Raise>.22f; GazeTarget=RightHandTarget;
             Status=TEXT("The customer is checking his phone.");
             if(T>=6.4f){bPhoneVisible=false;bReaching=false;Advance();}
             return;

@@ -16,7 +16,7 @@ $Manifest=@()
 foreach($W in $Wanted){
     $Pick=$null
     foreach($N in $W.names){
-        $Pick=$Tree | Where-Object {[IO.Path]::GetFileNameWithoutExtension($_) -eq $N -and $_ -match '\.fbx$'} | Select-Object -First 1
+        $Pick=$Tree | Where-Object {[IO.Path]::GetFileName($_) -match ('^'+[regex]::Escape($N)+'(\.max)?\.fbx$')} | Select-Object -First 1
         if($Pick){break}
     }
     if(!$Pick){Write-Warning "Missing motion $($W.profile) $($W.kind)";continue}

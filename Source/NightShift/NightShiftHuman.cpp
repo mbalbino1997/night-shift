@@ -7,6 +7,12 @@
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 
+namespace {
+const FVector PhoneOffset(4.4425,3.9145,3.4208);
+const FQuat PhoneMount=FRotationMatrix::MakeFromZY(FVector::RightVector,-FVector::UpVector).ToQuat()*
+    FQuat::MakeFromRotationVector(FVector(-.2892,.3341,-.4845));
+}
+
 ANightShiftHuman::ANightShiftHuman() {
     Body=CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("HumanBody"));
     SetRootComponent(Body);
@@ -43,7 +49,7 @@ bool ANightShiftHuman::Init(int32 Profile) {
     }
     if(!Model && Profile==2) { UE_LOG(LogTemp,Error,TEXT("Elegant V6 missing: build setup must complete before play")); return false; }
     if(!Model) Model=LoadObject<USkeletalMesh>(nullptr,*Path);
-    if(!Model) return false;
+    if(!Model || !Model->GetSkeleton()) return false;
     const auto& Ref=Model->GetRefSkeleton();
     Rest=Ref.GetRefBonePose();
     if(Rest.IsEmpty()) return false;
@@ -170,7 +176,6 @@ bool ANightShiftHuman::Init(int32 Profile) {
     Body->SetRelativeScale3D(FVector(Scale));
     if(Profile==2) {
         if(!InitRawSource()) return false;
-        FindSourceTips();
         CalibratePhoneContact();
         UpdateRawSource(true);
     }
@@ -260,40 +265,50 @@ FVector ANightShiftHuman::PalmWorld(int32 Side) const {
 }
 void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill) {
     if(!Model || Body->BoneSpaceTransforms.Num()!=Rest.Num()) return;
-    const double Bob=FMath::Abs(FMath::Sin(Cycle))*(Running?3.5:Profile==2?.85:Profile==3?1.2:2.1)*Gait;
-    ReachBlend=FMath::FInterpTo(ReachBlend,Reaching?1.f:0.f,DeltaTime,7.f);
-    SetActorLocationAndRotation(Ground+FVector(0,0,FloorOffset+Bob),FRotator(0,Yaw-ForwardYaw,0));
-    Local=Rest;
     const bool NativeWalk=WalkClip.Ready();
+    const double Bob=FMath::Square(FMath::Sin(Cycle))*(Running?3.5:NativeWalk?0.0:Profile==3?1.2:2.1)*Gait;
+    ReachBlend=FMath::FInterpTo(ReachBlend,Reaching?1.f:0.f,DeltaTime,7.f);
+    Local=Rest;
     const bool NativeIdle=IdleClip.Ready();
     const bool Elegant=Profile==2;
     if(NativeIdle) SampleMotion(IdleClip,FMath::Fmod(static_cast<double>(IdleTime)*.15,1.0),1.0);
     if(NativeWalk) SampleMotion(WalkClip,Cycle/(2.0*PI),Gait);
-    if(NativeWalk && Profile==3 && Gait>.02f) {
-        // Keep the natural captured stride, with a modest asymmetric hip/leg accent.
-        const int32 I=Thigh[1];
-        Local[I].SetRotation(FQuat::Slerp(Local[I].GetRotation(),Rest[I].GetRotation(),.12*Gait).GetNormalized());
-    }
     Rebuild();
     const bool Use[2]={UseLeft,UseRight};
     const FVector Targets[2]={LeftTarget,RightTarget};
     auto Cm=[this](double V){return V/Scale;};
-    const FVector Target=GetActorTransform().InverseTransformPosition(UseRight?RightTarget:LeftTarget);
     const double Stride=Running?135.0:Profile==3?74.0:Profile==0?122.0:110.0;
     const double BaseStance=Running?.46:Profile==3?.68:.60;
     // Transfer weight, rotate chest and tilt the upper body before solving arms.
     if(Pelvis!=INDEX_NONE) {
         FTransform Hip=Component[Pelvis];
-        const double Sway=(Profile==3?2.0:Profile==0?1.8:.65)*FMath::Sin(Cycle)*Gait;
-        const double Limp=Profile==3?-.9*FMath::Max(0.0,FMath::Sin(Cycle))*Gait:0.0;
+        const double Sway=NativeWalk?1.15*FMath::Sin(Cycle-.95)*Gait:-1.45*FMath::Sin(Cycle)*Gait;
+        const double Limp=!NativeWalk && Profile==3?-.9*FMath::Max(0.0,FMath::Sin(Cycle))*Gait:0.0;
         Hip.AddToTranslation(Right*Cm(Sway)+FVector(0,0,Cm(-.4-1.6*ReachBlend+Limp)));
         Local[Pelvis]=Parents[Pelvis]==INDEX_NONE?Hip:Hip.GetRelativeTransform(Component[Parents[Pelvis]]);
         Rebuild();
     }
+    double GroundOffset=FloorOffset+Bob;
+    if(NativeWalk && !Running && !SoleVertices.IsEmpty()) {
+        double Lowest=TNumericLimits<double>::Max();
+        for(int32 Index:SoleVertices) {
+            const auto& Vertex=SourceVertices[Index];
+            double Height=0;
+            for(const auto& Influence:Vertex.Weights) {
+                const int32 Bone=Influence.Bone;
+                const FVector Point=RestComponent[Bone].InverseTransformPosition(Vertex.RestPosition);
+                Height+=Component[Bone].TransformPosition(Point).Z*Influence.Weight;
+            }
+            Lowest=FMath::Min(Lowest,Height);
+        }
+        GroundOffset+=FMath::Clamp(-Lowest*Scale-FloorOffset,-7.0,7.0);
+    }
+    SetActorLocationAndRotation(Ground+FVector(0,0,GroundOffset),FRotator(0,Yaw-ForwardYaw,0));
     if(Spine!=INDEX_NONE) {
-        double Lean=(Running?.17:Profile==3?.10:Profile==0?.095:.0)+(Profile==2?.012:.035)*FMath::Sin(Cycle)*Gait+.007*FMath::Sin(IdleTime*1.7);
-        double Twist=(Profile==2?.045:Profile==3?.055:.10)*FMath::Sin(Cycle)*Gait;
+        double Lean=(Running?.17:Profile==3?.10:Profile==0?.095:.0)+.007*FMath::Sin(IdleTime*1.7);
+        double Twist=NativeWalk?0.0:(Profile==2?.045:Profile==3?.055:.10)*FMath::Sin(Cycle)*Gait;
         if(ReachBlend>.01f && (UseLeft || UseRight)) {
+            const FVector Target=GetActorTransform().InverseTransformPosition(UseRight?RightTarget:LeftTarget);
             const FVector Offset=Target-Component[Spine].GetLocation();
             Lean=FMath::Lerp(Lean,FMath::Clamp(FVector::DotProduct(Offset,Forward)*Scale/240.0,.025,CheckingPhone?.06:.17),static_cast<double>(ReachBlend));
             Twist=FMath::Lerp(Twist,FMath::Clamp(FVector::DotProduct(Offset,Right)*Scale/300.0,-.10,.10),static_cast<double>(ReachBlend));
@@ -312,7 +327,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         const double Swing=FMath::Clamp((Phase-Stance)/(1.0-Stance),0.0,1.0);
         const double StepLength=Stride*(Profile==3 && S==1?.72:1.0);
         const double Travel=Phase<Stance?StepLength*(Stance*.5-Phase):StepLength*Stance*(FMath::SmoothStep(0.0,1.0,Swing)-.5);
-        const double Step=FMath::Sin(Cycle+S*PI)*Gait;
+        const double Step=FMath::Clamp(Travel/(StepLength*Stance*.5),-1.0,1.0)*Gait;
         double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==3?(S==1?2.3:4.5):Profile==2?5.0:8.0)*Gait;
         if(WaitingAtTill && Profile==0 && S==1) Lift+=FMath::Max(0.0,FMath::Sin(IdleTime*8.0))*1.6;
         const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Travel*Gait)+FVector(0,0,Cm(Lift-Bob));
@@ -340,32 +355,37 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         // limb lengths. Avoid crossing the sternum or hyperextending elbows.
         HandBlend[S]=FMath::FInterpTo(HandBlend[S],Use[S]?1.f:0.f,DeltaTime,10.f);
         const bool TransversePhone=Elegant && CheckingPhone && S==1;
-        const FVector PhoneNormal=(-Forward*.88+FVector::UpVector*.48).GetSafeNormal();
-        const FVector PhoneUp=(FVector::UpVector*.88+Forward*.48).GetSafeNormal();
-        const FVector PhoneFinger=FVector::CrossProduct(-PhoneNormal,PhoneUp).GetSafeNormal();
+        const FVector ScreenBack=(Forward*.82+Right*.16-FVector::UpVector*.55).GetSafeNormal();
+        const FQuat ReadingGrip=FRotationMatrix::MakeFromYZ(ScreenBack,FVector::UpVector).ToQuat()*PhoneMount.Inverse();
+        const FVector PhoneFinger=ReadingGrip.GetAxisX();
         if(Use[S]) {
-            const FVector FingerDir=TransversePhone?PhoneFinger:(CheckingPhone && S==1)?(FVector::UpVector*.45+Forward*.89).GetSafeNormal():(-FVector::UpVector*.8+Forward*.6).GetSafeNormal();
-            FVector Wanted=GetActorTransform().InverseTransformPosition(Targets[S])-FingerDir*Cm(TransversePhone?5.2:3.0);
+            FVector Wanted=GetActorTransform().InverseTransformPosition(Targets[S]);
+            if(TransversePhone) {
+                const double PalmLength=FVector::Distance(PalmWorld(S),WristWorld(S));
+                Wanted-=ReadingGrip.RotateVector(PhoneOffset+FVector(PalmLength,0,0))/Scale;
+            } else Wanted-=(-FVector::UpVector*.8+Forward*.6)*Cm(3.0);
             const FVector Chest=Spine!=INDEX_NONE?Component[Spine].GetLocation():Shoulder-Right*Cm(Side*17);
             const double Lateral=FVector::DotProduct(Wanted-Chest,Right)*Side;
             if(Lateral<Cm(8.0)) Wanted+=Right*Side*(Cm(8.0)-Lateral);
             const double Ahead=FVector::DotProduct(Wanted-Shoulder,Forward);
             if(Ahead<Cm(-7)) Wanted+=Forward*(Cm(-7)-Ahead);
-            if(HandBlend[S]<.1f || HandGoal[S].IsNearlyZero()) HandGoal[S]=Wrist;
+            if(HandBlend[S]<.1f || HandGoal[S].IsNearlyZero()) HandGoal[S]=Component[Hand[S]].GetLocation();
             HandGoal[S]=FMath::VInterpTo(HandGoal[S],Wanted,DeltaTime,18.f);
         }
         if(NativeWalk||NativeIdle) Wrist=Component[Hand[S]].GetLocation();
         Wrist=FMath::Lerp(Wrist,HandGoal[S],static_cast<double>(HandBlend[S]));
-        const FVector Pole=TransversePhone?(Right*.80-FVector::UpVector*.65+Forward*.20):CheckingPhone&&Use[S]?(-Forward*.36-FVector::UpVector*.94+Right*Side*.10):(-Forward*.92+Right*Side*.13-FVector::UpVector*.15);
+        const FVector Pole=TransversePhone?(Right*.26-FVector::UpVector-Forward*.25):(-Forward*.92+Right*Side*.13-FVector::UpVector*.15);
         Solve(Arm[S],Elbow[S],Hand[S],Wrist,Pole);
-        const FVector FingerDir=TransversePhone?PhoneFinger:Use[S]&&CheckingPhone?(FVector::UpVector*.45+Forward*.89).GetSafeNormal():
-            (-FVector::UpVector*.92+Forward*(Use[S]?.35:.08)).GetSafeNormal();
-        const FVector Normal=TransversePhone?PhoneNormal:Use[S]&&CheckingPhone?(-Forward*.45+FVector::UpVector*.89).GetSafeNormal():-Right*Side;
+        const FVector FingerDir=TransversePhone?PhoneFinger:(-FVector::UpVector*.92+Forward*(Use[S]?.35:.08)).GetSafeNormal();
+        const FVector Normal=TransversePhone?ReadingGrip.GetAxisZ():-Right*Side;
         // A prop pose must not twist the wrist independently of the forearm.
-        OrientHand(S,FingerDir,Normal,(Elegant && CheckingPhone && S==1)?1.0:Use[S]?.92:.80);
+        OrientHand(S,FingerDir,Normal,TransversePhone?HandBlend[S]:Use[S]?.92:.80);
+        if(TransversePhone) {
+            PosePhoneGrip(FMath::SmoothStep(0.f,.90f,HandBlend[S]),IdleTime);
+            continue;
+        }
         if(Elegant && Use[S]) {
-            if(CheckingPhone && S==1) PosePhoneGrip(HandBlend[S],IdleTime);
-            else CurlBusinessHand(S,false,HandBlend[S],IdleTime);
+            CurlBusinessHand(S,false,HandBlend[S],IdleTime);
             continue;
         }
         // Only articulate recognized finger chains; small local curl, with
@@ -395,9 +415,10 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         double Look=Profile==0?.28*FMath::Sin(IdleTime*1.25)+.09*FMath::Sin(IdleTime*2.7):Profile==3?.07*FMath::Sin(IdleTime*.65):.025*FMath::Sin(IdleTime*.5);
         double Tilt=Reaching?.11:Profile==2?.075:0.0;
         if(LookAt) {
-            const FVector D=(GetActorTransform().InverseTransformPosition(LookTarget)-Component[Head].GetLocation()).GetSafeNormal();
+            const FVector Focus=CheckingPhone?PhoneFrame().GetLocation():LookTarget;
+            const FVector D=(GetActorTransform().InverseTransformPosition(Focus)-Component[Head].GetLocation()).GetSafeNormal();
             Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),Profile==2?-.32:-.85,Profile==2?.32:.85);
-            Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),Profile==2?-.20:-.65,Profile==2?.34:.65);
+            Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),Profile==2?-.20:-.65,CheckingPhone?.46:Profile==2?.34:.65);
         }
         SmoothedLook=FMath::FInterpTo(SmoothedLook,static_cast<float>(Look),DeltaTime,5.f);
         SmoothedTilt=FMath::FInterpTo(SmoothedTilt,static_cast<float>(Tilt),DeltaTime,5.f);
@@ -469,7 +490,8 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
         if(Component.IsValidIndex(Eye[S])) {
             FTransform E=Component[Eye[S]];
             const double Dart=Profile==0?.045*FMath::Sin(Time*2.3):.015*FMath::Sin(Time*1.1);
-            const FQuat Q(Up,Dart);
+            const double ReadPitch=CheckingPhone?FMath::Clamp((SmoothedTilt-.10f)*.7f,0.f,.24f):0.0;
+            const FQuat Q=FQuat(HeadDelta.RotateVector(Right),ReadPitch)*FQuat(Up,Dart);
             E.SetRotation((Q*E.GetRotation()).GetNormalized());
             Local[Eye[S]]=Parents[Eye[S]]==INDEX_NONE?E:E.GetRelativeTransform(Component[Parents[Eye[S]]]);
             Rebuild();
@@ -600,12 +622,8 @@ FTransform ANightShiftHuman::PhoneFrame() const {
     const FTransform Grip=GripFrame(1);
     const FVector Long=Grip.GetUnitAxis(EAxis::X);
     const FVector Normal=Grip.GetUnitAxis(EAxis::Z);
-    const FVector Across=Grip.GetUnitAxis(EAxis::Y);
-    // Verified against the original Business_Male_01 vertices and joints:
-    // portrait length follows the knuckles, width follows the finger chain.
     if(CustomerProfile==2) {
-        const FVector Center=Grip.GetLocation()-Across*1.0+Normal*1.9;
-        return FTransform(FRotationMatrix::MakeFromZY(Across,-Normal).ToQuat(),Center);
+        return FTransform(Grip.GetRotation()*PhoneMount,Grip.TransformPosition(PhoneOffset));
     }
     const FVector Center=Grip.GetLocation()+Normal*1.35+Long*1.8;
     return FTransform(FRotationMatrix::MakeFromZY(Long,-Normal).ToQuat(),Center);
@@ -625,7 +643,7 @@ void ANightShiftHuman::CalibrateDigits() {
         int32 Child=INDEX_NONE;
         for(int32 K=I+1;K<Parents.Num();++K) if(Parents[K]==I){Child=K;break;}
         FVector Along;
-        if(RestComponent.IsValidIndex(Child)) Along=RestComponent[Child].GetLocation()-RestComponent[I].GetLocation();
+        if(J<2 && RestComponent.IsValidIndex(Child)) Along=RestComponent[Child].GetLocation()-RestComponent[I].GetLocation();
         else if(Parents[I]!=INDEX_NONE) Along=RestComponent[I].GetLocation()-RestComponent[Parents[I]].GetLocation();
         Along=Along.GetSafeNormal();
         const FVector Palm=RestComponent[Hand[S]].GetRotation().RotateVector(RestPalmNormal[S]);
@@ -639,84 +657,29 @@ void ANightShiftHuman::CalibrateDigits() {
     }
 }
 
-FVector ANightShiftHuman::DigitTipWorld(int32 D) const {
-    const int32 I=Digits[1][D][2];
-    if(!Component.IsValidIndex(I)) return GetActorLocation();
-    if(bRawSourceReady && D>=0 && D<5 && bSourceTip[D]) return GetActorTransform().TransformPosition(Component[I].TransformPosition(SourceTip[D]));
-    for(int32 J=I+1;J<Parents.Num();++J)
-        if(Parents[J]==I) return GetActorTransform().TransformPosition(Component[J].GetLocation());
-    const int32 P=Digits[1][D][1];
-    if(!Component.IsValidIndex(P)) return GetActorTransform().TransformPosition(Component[I].GetLocation());
-    // Distal phalanx has no end marker on some Biped meshes.
-    const FVector Prev=RestComponent[I].GetLocation()-RestComponent[P].GetLocation();
-    const FVector LocalDir=RestComponent[I].GetRotation().UnrotateVector(Prev*.65);
-    return GetActorTransform().TransformPosition(Component[I].TransformPosition(LocalDir));
-}
 void ANightShiftHuman::CalibratePhoneContact() {
-    bPhoneContactReady=false;
-    for(int32 D=0;D<5;++D)for(int32 J=0;J<3;++J)
-        if(!Rest.IsValidIndex(Digits[1][D][J])||DigitFlexAxis[1][D][J].IsNearlyZero()) {
-            UE_LOG(LogTemp,Warning,TEXT("Elegant E5: phone contact solver unavailable, missing digit %d joint %d"),D,J);return;
+    const double Angles[5][4]={
+        {.5767,-.3500,-.3000,-.3135},
+        {.5116, .1399, .4532,-.2079},
+        {.2990, .7784, .4897, .0318},
+        {.3072, .7116, .5163, .1499},
+        {.3616,1.2383, .5884,-.0932}
+    };
+    const FQuat Wrist=RestComponent[Hand[1]].GetRotation();
+    const FVector Palm=Wrist.RotateVector(RestPalmNormal[1]);
+    const FVector Along=Wrist.RotateVector(RestFingerAxis[1]);
+    for(int32 Digit=0;Digit<5;++Digit) for(int32 Joint=0;Joint<3;++Joint) {
+        const int32 Bone=Digits[1][Digit][Joint];
+        if(!Rest.IsValidIndex(Bone)||DigitFlexAxis[1][Digit][Joint].IsNearlyZero()) return;
+        FQuat Turn(DigitFlexAxis[1][Digit][Joint],Angles[Digit][Joint]);
+        if(Joint==0) {
+            const FQuat Basis=RestComponent[Bone].GetRotation();
+            Turn=FQuat(Basis.UnrotateVector(Palm),Angles[Digit][3])*Turn;
+            if(Digit==0) Turn=FQuat(Basis.UnrotateVector(Along),-.0451)*Turn;
         }
-    Local=Rest; Rebuild();
-    const FTransform Phone=PhoneFrame();
-    const double Initial[5][3]={{.35,.35,.20},{.45,.65,.30},{.45,.65,.30},{.45,.65,.30},{.45,.65,.30}};
-    double ErrorSum=0;
-    for(int32 D=0;D<5;++D) {
-        const int32 Base=Digits[1][D][0];
-        const double BaseZ=Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Base].GetLocation())).Z;
-        const double Height=FMath::Clamp(BaseZ-(D==0?.8:0.0),-5.3,5.3);
-        // Opposed edges, at each finger's own height, on the screen side.
-        const FVector Target(D==0?-2.25:3.20,D==0?-.63:-.48,Height);
-        double A[4]={Initial[D][0],Initial[D][1],Initial[D][2],0.0};
-        const FVector Palm=RestComponent[Hand[1]].GetRotation().RotateVector(RestPalmNormal[1]);
-        const FVector SpreadAxis=RestComponent[Base].GetRotation().UnrotateVector(Palm);
-        auto Apply=[&](){
-            for(int32 J=0;J<3;++J) {
-                const int32 I=Digits[1][D][J];
-                FQuat Q=FQuat(DigitFlexAxis[1][D][J],A[J]);
-                if(J==0) Q=FQuat(SpreadAxis,A[3])*Q;
-                Local[I].SetRotation((Rest[I].GetRotation()*Q).GetNormalized());
-            }
-            Rebuild();
-        };
-        auto Score=[&](){
-            Apply();
-            const FVector Tip=Phone.InverseTransformPosition(DigitTipWorld(D));
-            double Cost=FVector::DistSquared(Tip,Target);
-            // Penalize joints or segment centers buried inside the phone.
-            FVector P=Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Base].GetLocation()));
-            for(int32 J=1;J<=3;++J) {
-                const FVector Q=J==3?Tip:Phone.InverseTransformPosition(GetActorTransform().TransformPosition(Component[Digits[1][D][J]].GetLocation()));
-                for(double T:{.25,.5,.75,1.0}) {
-                    const FVector X=FMath::Lerp(P,Q,T);
-                    const double Pen=FMath::Min3(3.35-FMath::Abs(X.X),.65-FMath::Abs(X.Y),6.4-FMath::Abs(X.Z));
-                    if(Pen>0)Cost+=80.0*Pen*Pen;
-                }
-                P=Q;
-            }
-            return Cost+.25*A[3]*A[3];
-        };
-        double Best=Score();
-        for(double Step:{.40,.20,.10,.045}) for(int32 Iter=0;Iter<3;++Iter) {
-            for(int32 J=0;J<4;++J) {
-                const double Old=A[J];
-                double Choice=Old;
-                for(double Sign:{-1.0,1.0}) {
-                    A[J]=FMath::Clamp(Old+Sign*Step,J==3?-.40:-.15,J==3?.40:J==0?1.45:1.75);
-                    const double Cost=Score();
-                    if(Cost<Best){Best=Cost;Choice=A[J];}
-                }
-                A[J]=Choice;
-            }
-        }
-        Apply();
-        ErrorSum+=FVector::Dist(Phone.InverseTransformPosition(DigitTipWorld(D)),Target);
-        for(int32 J=0;J<3;++J) PhoneJointPose[D][J]=Local[Digits[1][D][J]].GetRotation();
+        PhoneJointPose[Digit][Joint]=(Rest[Bone].GetRotation()*Turn).GetNormalized();
     }
-    Local=Rest;Rebuild();
     bPhoneContactReady=true;
-    UE_LOG(LogTemp,Display,TEXT("Elegant E6: calibrated 5 phone contacts, mean skin-tip target error %.2f cm"),ErrorSum/5.0);
 }
 void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {
     const double Flex[5][3]={{.46,.42,.23},{.72,.92,.44},{.84,1.02,.52},{.91,1.08,.57},{.97,1.12,.60}};
@@ -724,7 +687,7 @@ void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {
         const int32 I=Digits[1][D][J];
         const FVector Axis=DigitFlexAxis[1][D][J];
         if(!Local.IsValidIndex(I)||Axis.IsNearlyZero())continue;
-        const double Motion=D==0&&J==1?.035*FMath::Sin(Time*5.2):0.0;
+        const double Motion=D==0&&J==1?.018*FMath::Sin(Time*4.2):0.0;
         FQuat Closed=bPhoneContactReady?PhoneJointPose[D][J]:(Rest[I].GetRotation()*FQuat(Axis,Flex[D][J])).GetNormalized();
         Closed=(Closed*FQuat(Axis,Motion)).GetNormalized();
         Local[I].SetRotation(FQuat::Slerp(Rest[I].GetRotation(),Closed,Weight).GetNormalized());

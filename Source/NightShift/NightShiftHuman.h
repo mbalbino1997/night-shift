@@ -45,16 +45,14 @@ private:
     struct FSourceVertex { FVector RestPosition; FVector Morph[4]; TArray<FSourceInfluence> Weights; };
     struct FSourceSection { TArray<int32> CornerVertices; TArray<FVector> RestNormals, Positions, Normals; TArray<FVector2D> UVs; TArray<int32> Indices; };
     TArray<FSourceVertex> SourceVertices;
-    FSourceSection SourceSections[3];
+    FSourceSection SourceSections[2];
+    TArray<int32> SoleVertices;
     TArray<FVector> SourcePosed;
     TArray<FTransform> SourceDeltas;
-    FVector SourceTip[5];
-    bool bSourceTip[5]={false,false,false,false,false};
     bool bRawSourceReady=false;
     float RawBlink=0.f,RawSmile=0.f;
     bool InitRawSource();
     void UpdateRawSource(bool Create=false);
-    void FindSourceTips();
     int32 CustomerProfile=0;
     float LastFaceTime=0.f, BlinkAge=-1.f;
     int32 Neck=INDEX_NONE;
@@ -66,7 +64,6 @@ private:
     void CalibratePhoneContact();
     FQuat PhoneJointPose[5][3];
     bool bPhoneContactReady=false;
-    FVector DigitTipWorld(int32 Digit) const;
     struct FMotionClip { int32 Frames=0; TArray<int32> Bones; TArray<FQuat> Rotations; bool Ready() const { return Frames>1 && Bones.Num()>0 && Rotations.Num()==Frames*Bones.Num(); } };
     FMotionClip WalkClip, IdleClip;
     bool LoadMotion(int32 Profile,const TCHAR* Kind,FMotionClip& Out);
