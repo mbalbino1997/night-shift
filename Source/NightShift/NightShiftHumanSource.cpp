@@ -19,7 +19,7 @@ bool ANightShiftHuman::InitRawSource() {
     if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectSavedDir()/TEXT("ElegantRaw/elegant-source.bin")))) return false;
     FMemoryReader R(Bytes);
     ANSICHAR Magic[8]; R.Serialize(Magic,8);
-    if(FMemory::Memcmp(Magic,"NSRAW007",8)!=0) return false;
+    if(FMemory::Memcmp(Magic,"NSRAW008",8)!=0) return false;
     uint32 NV=0,NB=0,NC=0; R<<NV<<NB<<NC;
     if(NV!=3925||NB!=80||NC!=22305) return false;
     auto ReadVector=[&]() {float X=0,Y=0,Z=0;R<<X<<Y<<Z;return FVector(X,Y,Z);};
@@ -84,7 +84,7 @@ bool ANightShiftHuman::InitRawSource() {
     for(uint32 I=0;I<NV;++I) {
         auto& V=SourceVertices[I];V.RestPosition=Point(ReadVector());
         if(V.RestPosition.Z*Scale+FloorOffset<4.0) SoleVertices.Add(I);
-        for(int J=0;J<5;++J)V.Morph[J]=Axis(ReadVector())*Ratio;
+        for(auto& Delta:V.Morph) Delta=Axis(ReadVector())*Ratio;
         uint32 N=0;R<<N;if(N==0||N>16)return false;
         double Sum=0;V.Weights.Reserve(N);
         for(uint32 J=0;J<N;++J) {
@@ -130,7 +130,10 @@ void ANightShiftHuman::UpdateRawSource(bool Create) {
     for(int32 B=0;B<SourceDeltas.Num();++B)SourceDeltas[B]=RestComponent[B].Inverse()*Component[B];
     for(int32 I=0;I<SourceVertices.Num();++I) {
         const auto& V=SourceVertices[I];
-        const FVector RestP=V.RestPosition+(V.Morph[0]+V.Morph[1])*RawBlink+(V.Morph[2]+V.Morph[3])*RawSmile+V.Morph[4]*(Speaking*.32f);
+        const FVector RestP=V.RestPosition+(V.Morph[0]+V.Morph[1])*RawBlink+
+            (V.Morph[2]+V.Morph[3])*RawSmile+V.Morph[4]*(Speaking*.32f)+
+            (V.Morph[5]+V.Morph[6])*.5*Concentration+V.Morph[7]*Surprise+
+            (V.Morph[8]*.65+V.Morph[9]*.35)*Lips;
         FVector P=FVector::ZeroVector;
         for(const auto& W:V.Weights)P+=SourceDeltas[W.Bone].TransformPosition(RestP)*W.Weight;
         SourcePosed[I]=P;

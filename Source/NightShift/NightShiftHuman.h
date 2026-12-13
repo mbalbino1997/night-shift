@@ -15,6 +15,12 @@ class NIGHTSHIFT_API ANightShiftHuman : public AActor {
 public:
     ANightShiftHuman();
     bool Init(int32 Profile);
+    void SetGrasp(float Reach,float Bend,int32 Side,float Grip) {
+        Extension=Reach;
+        Crouch=Bend;
+        GripSide=Side;
+        GripAmount=Grip;
+    }
     void SetExpression(float Amplitude,float Wait,float Emphasis) {
         Speaking=Amplitude;
         TillTime=Wait;
@@ -30,6 +36,8 @@ public:
     void SetBlinkSuppressed(bool bSuppress) { bBlinkSuppressed=bSuppress; }
     void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill);
 private:
+    float Extension=0,Crouch=0,GripAmount=0;
+    int32 GripSide=INDEX_NONE;
     float Speaking=0, TillTime=0, Stress=0;
     int32 Jaw=INDEX_NONE, LowerLip=INDEX_NONE, UpperLip=INDEX_NONE;
     float SmoothedLook=0.f, SmoothedTilt=0.f;
@@ -51,7 +59,7 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Glasses;
     void FitGlasses();
     struct FSourceInfluence { int32 Bone; float Weight; };
-    struct FSourceVertex { FVector RestPosition; FVector Morph[5]; TArray<FSourceInfluence> Weights; };
+    struct FSourceVertex { FVector RestPosition; FVector Morph[10]; TArray<FSourceInfluence> Weights; };
     struct FSourceSection { TArray<int32> CornerVertices; TArray<FVector> RestNormals, Positions, Normals; TArray<FVector2D> UVs; TArray<int32> Indices; };
     TArray<FSourceVertex> SourceVertices;
     FSourceSection SourceSections[2];
@@ -59,13 +67,12 @@ private:
     TArray<FVector> SourcePosed;
     TArray<FTransform> SourceDeltas;
     bool bRawSourceReady=false;
-    float RawBlink=0.f,RawSmile=0.f;
+    float RawBlink=0.f,RawSmile=0.f, Concentration=0.f, Surprise=0.f, Lips=0.f;
     bool InitRawSource();
     void UpdateRawSource(bool Create=false);
     int32 CustomerProfile=0;
     float LastFaceTime=0.f, BlinkAge=-1.f;
     int32 Neck=INDEX_NONE;
-    void CurlBusinessHand(int32 Side,bool Phone,float Weight,float Time);
     int32 Digits[2][5][3];
     FVector DigitFlexAxis[2][5][3];
     void CalibrateDigits();

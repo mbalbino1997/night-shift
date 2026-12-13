@@ -205,7 +205,7 @@ void ANightShiftMode::BuildStore() {
     // Gondola shelves: cream shelving, price strips, recognizable original brand names.
     // Real product proportions and original wraparound printed textures.
     const int ShelfTypes[2][4][7]={
-        {{0,0,1,1,2,3,24},{4,4,5,5,6,11,11},{7,7,8,8,9,9,10},{0,1,2,3,4,5,24}},
+        {{0,0,1,1,2,3,24},{4,4,5,5,6,11,24},{7,7,8,8,9,9,10},{0,1,2,3,4,5,11}},
         {{6,6,7,7,8,9,10},{4,5,11,11,10,10,6},{0,1,2,3,8,9,24},{7,7,4,5,3,2,24}}
     };
     auto Label=[&](FVector Position,int Side,int Type) {
@@ -269,14 +269,15 @@ void ANightShiftMode::BuildStore() {
         for(int L=0;L<4;++L) {
             const int Z=29+L*44;
             B(FVector(X,-445,Z),FVector(1.55,.76,.035),White);
-            const int ColdTypes[6][4]={{12,13,14,25},{15,15,26,26},{16,16,17,17},{18,18,19,19},{20,21,23,19},{22,22,27,17}};
+            const int ColdTypes[6][4]={{12,13,14,25},{15,15,26,26},{16,16,17,17},{18,18,19,19},{20,21,23,19},{27,22,22,17}};
             const int Type=ColdTypes[I][L];
             B(FVector(X,-405,Z),FVector(1.54,.02,.068),Steel,false);
             Label(FVector(X,-403,Z),1,Type);
             const int Count=(Type==21?6:Type==20||Type==16||Type==18?8:12);
             const double Gap=140.0/Count;
             for(int J=0;J<Count;++J) {
-                const FVector Base(X-70+Gap*(J+.5),-423,Z+2);
+                const bool Selected=J==Count/2;
+                const FVector Base(X-70+Gap*(J+.5),Selected?-414:-423,Z+2);
                 AddStock(Type,Base,90.f,FVector(Base.X,-360,0),J==Count/2 && L>=0);
             }
         }
@@ -342,8 +343,8 @@ void ANightShiftMode::BuildStore() {
         }
     for(int Fridge=-560;Fridge<420;Fridge+=180)
         Fill(FVector(Fridge,-363,90),260,168);
-    SecurityCamera=GetWorld()->SpawnActor<ACameraActor>(FVector(690,-340,282),FRotator(-14,174,0));
-    if(SecurityCamera) SecurityCamera->GetCameraComponent()->SetFieldOfView(94);
+    InstallCameras();
+    BuildTelevision();
 }
 void ANightShiftMode::UpdateClock() {
     if(DisplayedHour==GetHour()) return;

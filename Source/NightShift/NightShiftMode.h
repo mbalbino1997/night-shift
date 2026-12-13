@@ -6,6 +6,9 @@
 #include "NightShiftMode.generated.h"
 class AStaticMeshActor;
 class ACameraActor;
+class ASceneCapture2D;
+class UTextureRenderTarget2D;
+class UTexture2D;
 class APointLight;
 class APawn;
 class ATextRenderActor;
@@ -35,6 +38,7 @@ public:
     int32 GetHour() const { return Rules.Hour*2; }
     int32 GetMistakes() const { return Rules.Mistakes; }
     bool IsCCTV() const { return bCCTV; }
+    UTextureRenderTarget2D* Monitor(int32 Index) const;
     FString GetStatus() const;
     FString GetCustomerLabel() const;
     int32 GetScanned() const { return Scanned; }
@@ -85,8 +89,14 @@ private:
     int32 SubtitleLanguage=0;
     UPROPERTY() TObjectPtr<ACameraActor> MenuView;
     UPROPERTY() TObjectPtr<UAudioComponent> Voice;
+    UPROPERTY() TObjectPtr<UAudioComponent> Breathing;
+    UPROPERTY() TObjectPtr<USoundWaveProcedural> Air;
+    TArray<int16> BreathNoise;
+    void TickBreathing();
     TArray<uint8> Samples;
     ECustomerLine Line=ECustomerLine::None;
+    TArray<uint8> LastTakes;
+    int32 RecordingIndex=INDEX_NONE;
     float LineTime=0, LineDuration=0, VoiceGain=0, Speech=0, RadioMix=1;
     int32 Complaints=0;
     bool bFarewell=false;
@@ -110,8 +120,9 @@ private:
     UPROPERTY() TObjectPtr<AStaticMeshActor> PersonalWatchFace;
     int32 ActiveHand=1;
     bool bGripActive=false;
-    float InspectTime=0.f;
-    FVector LeftHandTarget=FVector::ZeroVector;
+    float Grasp=0, Extension=0, Crouch=0;
+    void TickTransfer(float DT,bool Collect);
+    float ReachCorrection=0;
     void TickCollecting(float DT);
     void UpdateHeldProducts();
     FVector RightHandTarget=FVector::ZeroVector;
@@ -124,7 +135,16 @@ private:
     ANightShiftProduct* AddStock(int32 Type, FVector Base, float Yaw, FVector StandingSpot, bool bPickable);
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> Fixtures;
     UPROPERTY() TObjectPtr<AStaticMeshActor> Duplicate;
-    UPROPERTY() TObjectPtr<ACameraActor> SecurityCamera;
+    UPROPERTY() TArray<TObjectPtr<ASceneCapture2D>> Cameras;
+    UPROPERTY() TArray<TObjectPtr<UTextureRenderTarget2D>> Feeds;
+    float VideoDelay=0;
+    void InstallCameras();
+    void TickCameras(float DT);
+    UPROPERTY() TObjectPtr<UTexture2D> Screen;
+    float ShowTime=0;
+    int32 TVFrame=-1;
+    void BuildTelevision();
+    void TickTelevision(float DT);
     UPROPERTY() TObjectPtr<APointLight> CheckoutLight;
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> DoorLeft;
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> DoorRight;

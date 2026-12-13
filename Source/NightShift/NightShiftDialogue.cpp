@@ -1,4 +1,5 @@
 #include "NightShiftMode.h"
+#include "NightShiftHuman.h"
 #include "StoreLayout.h"
 #include "Camera/CameraActor.h"
 #include "Components/AudioComponent.h"
@@ -31,6 +32,7 @@ void ANightShiftMode::MenuKey(FKey Key) {
         if(Key!=EKeys::N && Key!=EKeys::Enter) return;
         bReading=false;
         if(Voice) Voice->SetPaused(false);
+        if(Breathing) Breathing->SetPaused(false);
         Player->SetIgnoreMoveInput(false);
         Player->SetIgnoreLookInput(false);
         if(!NightMusic) {
@@ -40,6 +42,7 @@ void ANightShiftMode::MenuKey(FKey Key) {
     } else if(Key==EKeys::N && CanRead()) {
         bReading=true;
         if(Voice) Voice->SetPaused(true);
+        if(Breathing) Breathing->SetPaused(true);
         Player->SetIgnoreMoveInput(true);
         Player->SetIgnoreLookInput(true);
     }
@@ -77,7 +80,17 @@ void ANightShiftMode::StopVoice() {
 void ANightShiftMode::Say(ECustomerLine Cue) {
     StopVoice();
     Line=Cue;
-    const auto& Recording=ShiftDialogue::Lines[static_cast<int32>(Cue)];
+    const int32 Slot=static_cast<int32>(Cue);
+    const FString History=FPaths::ProjectSavedDir()/TEXT("DialogueTakes.bin");
+    if(LastTakes.IsEmpty()) {
+        if(!FPaths::FileExists(History) || !FFileHelper::LoadFileToArray(LastTakes,*History) || LastTakes.Num()!=static_cast<int32>(ECustomerLine::None))
+            LastTakes.Init(255,static_cast<int32>(ECustomerLine::None));
+    }
+    const int32 Previous=LastTakes[Slot]<ShiftDialogue::Variations?LastTakes[Slot]:INDEX_NONE;
+    LastTakes[Slot]=ShiftDialogue::NextTake(Previous,Random.RandRange(0,11));
+    FFileHelper::SaveArrayToFile(LastTakes,*History);
+    RecordingIndex=Slot*ShiftDialogue::Variations+LastTakes[Slot];
+    const auto& Recording=ShiftDialogue::Lines[RecordingIndex];
     if(!FFileHelper::LoadFileToArray(Samples,*ShiftDialogue::Path(Recording)) || Samples.IsEmpty() || Samples.Num()%2) {
         UE_LOG(LogTemp,Warning,TEXT("Missing or invalid voice: %s"),Recording.File);
         Samples.Reset();
@@ -92,6 +105,40 @@ void ANightShiftMode::Say(ECustomerLine Cue) {
     Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
     Wave->QueueAudio(Samples.GetData(),Samples.Num());
     Voice=UGameplayStatics::SpawnSound2D(this,Wave,.001f);
+}
+
+void ANightShiftMode::TickBreathing() {
+    auto* Player=GetWorld()->GetFirstPlayerController();
+    float Gain=0.f;
+    if(Human && Player && Player->GetPawn() && !bCCTV) {
+        const auto Listener=Player->GetPawn()->GetPawnViewLocation();
+        const double Distance=FVector::Dist(Listener,CustomerPos+FVector(0,0,Profile==3?144:159));
+        const double Airflow=FMath::Cos(FShiftRules::BreathingPhase(HumanIdleTime,Profile));
+        const double Strength=Airflow>0?.058:.035;
+        Gain=static_cast<float>(Strength*Airflow*Airflow*(1.-FMath::SmoothStep(45.,195.,Distance))*
+            (Line==ECustomerLine::None?1.:.09)*StoreLayout::RadioGain(Listener,DoorOpen));
+    }
+    if(Gain<=.0001f && !Air) return;
+    if(!Air) {
+        FRandomStream Noise(3381);
+        float Low=0,High=0;
+        BreathNoise.SetNumUninitialized(ShiftDialogue::SampleRate*2);
+        for(auto& Value:BreathNoise) {
+            const float White=Noise.FRandRange(-1.f,1.f);
+            Low+=.09f*(White-Low);
+            High+=.39f*(White-High);
+            Value=static_cast<int16>((High-Low)*15200.f);
+        }
+        Air=NewObject<USoundWaveProcedural>(this);
+        Air->SetSampleRate(ShiftDialogue::SampleRate);
+        Air->NumChannels=1;
+        Air->Duration=INDEFINITELY_LOOPING_DURATION;
+        Air->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
+    }
+    if(Air->GetAvailableAudioByteCount()<ShiftDialogue::SampleRate)
+        Air->QueueAudio(reinterpret_cast<const uint8*>(BreathNoise.GetData()),BreathNoise.Num()*sizeof(int16));
+    if(!Breathing) Breathing=UGameplayStatics::SpawnSound2D(this,Air,Gain,1.f,0.f,nullptr,false,false);
+    if(Breathing) Breathing->SetVolumeMultiplier(Gain);
 }
 
 void ANightShiftMode::TickDialogue(float DT) {
@@ -131,5 +178,5 @@ void ANightShiftMode::TickDialogue(float DT) {
 
 FString ANightShiftMode::Subtitle() const {
     if(SubtitleLanguage==ShiftDialogue::Off || Line==ECustomerLine::None || VoiceGain<=.05f) return {};
-    return ShiftDialogue::Lines[static_cast<int32>(Line)].Caption.In(SubtitleLanguage);
+    return ShiftDialogue::Lines[RecordingIndex].Caption.In(SubtitleLanguage);
 }

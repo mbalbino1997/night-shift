@@ -24,18 +24,22 @@ Use -BuildOnly to compile without starting the game, or -Editor to open the edit
 ## Controls
 Choose Italian, English, Spanish, French or subtitles off with the left/right arrows. Enter opens Ronny's instructions. N puts the paper down and reads it again near the till. Reading freezes the customers and the waiting clock. Voices always play in English.
 
-Use WASD and the mouse to move and look. At the till, E scans one item, F takes payment after both scans, and R refuses the sale. C toggles CCTV. T restarts the shift.
+Use WASD and the mouse to move and look. At the till, E scans one item, F takes payment after the last scan, and R refuses the sale. C opens or closes the four live camera feeds. T restarts the shift.
 
 ## Status
 Run the full setup script after updating so that Unreal refreshes the facial rig and hair materials. The English recordings ship as mono signed 16-bit little-endian PCM at 24 kHz. No speech engine or network call is needed for dialogue during play.
 
 | Time | Customer | What stays the same |
 |---|---|---|
-| 00:00 | Businessman | Red tie, watch, phone, meeting at seven, coffee and sandwich. Asks for an office receipt. |
-| 02:00 | Older woman | Silver hair, wire glasses, necklace, tilted head. Checks the clock, mentions her geraniums, buys milk and cereal and talks about her cat. |
+| 00:00 | Businessman | Red tie, watch and phone. Checks his work schedule and buys one cold coffee. |
+| 02:00 | Older woman | Silver hair, wire glasses, necklace, tilted head. Checks the clock and bends down to pick up a single carton of milk. |
 | 04:00 | Hurried regular | Hoodie, dark watch, energy drink and jerky. Checks the exit and taps a foot. Reminds you once at 6, 13 and 22 seconds after unloading. Thanks you for quick service. |
 
 Serve all three to finish at 06:00. Anomalies are disabled. The lines and translations live in `Source/NightShift/ShiftDialogue.h`. The timing rules live in `ShiftRules.h`.
+
+Each of the 14 dialogue cues has four English recordings. The game remembers the previous recording for each cue in `Saved/DialogueTakes.bin` so consecutive visits use different lines. Breathing follows each customer's chest motion and is audible only at close range.
+
+The four cameras point toward the entrance, aisles, till and refrigerated cases. They capture only while the monitor is open. Turn around behind the register to see the VISTA television playing an original cartoon with a rabbit and a bee. The silent broadcast starts at a random point in its day and night cycle.
 
 ## Environment pass 0.2
 New storefront with automatic sliding doors, roadside parking and trees, product packages and labels, refrigerated cases, wall clock and a synthesized entrance bell. Run with the same script. Primitive meshes remain placeholders for production assets.

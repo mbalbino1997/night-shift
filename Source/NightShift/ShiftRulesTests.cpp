@@ -7,6 +7,16 @@
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNightShiftDialogueTest,"NightShift.Dialogue.CuesAndAssets",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FNightShiftDialogueTest::RunTest(const FString& Parameters) {
+    for(int32 Previous=INDEX_NONE;Previous<ShiftDialogue::Variations;++Previous) {
+        TSet<int32> Choices;
+        for(int32 Draw=0;Draw<12;++Draw) {
+            const int32 Take=ShiftDialogue::NextTake(Previous,Draw);
+            TestTrue(TEXT("Recording index valid"),Take>=0 && Take<ShiftDialogue::Variations);
+            TestTrue(TEXT("No immediate repeat"),Take!=Previous);
+            Choices.Add(Take);
+        }
+        TestEqual(TEXT("All alternatives available"),Choices.Num(),ShiftDialogue::Variations-(Previous==INDEX_NONE?0:1));
+    }
     for(const auto& Clip:ShiftDialogue::Lines) {
         TArray<uint8> Samples;
         TestTrue(Clip.File,FFileHelper::LoadFileToArray(Samples,*ShiftDialogue::Path(Clip)));
@@ -42,6 +52,9 @@ bool FNightShiftRulesTest::RunTest(const FString& Parameters) {
     TestEqual(TEXT("Elegant customer first"),FShiftRules::CustomerProfile(0),2);
     TestEqual(TEXT("Older woman second"),FShiftRules::CustomerProfile(1),3);
     TestEqual(TEXT("Hurried customer third"),FShiftRules::CustomerProfile(2),0);
+    TestEqual(TEXT("Coffee"),FShiftRules::BasketSize(2),1);
+    TestEqual(TEXT("Milk"),FShiftRules::BasketSize(3),1);
+    TestEqual(TEXT("Energy drink and jerky"),FShiftRules::BasketSize(0),2);
     FShiftRules Ordinary;
     for(int32 I=0;I<3;++I) TestTrue(TEXT("All baseline scenes must be accepted"),Ordinary.Resolve(false,EShiftAnomaly::None));
     TestTrue(TEXT("Serving all three ends the shift"),Ordinary.Won());

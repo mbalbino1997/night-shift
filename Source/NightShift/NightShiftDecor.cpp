@@ -146,7 +146,7 @@ void ANightShiftMode::BuildStoreDetails() {
     B(FVector(458,28,83),FVector(.025,.025,.49),Steel);
     for(int I=0;I<4;++I) B(FVector(456+I*2,16,73),FVector(.017,.20,.24),Paper);
     B(FVector(750,-240,42),FVector(.68,1.3,.84),Steel,true);
-    AddStock(22,FVector(750,-239,84),180.f,FVector::ZeroVector,false);
+    AddStock(22,FVector(735,-290,84),180.f,FVector::ZeroVector,false);
     // Floor bin near entrance, with a lid, anchored to floor.
     C(FVector(-669,430,33),FVector(.38,.38,.66),Steel);
     C(FVector(-669,430,67),FVector(.40,.40,.045),Ink);

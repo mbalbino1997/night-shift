@@ -103,10 +103,11 @@ void ANightShiftMode::ClearCustomer() {
 void ANightShiftMode::SpawnCustomer() {
     ClearCustomer();
     Profile=FShiftRules::CustomerProfile(Rules.Hour);
-    Required=2; Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
+    Required=FShiftRules::BasketSize(Profile); Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
+    Grasp=Extension=Crouch=0;
     Anomaly=EShiftAnomaly::None; // Normality baseline: anomalies deliberately disabled.
     PlanShopping();
-    ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false; bGripActive=false; ActiveHand=1; InspectTime=0.f;
+    ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false; bGripActive=false; ActiveHand=1; ReachCorrection=0.f;
     CustomerPos=Entrance;
     LastPoseLocation=Entrance; VisualYaw=0; MoveSpeed=0; GaitBlend=0;
     RoutineStep=0; RoutineTime=0; bPhoneVisible=false; bLookAtTarget=false;
@@ -168,7 +169,7 @@ void ANightShiftMode::MoveCustomer(FVector Target,float DT,EShiftPhase Next) {
     if(FVector::DistSquared(CustomerPos,Target)<4.f) { Phase=Next; PhaseTime=0; if(Next==EShiftPhase::Checkout) EnterCheckout(); }
 }
 void ANightShiftMode::EnterCheckout() {
-    Status=TEXT("Scan both items, then serve the customer.");
+    Status=TEXT("Scan the items, then serve the customer.");
     if(Anomaly==EShiftAnomaly::Light && CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) C->SetLightColor(FLinearColor(1,.03f,.03f)); }
     if(Anomaly==EShiftAnomaly::Duplicate || Anomaly==EShiftAnomaly::CCTV) {
         Duplicate=Shape(FVector(-680,-330,90),FVector(.40f,.50f,1.8f),FLinearColor(.12f,.13f,.14f),false);
@@ -189,7 +190,9 @@ void ANightShiftMode::Tick(float DT) {
     if(bMenu || bReading) return;
     PhaseTime+=DT; if(bCCTV) CCTVSeconds+=DT;
     TickDialogue(DT);
+    TickBreathing();
     UpdateStore(DT);
+    TickTelevision(DT);
     TickNightMusic();
     const FVector PreviousPosition=CustomerPos;
     switch(Phase) {
@@ -224,6 +227,7 @@ void ANightShiftMode::Tick(float DT) {
     default: break;
     }
     if(!CustomerParts.IsEmpty()) PoseCustomer(DT,FVector::DistSquared2D(PreviousPosition,CustomerPos)>0.01);
+    if(bCCTV) TickCameras(DT);
 }
 bool ANightShiftMode::AtCounter(APawn* P) const {
     return P && !bCCTV && FVector::Dist2D(P->GetActorLocation(),PlayerStart)<245.f;
@@ -249,10 +253,11 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
 void ANightShiftMode::ToggleCCTV() {
     if(bMenu || bReading) return;
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
-        if(!SecurityCamera || !PC->GetPawn()) return;
+        if(Feeds.Num()!=4 || !PC->GetPawn()) return;
         bCCTV=!bCCTV;
-        if(bCCTV) { ++CCTVUses; PC->SetViewTarget(SecurityCamera); PC->SetIgnoreMoveInput(true); PC->SetIgnoreLookInput(true); }
-        else { PC->SetViewTarget(PC->GetPawn()); PC->SetIgnoreMoveInput(false); PC->SetIgnoreLookInput(false); }
+        PC->SetIgnoreMoveInput(bCCTV);
+        PC->SetIgnoreLookInput(bCCTV);
+        if(bCCTV) { ++CCTVUses; VideoDelay=0; }
         if(Anomaly==EShiftAnomaly::CCTV) {
             if(DuplicateHuman) DuplicateHuman->SetActorHiddenInGame(!bCCTV);
             else if(Duplicate) Duplicate->SetActorHiddenInGame(!bCCTV);

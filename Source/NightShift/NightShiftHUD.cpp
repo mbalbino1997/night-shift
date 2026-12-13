@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "CanvasItem.h"
 #include "Engine/Font.h"
+#include "Engine/TextureRenderTarget2D.h"
 
 namespace {
 class FShiftText : public FCanvasTextItem {
@@ -21,7 +22,7 @@ constexpr FTextSet RulesPage[]={
     {TEXT("Check the whole store for anomalies, too."),TEXT("Cerca anomalie anche nel resto del negozio."),TEXT("Busca anomalías también en el resto de la tienda."),TEXT("Cherche aussi des anomalies dans tout le magasin.")},
     {TEXT("Look at the clock, the lights and the aisles."),TEXT("Controlla l’orologio, le luci e le corsie."),TEXT("Revisa el reloj, las luces y los pasillos."),TEXT("Vérifie l’horloge, les lumières et les rayons.")},
     {TEXT("If anything is wrong, refuse the sale [R]."),TEXT("Se qualcosa non torna, rifiuta la vendita [R]."),TEXT("Si algo no encaja, rechaza la venta [R]."),TEXT("Si quelque chose cloche, refuse la vente [R].")},
-    {TEXT("Otherwise scan both items [E] and take payment [F]."),TEXT("Altrimenti scansiona i due prodotti [E] e incassa [F]."),TEXT("Si todo va bien, escanea ambos artículos [E] y cobra [F]."),TEXT("Sinon, scanne les deux articles [E] et encaisse [F].")}
+    {TEXT("Otherwise scan each item [E] and take payment [F]."),TEXT("Altrimenti scansiona ogni prodotto [E] e incassa [F]."),TEXT("Si todo va bien, escanea cada artículo [E] y cobra [F]."),TEXT("Sinon, scanne chaque article [E] et encaisse [F].")}
 };
 }
 
@@ -99,10 +100,33 @@ void ANightShiftHUD::DrawHUD() {
         return;
     }
     if(Shift->IsCCTV()) {
-        DrawRect(FLinearColor(0,.15f,.09f,.16f),0,0,Width,Height);
-        for(float Row=0;Row<Height;Row+=8) DrawRect(FLinearColor(0,0,0,.13f),0,Row,Width,1);
-        Print(TEXT("CAM 01   /   LIVE    [C]"),1010,32,24,Mint,236);
-    } else DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
+        DrawRect(FLinearColor(.002f,.009f,.008f),0,0,Width,Height);
+        const TCHAR* Zones[]={
+            Local(TEXT("DOOR"),TEXT("INGRESSO"),TEXT("ENTRADA"),TEXT("ENTRÉE")),
+            Local(TEXT("AISLES"),TEXT("CORSIE"),TEXT("PASILLOS"),TEXT("RAYONS")),
+            Local(TEXT("TILL"),TEXT("CASSA"),TEXT("CAJA"),TEXT("CAISSE")),
+            Local(TEXT("COOLERS"),TEXT("FRIGORIFERI"),TEXT("NEVERAS"),TEXT("FRIGOS"))
+        };
+        for(int32 Index=0;Index<4;++Index) {
+            const float Across=30+(Index%2)*612, Down=40+(Index/2)*342;
+            if(auto* Feed=Shift->Monitor(Index))
+                DrawTexture(Feed,Left+Across*Scale,Top+Down*Scale,606*Scale,338*Scale,0,0,1,1,
+                    FLinearColor(.88f,1.f,.94f),BLEND_Opaque);
+            for(int32 Row=0;Row<338;Row+=4) Box(Across,Down+Row,606,1,FLinearColor(0,0,0,.10f));
+            Box(Across+10,Down+10,230,30,Glass);
+            Box(Across+20,Down+20,9,9,Red);
+            Print(FString::Printf(TEXT("CAM 0%d   /   %s"),Index+1,Zones[Index]),Across+40,Down+15,19,Mint,193);
+        }
+        Print(FString::Printf(TEXT("MILE 17    /    CCTV      %02d:00"),Shift->GetHour()),30,8,21,Cream,410);
+        Print(Local(TEXT("[C]   Close"),TEXT("[C]   Chiudi"),TEXT("[C]   Cerrar"),TEXT("[C]   Fermer")),1116,8,21,Cream,134);
+        const auto Speech=Shift->Subtitle();
+        if(!Speech.IsEmpty()) {
+            Box(240,328,800,48,Glass);
+            Print(Speech,640,338,25,FLinearColor::White,772,true);
+        }
+        return;
+    }
+    DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
     Box(27,26,252,45,Glass);
     Box(27,26,5,45,Red);
     Print(FString::Printf(TEXT("MILE 17     /     %02d:00"),Shift->GetHour()),48,35,25,Cream,215);

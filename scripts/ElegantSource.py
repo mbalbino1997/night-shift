@@ -112,7 +112,7 @@ def source_data(folder):
         require(inf and len(inf)<=16 and .98<total<1.02,f"Invalid weights on vertex {i}: {total}")
         weights[i]=[(b,v/total) for b,v in inf]
     shapes=[]
-    for key in ("AK_09_EyeBlinkLeft","AK_10_EyeBlinkRight","AK_44_MouthSmileLeft","AK_45_MouthSmileRight","AK_25_JawOpen"):
+    for key in ("AK_09_EyeBlinkLeft","AK_10_EyeBlinkRight","AK_44_MouthSmileLeft","AK_45_MouthSmileRight","AK_25_JawOpen","AK_01_BrowDownLeft","AK_02_BrowDownRight","AK_03_BrowInnerUp","AK_32_MouthFunnel","AK_38_MouthPucker"):
         shape=next(n for n in objects if n[0]=="Geometry" and n[1][2]=="Shape" and name(n)==key)
         ix=field(shape,"Indexes");delta=triples(field(shape,"Vertices"))
         require(len(ix)==len(delta),"Morph length mismatch")
@@ -140,16 +140,16 @@ def write_mesh(folder,out):
     vertex,bone,weights,shapes,corners,counts=source_data(folder)
     path=out/"elegant-source.bin"
     with path.open("wb") as stream:
-        stream.write(b"NSRAW007")
+        stream.write(b"NSRAW008")
         stream.write(struct.pack("<III",len(vertex),len(bone),len(corners)))
         for n,b in bone:
             s=n.encode("utf-8");stream.write(struct.pack("<I",len(s)));stream.write(s);stream.write(struct.pack("<3f",*b))
         for i,v in enumerate(vertex):
-            stream.write(struct.pack("<18f",*v,*(x for shape in shapes for x in shape[i])))
+            stream.write(struct.pack("<33f",*v,*(x for shape in shapes for x in shape[i])))
             stream.write(struct.pack("<I",len(weights[i])))
             for b,w in weights[i]:stream.write(struct.pack("<If",b,w))
         for m,v,u,t,n in corners:stream.write(struct.pack("<II5f",m,v,u,t,*n))
-    return {"vertices":len(vertex),"triangles":len(corners)//3,"bones":len(bone),"material_faces":counts,"morphs":["EyeBlinkLeft","EyeBlinkRight","MouthSmileLeft","MouthSmileRight","JawOpen"],"max_influences":max(map(len,weights))}
+    return {"vertices":len(vertex),"triangles":len(corners)//3,"bones":len(bone),"material_faces":counts,"morphs":["EyeBlinkLeft","EyeBlinkRight","MouthSmileLeft","MouthSmileRight","JawOpen","BrowDownLeft","BrowDownRight","BrowInnerUp","MouthFunnel","MouthPucker"],"max_influences":max(map(len,weights))}
 
 def tga_to_png(path,out,expected):
     data=check(path,expected)
