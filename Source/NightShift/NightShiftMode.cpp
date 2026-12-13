@@ -47,7 +47,7 @@ void ANightShiftMode::StartPlay() {
     Super::StartPlay();
     Random.GenerateNewSeed();
     BuildStore();
-    StartNightMusic();
+    PlaceNote();
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
         if(!PC->GetPawn()) {
             FActorSpawnParameters Params;
@@ -58,8 +58,14 @@ void ANightShiftMode::StartPlay() {
         PC->SetControlRotation(FRotator(0,180,0));
         PC->SetInputMode(FInputModeGameOnly());
         PC->bShowMouseCursor=false;
+        PC->SetIgnoreMoveInput(true);
+        PC->SetIgnoreLookInput(true);
+        MenuView=GetWorld()->SpawnActor<ACameraActor>(FVector(209,-88,153),FRotator(-5,196,0));
+        if(MenuView) {
+            MenuView->GetCameraComponent()->SetFieldOfView(76);
+            PC->SetViewTarget(MenuView);
+        }
     }
-    SpawnCustomer();
 }
 EShiftAnomaly ANightShiftMode::SelectAnomaly() {
     if(bFirst) { bFirst=false; return EShiftAnomaly::None; }
@@ -72,6 +78,9 @@ EShiftAnomaly ANightShiftMode::SelectAnomaly() {
     return EShiftAnomaly::Duplicate;
 }
 void ANightShiftMode::ClearCustomer() {
+    StopVoice();
+    Complaints=0;
+    bFarewell=false;
     for(const auto& A:CustomerParts) if(IsValid(A.Get())) A->Destroy();
     if(IsValid(Human.Get())) Human->Destroy();
     Human=nullptr;
@@ -97,13 +106,11 @@ void ANightShiftMode::SpawnCustomer() {
     Required=2; Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
     Anomaly=EShiftAnomaly::None; // Normality baseline: anomalies deliberately disabled.
     PlanShopping();
-    ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false; bPaid=false; bGripActive=false; ActiveHand=1; InspectTime=0.f;
+    ShoppingIndex=0; PlaceIndex=0; GestureTime=0.f; WalkCycle=0.f; CustomerYaw=0.f; bReaching=false; bGripActive=false; ActiveHand=1; InspectTime=0.f;
     CustomerPos=Entrance;
     LastPoseLocation=Entrance; VisualYaw=0; MoveSpeed=0; GaitBlend=0;
     RoutineStep=0; RoutineTime=0; bPhoneVisible=false; bLookAtTarget=false;
-    bRunWithoutPay=false; bTakingGoods=false;
-    // Every third visit is an ordinary shoplifting scene, never a supernatural anomaly.
-    if(Profile==0) bRunWithoutPay=FShiftRules::RushSkipsPayment(++RushVisits);
+    bTakingGoods=false;
     if(Profile==2) {
         Phone=Shape(Entrance,FVector(.061,.007,.123),FLinearColor(.025f,.028f,.03f),false);
         PhoneScreen=Shape(Entrance,FVector(.054,.002,.114),FLinearColor(.28f,.42f,.52f),false);
@@ -178,7 +185,10 @@ void ANightShiftMode::EnterCheckout() {
     }
 }
 void ANightShiftMode::Tick(float DT) {
-    Super::Tick(DT); PhaseTime+=DT; if(bCCTV) CCTVSeconds+=DT;
+    Super::Tick(DT);
+    if(bMenu || bReading) return;
+    PhaseTime+=DT; if(bCCTV) CCTVSeconds+=DT;
+    TickDialogue(DT);
     UpdateStore(DT);
     TickNightMusic();
     const FVector PreviousPosition=CustomerPos;
@@ -198,11 +208,11 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Collecting: TickCollecting(DT); break;
     case EShiftPhase::Departing:
         if(!bLeavingStore) {
-            WalkAislesTo(DoorInside,DT,bRunWithoutPay&&bTakingGoods?285.f:Profile==3?68.f:Profile==0?175.f:102.f);
+            WalkAislesTo(DoorInside,DT,Profile==3?68.f:Profile==0?175.f:102.f);
             if(FVector::DistSquared(CustomerPos,DoorInside)<4.f) { bLeavingStore=true; ClearRoute(); }
             break;
         }
-        WalkTo(Entrance,DT,bRunWithoutPay&&bTakingGoods?285.f:Profile==3?68.f:Profile==0?175.f:102.f);
+        WalkTo(Entrance,DT,Profile==3?68.f:Profile==0?175.f:102.f);
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
             // Refused customers leave their groceries behind until the loop resets.
             if(!bTakingGoods) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
@@ -219,23 +229,25 @@ bool ANightShiftMode::AtCounter(APawn* P) const {
     return P && !bCCTV && FVector::Dist2D(P->GetActorLocation(),PlayerStart)<245.f;
 }
 void ANightShiftMode::Scan(APawn* P) {
-    if(Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
+    if(bMenu || bReading || Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
     if(Scanned<Required) { ++Scanned; ++ScanUses; Status=TEXT("Product scanned. Scan remaining items."); }
 }
 void ANightShiftMode::Decide(APawn* P,bool bReject) {
-    if(Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
+    if(bMenu || bReading || Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
     if(!bReject && Scanned<Required) { Status=TEXT("Scan all products before accepting payment."); return; }
     bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
     bLookAtTarget=false;
     bTakingGoods=!bReject;
-    bPaid=!bReject && !bRunWithoutPay;
+    bFarewell=!bReject && !Complaints;
+    if(!bFarewell) StopVoice();
     bReaching=false; bGripActive=false; GestureTime=0; PlaceIndex=0;
     if(bTakingGoods) { Status=TEXT("The customer collects their groceries."); Phase=EShiftPhase::Collecting; }
     else { Status=TEXT("Customer refused. Groceries remain on the counter."); Phase=EShiftPhase::Departing; }
 }
 void ANightShiftMode::ToggleCCTV() {
+    if(bMenu || bReading) return;
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
         if(!SecurityCamera || !PC->GetPawn()) return;
         bCCTV=!bCCTV;
@@ -248,6 +260,7 @@ void ANightShiftMode::ToggleCCTV() {
     }
 }
 void ANightShiftMode::RestartShift() {
+    if(bMenu || bReading) return;
     if(bCCTV) ToggleCCTV();
     Rules=FShiftRules{}; UpdateClock(); bFirst=true; CCTVUses=0; ScanUses=0; CCTVSeconds=0; SpawnCustomer();
 }

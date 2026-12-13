@@ -1,6 +1,6 @@
-# Night Shift — prototype 0.2
+# Night Shift
 
-Psychological horror in a late-night convenience store. Six correct customer decisions in a row are required to survive the shift.
+Work the midnight shift at Ronny's Mile 17 Food Mart. Learn the routines of the same three customers before the anomaly rounds are introduced.
 
 ## Requirements
 - Windows, Unreal Engine 5.8 (or adjust EngineAssociation for your installed compatible UE5 version)
@@ -22,10 +22,20 @@ powershell -ExecutionPolicy Bypass -File .\scripts\BuildAndRun.ps1 -UE "C:\path\
 Use -BuildOnly to compile without starting the game, or -Editor to open the editor. The store is constructed at runtime; in the editor use Play. The default map is the built-in Entry map.
 
 ## Controls
-WASD + mouse to walk/look. Stand near the checkout: E scans a product, F accepts payment after all scans, R rejects immediately. C toggles CCTV, T restarts the shift. Inspect every customer carefully.
+Choose Italian, English, Spanish, French or subtitles off with the left/right arrows. Enter opens Ronny's instructions. N puts the paper down and reads it again near the till. Reading freezes the customers and the waiting clock. Voices always play in English.
+
+Use WASD and the mouse to move and look. At the till, E scans one item, F takes payment after both scans, and R refuses the sale. C toggles CCTV. T restarts the shift.
 
 ## Status
-Source-only vertical slice with primitive placeholder geometry, six recurring profiles, six anomaly categories, basic adaptive weighting, CCTV, procedural store, scan loop and win/reset rules. No final art, human animations, sound or packaging yet. Local Unreal compilation and runtime validation are still required. See docs/ARCHITECTURE.md. 
+Run the full setup script after updating so that Unreal refreshes the facial rig and hair materials. The English recordings ship as mono signed 16-bit little-endian PCM at 24 kHz. No speech engine or network call is needed for dialogue during play.
+
+| Time | Customer | What stays the same |
+|---|---|---|
+| 00:00 | Businessman | Red tie, watch, phone, meeting at seven, coffee and sandwich. Asks for an office receipt. |
+| 02:00 | Older woman | Silver hair, wire glasses, necklace, tilted head. Checks the clock, mentions her geraniums, buys milk and cereal and talks about her cat. |
+| 04:00 | Hurried regular | Hoodie, dark watch, energy drink and jerky. Checks the exit and taps a foot. Reminds you once at 6, 13 and 22 seconds after unloading. Thanks you for quick service. |
+
+Serve all three to finish at 06:00. Anomalies are disabled. The lines and translations live in `Source/NightShift/ShiftDialogue.h`. The timing rules live in `ShiftRules.h`.
 
 ## Environment pass 0.2
 New storefront with automatic sliding doors, roadside parking and trees, product packages and labels, refrigerated cases, wall clock and a synthesized entrance bell. Run with the same script. Primitive meshes remain placeholders for production assets.
@@ -43,7 +53,7 @@ The first run also tries to fetch six selected rigged Microsoft Rocketbox avatar
 Three fixed customers, all normal, at 00:00 / 02:00 / 04:00. Serve all to finish at 06:00. Paid items are collected and carried out; refused items stay until reset. Two-handed IK and torso movement, source-diffuse material repair, printed product-image ads, painted walls and back-counter shelving. Generated art is illustrative, not photographic scans. Local Unreal validation required.
 
 ## 0.6 — Recognizable customer routines
-The businessman walks around the gondola, checks a handheld phone, then shops. The older woman surveys the shop and stares at the wall clock. The hurried regular takes items quickly; every third visit he leaves with the groceries before paying. This ordinary behavior never changes the accept/reject rule. All three are normal during the baseline. Movement accelerates/brakes, turns smoothly and uses distance-driven gait and head targets. Existing Rocketbox models are still provisional.
+The businessman walks around the gondola, checks a handheld phone, then shops. The older woman surveys the shop and stares at the wall clock. The hurried regular takes items quickly and always waits for payment. All three are normal during the baseline.
 
 ## 0.7 — Character polish
 One-handed phone, safer reach poses, three distinct gait profiles, checkout clearance and facial animation where compatible eyelid bones exist. See architecture notes. Anomalies remain off.

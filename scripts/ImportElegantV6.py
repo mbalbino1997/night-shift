@@ -63,5 +63,5 @@ for part in ("body","head"):
         require(mel.connect_material_property(v,"",prop),"Scalar output missing")
     mel.recompile_material(mat)
     require(lib.save_loaded_asset(mat,False),"Cannot save original material")
-stamp.write_text("raw-source-6-rig2",encoding="utf-8")
+stamp.write_text("raw-source-7-speech",encoding="utf-8")
 unreal.log("Elegant E6: verified original source mesh/UV/skin/morph data and separate materials: "+json.dumps(report))

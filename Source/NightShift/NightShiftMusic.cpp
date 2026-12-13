@@ -100,6 +100,6 @@ void ANightShiftMode::TickNightMusic() {
     const auto* Player=GetWorld()->GetFirstPlayerController();
     if(!Player || !Player->GetPawn())return;
     const float Gain=StoreLayout::RadioGain(Player->GetPawn()->GetActorLocation(),DoorOpen);
-    NightMusicAudio->SetVolumeMultiplier(RadioLevel*Gain);
+    NightMusicAudio->SetVolumeMultiplier(RadioLevel*Gain*RadioMix);
     NightMusicAudio->SetLowPassFilterFrequency(850.f+18150.f*Gain*Gain);
 }

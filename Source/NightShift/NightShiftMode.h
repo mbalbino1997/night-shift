@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "ShiftRules.h"
+#include "ShiftDialogue.h"
 #include "NightShiftMode.generated.h"
 class AStaticMeshActor;
 class ACameraActor;
@@ -24,6 +25,13 @@ public:
     void Decide(APawn* Pawn, bool bReject);
     void ToggleCCTV();
     void RestartShift();
+    void MenuKey(FKey Key);
+    bool InMenu() const { return bMenu; }
+    bool IsReading() const { return bReading; }
+    bool CanRead() const;
+    int32 Language() const { return SubtitleLanguage; }
+    FString Subtitle() const;
+    EShiftPhase GetPhase() const { return Phase; }
     int32 GetHour() const { return Rules.Hour*2; }
     int32 GetMistakes() const { return Rules.Mistakes; }
     bool IsCCTV() const { return bCCTV; }
@@ -63,8 +71,6 @@ private:
     float WalkCycle=0.f;
     float CustomerYaw=0.f;
     bool bReaching=false;
-    bool bPaid=false;
-    bool bRunWithoutPay=false;
     bool bTakingGoods=false;
     bool bPhoneVisible=false;
     bool bLookAtTarget=false;
@@ -75,7 +81,19 @@ private:
     float GaitBlend=0.f;
     int32 RoutineStep=0;
     float RoutineTime=0.f;
-    int32 RushVisits=0;
+    bool bMenu=true, bReading=false;
+    int32 SubtitleLanguage=0;
+    UPROPERTY() TObjectPtr<ACameraActor> MenuView;
+    UPROPERTY() TObjectPtr<UAudioComponent> Voice;
+    TArray<uint8> Samples;
+    ECustomerLine Line=ECustomerLine::None;
+    float LineTime=0, LineDuration=0, VoiceGain=0, Speech=0, RadioMix=1;
+    int32 Complaints=0;
+    bool bFarewell=false;
+    void Say(ECustomerLine Cue);
+    void StopVoice();
+    void TickDialogue(float DT);
+    void PlaceNote();
     TArray<FVector> Route;
     FVector RouteGoal=FVector::ZeroVector;
     bool bRouteActive=false;

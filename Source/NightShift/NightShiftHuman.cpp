@@ -6,6 +6,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 namespace {
 const FVector PhoneOffset(4.4425,3.9145,3.4208);
@@ -57,6 +58,9 @@ bool ANightShiftHuman::Init(int32 Profile) {
     for(int32 I=0;I<Rest.Num();++I) Parents[I]=Ref.GetParentIndex(I);
     CustomerProfile=Profile;
     Head=Find(TEXT("head"));
+    Jaw=Find(TEXT("mjaw"));
+    LowerLip=Find(TEXT("mbottomlip"));
+    UpperLip=Find(TEXT("mupperlip"));
     Neck=Find(TEXT("neck"));
     FaceRandom.Initialize(913+Profile*71);
     BlinkStart=FaceRandom.FRandRange(1.7f,3.8f);
@@ -174,6 +178,7 @@ bool ANightShiftHuman::Init(int32 Profile) {
     Body->SetForcedLOD(1);
     if(Body->BoneSpaceTransforms.Num()!=Rest.Num()) return false;
     Body->SetRelativeScale3D(FVector(Scale));
+    if(Profile==3) FitGlasses();
     if(Profile==2) {
         if(!InitRawSource()) return false;
         CalibratePhoneContact();
@@ -189,6 +194,51 @@ bool ANightShiftHuman::Init(int32 Profile) {
         }
     }
     return true;
+}
+void ANightShiftHuman::FitGlasses() {
+    if(!RestComponent.IsValidIndex(Eye[0]) || !RestComponent.IsValidIndex(Eye[1])) return;
+    Glasses=NewObject<UProceduralMeshComponent>(this);
+    Glasses->SetupAttachment(Body,Model->GetRefSkeleton().GetBoneName(Head));
+    Glasses->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Glasses->RegisterComponent();
+    const FVector Mid=(RestComponent[Eye[0]].GetLocation()+RestComponent[Eye[1]].GetLocation())*.5;
+    const FTransform Anchor(FRotationMatrix::MakeFromXZ(Forward,FVector::UpVector).ToQuat(),Mid,FVector(1./Scale));
+    Glasses->SetRelativeTransform(Anchor.GetRelativeTransform(RestComponent[Head]));
+    TArray<FVector> Points,Normals;
+    TArray<int32> Indices;
+    auto Wire=[&](const TArray<FVector>& Curve,double Radius) {
+        constexpr int32 Sides=8;
+        for(int32 Ring=0;Ring<Curve.Num();++Ring) {
+            const FVector Along=(Curve[FMath::Min(Curve.Num()-1,Ring+1)]-Curve[FMath::Max(0,Ring-1)]).GetSafeNormal();
+            const FVector Across=FVector::CrossProduct(Along,FMath::Abs(Along.X)>.9?FVector::UpVector:FVector::ForwardVector).GetSafeNormal();
+            const FVector Axis=FVector::CrossProduct(Along,Across);
+            const int32 Base=Points.Num();
+            for(int32 Slice=0;Slice<Sides;++Slice) {
+                const double Angle=2*PI*Slice/Sides;
+                const FVector Normal=Across*FMath::Cos(Angle)+Axis*FMath::Sin(Angle);
+                Normals.Add(Normal);
+                Points.Add(Curve[Ring]+Normal*Radius);
+                if(Ring) {
+                    const int32 Here=Base+Slice, Next=Base+(Slice+1)%Sides;
+                    Indices.Append({Here-Sides,Here,Next,Here-Sides,Next,Next-Sides});
+                }
+            }
+        }
+    };
+    for(int32 Side:{-1,1}) {
+        TArray<FVector> Rim;
+        for(int32 Step=0;Step<=36;++Step) {
+            const double Angle=2*PI*Step/36;
+            Rim.Add({2.27-.24*FMath::Cos(Angle),Side*(3.52+2.67*FMath::Cos(Angle)),-.52+1.94*FMath::Sin(Angle)});
+        }
+        Wire(Rim,.105);
+        Wire({{2.03,Side*6.18,-.52},{1.82,Side*6.86,-.38},{-4.9,Side*7.52,.23},{-7.9,Side*7.45,-1.45}},.125);
+    }
+    Wire({{2.51,-.89,-.29},{2.63,-.52,.02},{2.67,0,.12},{2.63,.52,.02},{2.51,.89,-.29}},.116);
+    Glasses->CreateMeshSection_LinearColor(0,Points,Indices,Normals,{},{},{},false);
+    auto* BaseMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    if(auto* Brass=Glasses->CreateDynamicMaterialInstance(0,BaseMat))
+        Brass->SetVectorParameterValue(TEXT("Color"),FLinearColor(.32f,.16f,.055f));
 }
 void ANightShiftHuman::Aim(int32 Bone,int32 Child,FVector Target) {
     const FVector Origin=Component[Bone].GetLocation();
@@ -306,6 +356,10 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     SetActorLocationAndRotation(Ground+FVector(0,0,GroundOffset),FRotator(0,Yaw-ForwardYaw,0));
     if(Spine!=INDEX_NONE) {
         double Lean=(Running?.17:Profile==3?.10:Profile==0?.095:.0)+.007*FMath::Sin(IdleTime*1.7);
+        if(WaitingAtTill) {
+            if(Profile==0) Lean+=Stress*.055+.015*FMath::Sin(TillTime*3.4);
+            if(Profile==3) Lean+=.022*FMath::Sin(TillTime*1.6);
+        }
         double Twist=NativeWalk?0.0:(Profile==2?.045:Profile==3?.055:.10)*FMath::Sin(Cycle)*Gait;
         if(ReachBlend>.01f && (UseLeft || UseRight)) {
             const FVector Target=GetActorTransform().InverseTransformPosition(UseRight?RightTarget:LeftTarget);
@@ -329,7 +383,17 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         const double Travel=Phase<Stance?StepLength*(Stance*.5-Phase):StepLength*Stance*(FMath::SmoothStep(0.0,1.0,Swing)-.5);
         const double Step=FMath::Clamp(Travel/(StepLength*Stance*.5),-1.0,1.0)*Gait;
         double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==3?(S==1?2.3:4.5):Profile==2?5.0:8.0)*Gait;
-        if(WaitingAtTill && Profile==0 && S==1) Lift+=FMath::Max(0.0,FMath::Sin(IdleTime*8.0))*1.6;
+        if(WaitingAtTill && Profile==0 && S==1) {
+            const double Tap=FMath::Max(0.0,FMath::Sin(TillTime*10.0))*FMath::SmoothStep(1.f,5.f,TillTime);
+            Lift+=Tap*2.1;
+            if(NativeWalk && Tap>0.) {
+                FTransform Shoe=Component[Foot[S]];
+                Shoe.SetRotation((FQuat(Right,-.11*Tap)*Shoe.GetRotation()).GetNormalized());
+                Shoe.AddToTranslation(FVector(0,0,Cm(.65*Tap)));
+                Local[Foot[S]]=Shoe.GetRelativeTransform(Component[Parents[Foot[S]]]);
+                Rebuild();
+            }
+        }
         const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Travel*Gait)+FVector(0,0,Cm(Lift-Bob));
         if(!NativeWalk || Running) {
         Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
@@ -420,9 +484,12 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),Profile==2?-.32:-.85,Profile==2?.32:.85);
             Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),Profile==2?-.20:-.65,CheckingPhone?.46:Profile==2?.34:.65);
         }
+        if(WaitingAtTill && Profile==2) Tilt+=.075*FMath::Sin(FMath::Clamp(TillTime*4.5f,0.f,PI));
+        Tilt+=Speaking*(Profile==0?.055:.025);
         SmoothedLook=FMath::FInterpTo(SmoothedLook,static_cast<float>(Look),DeltaTime,5.f);
         SmoothedTilt=FMath::FInterpTo(SmoothedTilt,static_cast<float>(Tilt),DeltaTime,5.f);
-        const FQuat Q(FVector::UpVector,SmoothedLook);
+        const double Cock=Profile==3?.082*FMath::Sin(IdleTime*.97)+.045:0.;
+        const FQuat Q=FQuat(FVector::UpVector,SmoothedLook)*FQuat(Forward,Cock);
         // Keep a level gaze when walking, and lower the chin to inspect objects.
         // Use the reference orientation for this profile instead of adding
         // pitch to a potentially upward-looking imported motion clip.
@@ -477,6 +544,11 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     RawSmile=WaitingAtTill?.10f:0.f;
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
+    if(!bRawSourceReady && Speaking>0.f) {
+        OffsetBone(Jaw,-Up*(.42*Speaking/Scale));
+        OffsetBone(LowerLip,-Up*(.25*Speaking/Scale));
+        OffsetBone(UpperLip,Up*(.095*Speaking/Scale));
+    }
     for(int32 S=0;S<2;++S) {
         const bool ValidBoth=!LidUpperDelta[0].IsNearlyZero() && !LidUpperDelta[1].IsNearlyZero();
         if(ValidBoth && !bRawSourceReady) {
@@ -484,7 +556,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
             OffsetBone(LowerLid[S],HeadDelta.RotateVector(LidLowerDelta[S])*Blink);
         }
         const double Expression=CheckingPhone?-.12:Profile==0?(WaitingAtTill?.16:.085):Profile==3?.09:Profile==2?(WaitingAtTill?.075:.03):.035;
-        OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8))/Scale));
+        OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8)+Speaking*(Profile==3?.14:.05)-.24*Stress)/Scale));
         const double Mouth=Profile==2?(WaitingAtTill?.085:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
         if(!bRawSourceReady) OffsetBone(MouthCorner[S],Up*((Mouth+.012*FMath::Sin(Time*.9))/Scale));
         if(Component.IsValidIndex(Eye[S])) {

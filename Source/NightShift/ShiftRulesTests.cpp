@@ -2,6 +2,27 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "StoreLayout.h"
+#include "ShiftDialogue.h"
+#include "Misc/FileHelper.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNightShiftDialogueTest,"NightShift.Dialogue.CuesAndAssets",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FNightShiftDialogueTest::RunTest(const FString& Parameters) {
+    for(const auto& Clip:ShiftDialogue::Lines) {
+        TArray<uint8> Samples;
+        TestTrue(Clip.File,FFileHelper::LoadFileToArray(Samples,*ShiftDialogue::Path(Clip)));
+        TestTrue(Clip.File,Samples.Num()>ShiftDialogue::SampleRate && Samples.Num()%2==0);
+        for(int32 Language=0;Language<ShiftDialogue::Off;++Language)
+            TestTrue(Clip.File,FCString::Strlen(Clip.Caption.In(Language))>0);
+    }
+    for(int32 Profile:{2,3}) TestEqual(TEXT("Patient"),FShiftRules::Impatience(Profile,EShiftPhase::Checkout,90),0);
+    TestEqual(TEXT("Unloading"),FShiftRules::Impatience(0,EShiftPhase::Unloading,30),0);
+    TestEqual(TEXT("Fast service"),FShiftRules::Impatience(0,EShiftPhase::Checkout,5.99f),0);
+    TestEqual(TEXT("First reminder"),FShiftRules::Impatience(0,EShiftPhase::Checkout,6),1);
+    TestEqual(TEXT("Second reminder"),FShiftRules::Impatience(0,EShiftPhase::Checkout,13),2);
+    TestEqual(TEXT("Last reminder"),FShiftRules::Impatience(0,EShiftPhase::Checkout,22),3);
+    TestEqual(TEXT("Paid"),FShiftRules::Impatience(0,EShiftPhase::Collecting,30),0);
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNightShiftRadioTest,"NightShift.Store.DoorRadio",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FNightShiftRadioTest::RunTest(const FString& Parameters) {
@@ -21,12 +42,9 @@ bool FNightShiftRulesTest::RunTest(const FString& Parameters) {
     TestEqual(TEXT("Elegant customer first"),FShiftRules::CustomerProfile(0),2);
     TestEqual(TEXT("Older woman second"),FShiftRules::CustomerProfile(1),3);
     TestEqual(TEXT("Hurried customer third"),FShiftRules::CustomerProfile(2),0);
-    TestFalse(TEXT("First visit pays"),FShiftRules::RushSkipsPayment(1));
-    TestFalse(TEXT("Second visit pays"),FShiftRules::RushSkipsPayment(2));
-    TestTrue(TEXT("Third visit has unpaid departure"),FShiftRules::RushSkipsPayment(3));
     FShiftRules Ordinary;
     for(int32 I=0;I<3;++I) TestTrue(TEXT("All baseline scenes must be accepted"),Ordinary.Resolve(false,EShiftAnomaly::None));
-    TestTrue(TEXT("Unpaid departure does not alter correct scoring"),Ordinary.Won());
+    TestTrue(TEXT("Serving all three ends the shift"),Ordinary.Won());
     FShiftRules R;
     TestTrue(TEXT("Normal customer accepted"),R.Resolve(false,EShiftAnomaly::None));
     TestEqual(TEXT("Advance to 01"),R.Hour,1);

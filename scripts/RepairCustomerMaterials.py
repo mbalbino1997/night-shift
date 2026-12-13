@@ -79,7 +79,7 @@ for row in manifest:
             name=t[0].stem.lower()
             return (100 if kind(name)==k else 0)+(30 if re.search(r"diff|albedo|color|_d$",name) else 0)+(15 if clean(name) in clean(label) else 0)
         p,tex=max(texs,key=score)
-        if i==2:
+        if i==2 or k=="hair":
             # Rocketbox's opacity atlas contains hair strands and lashes, with
             # their actual alpha in the TGA. Never substitute face/body RGB
             # for this atlas (it creates coloured polygon patches on hair).
@@ -111,14 +111,28 @@ for row in manifest:
             pass
         node=mel.create_material_expression(mat,unreal.MaterialExpressionTextureSample,-500,0)
         node.set_editor_property("texture",tex)
-        if not mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR):mel.connect_material_property(node,"",unreal.MaterialProperty.MP_BASE_COLOR)
+        if i==3 and k in ("head","hair") and p.stem.lower().startswith("f018_"):
+            tint=mel.create_material_expression(mat,unreal.MaterialExpressionCustom,-260,0)
+            pins=[]
+            for pin_name in ("Diffuse","AtlasUV"):
+                pin=unreal.CustomInput()
+                pin.set_editor_property("input_name",pin_name)
+                pins.append(pin)
+            tint.set_editor_property("inputs",pins)
+            tint.set_editor_property("output_type",unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+            code=(root/"scripts"/"Regular.usf").read_text(encoding="utf-8")
+            tint.set_editor_property("code",("const bool HairLayer=true;\n" if k=="hair" else "const bool HairLayer=false;\n")+code)
+            uv=mel.create_material_expression(mat,unreal.MaterialExpressionTextureCoordinate,-520,-180)
+            if not (mel.connect_material_expressions(node,"RGB",tint,"Diffuse") and mel.connect_material_expressions(uv,"",tint,"AtlasUV") and mel.connect_material_property(tint,"",unreal.MaterialProperty.MP_BASE_COLOR)):
+                raise RuntimeError("Could not connect the regular's skin and hair shader")
+        elif not mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR):mel.connect_material_property(node,"",unreal.MaterialProperty.MP_BASE_COLOR)
         rough=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,200)
         rough.set_editor_property("r",.79 if k=="body" else .66 if k=="head" else .45 if k=="hair" else .24)
         mel.connect_material_property(rough,"",unreal.MaterialProperty.MP_ROUGHNESS)
         spec=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,300)
         spec.set_editor_property("r",.26 if k=="head" else .32 if k=="body" else .18 if k=="hair" else .42)
         mel.connect_material_property(spec,"",unreal.MaterialProperty.MP_SPECULAR)
-        if i==2 and k!="hair":
+        if k!="hair":
             # Pair the exact diffuse atlas with its own normal map, not a
             # normal map from a different body part or avatar.
             normal_path=p.with_name(re.sub(r"_color$", "_normal",p.stem,flags=re.I)+p.suffix)
@@ -131,17 +145,12 @@ for row in manifest:
                     mel.connect_material_property(normal,"RGB",unreal.MaterialProperty.MP_NORMAL)
             mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_OPAQUE)
         if k=="hair":
-            try:
-                mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_MASKED)
-                if i==2:
-                    mat.set_editor_property("opacity_mask_clip_value",.42)
-                    rough.set_editor_property("r",.72)
-                    spec.set_editor_property("r",.10)
-                if not mel.connect_material_property(node,"A",unreal.MaterialProperty.MP_OPACITY_MASK):
-                    raise RuntimeError("Opacity mask connection failed")
-            except Exception as exc:
-                if i==2:raise
-                unreal.log_warning(str(exc))
+            mat.set_editor_property("blend_mode",unreal.BlendMode.BLEND_MASKED)
+            mat.set_editor_property("opacity_mask_clip_value",.42)
+            rough.set_editor_property("r",.72)
+            spec.set_editor_property("r",.10)
+            if not mel.connect_material_property(node,"A",unreal.MaterialProperty.MP_OPACITY_MASK):
+                raise RuntimeError("Opacity mask connection failed")
         mel.recompile_material(mat)
         lib.save_loaded_asset(mat,False)
         slot.set_editor_property("material_interface",mat)
@@ -151,4 +160,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v7.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v8.txt").write_text("ok",encoding="utf-8")

@@ -15,6 +15,11 @@ class NIGHTSHIFT_API ANightShiftHuman : public AActor {
 public:
     ANightShiftHuman();
     bool Init(int32 Profile);
+    void SetExpression(float Amplitude,float Wait,float Emphasis) {
+        Speaking=Amplitude;
+        TillTime=Wait;
+        Stress=Emphasis;
+    }
     void Pose(FVector Ground, float Yaw, float Cycle, bool Walking,
               bool Reaching, FVector ReachWorld, bool Holding,
               bool HeadAnomaly, bool HandAnomaly, float IdleTime);
@@ -25,6 +30,8 @@ public:
     void SetBlinkSuppressed(bool bSuppress) { bBlinkSuppressed=bSuppress; }
     void PoseHands(FVector Ground,float Yaw,float Cycle,bool Walking,bool UseLeft,FVector LeftTarget,bool UseRight,FVector RightTarget,bool Reaching,float IdleTime,int32 Profile,float Gait,bool LookAt,FVector LookTarget,bool Running,float DeltaTime,bool CheckingPhone,bool WaitingAtTill);
 private:
+    float Speaking=0, TillTime=0, Stress=0;
+    int32 Jaw=INDEX_NONE, LowerLip=INDEX_NONE, UpperLip=INDEX_NONE;
     float SmoothedLook=0.f, SmoothedTilt=0.f;
     float BlinkStart=2.1f, BlinkDuration=.19f;
     bool bBlinkSuppressed=false;
@@ -41,8 +48,10 @@ private:
     FVector HandGoal[2]={FVector::ZeroVector,FVector::ZeroVector};
     float ReachBlend=0.f;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> RawVisual;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Glasses;
+    void FitGlasses();
     struct FSourceInfluence { int32 Bone; float Weight; };
-    struct FSourceVertex { FVector RestPosition; FVector Morph[4]; TArray<FSourceInfluence> Weights; };
+    struct FSourceVertex { FVector RestPosition; FVector Morph[5]; TArray<FSourceInfluence> Weights; };
     struct FSourceSection { TArray<int32> CornerVertices; TArray<FVector> RestNormals, Positions, Normals; TArray<FVector2D> UVs; TArray<int32> Indices; };
     TArray<FSourceVertex> SourceVertices;
     FSourceSection SourceSections[2];

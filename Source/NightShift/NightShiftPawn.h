@@ -20,4 +20,5 @@ private:
     void Reject();
     void CCTV();
     void RestartShift();
+    void MenuKey(FKey Key);
 };

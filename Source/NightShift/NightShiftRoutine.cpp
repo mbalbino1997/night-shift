@@ -100,6 +100,7 @@ void ANightShiftMode::TickRoutine(float DT) {
         if(RoutineStep==5) {
             CustomerYaw=0;
             if(FMath::Abs(FMath::FindDeltaAngleDegrees(VisualYaw,CustomerYaw))>12.f) return;
+            if(RoutineTime<1.38f && RoutineTime+DT>=1.38f) Say(ECustomerLine::Meeting);
             RoutineTime+=DT;
             const float T=RoutineTime;
             const float Raise=FMath::SmoothStep(.25f,1.25f,T)*(1.f-FMath::SmoothStep(5.3f,6.3f,T));
@@ -127,6 +128,7 @@ void ANightShiftMode::TickRoutine(float DT) {
         if(RoutineStep==2){if(WalkTo(FVector(-545,10,0),DT,64.f))Advance();return;}
         if(RoutineStep==3){
             Face(FVector(-780,10,261));
+            if(RoutineTime==0) Say(ECustomerLine::Clock);
             Status=TEXT("The customer is looking at the wall clock.");
             Pause(4.5f);return;
         }

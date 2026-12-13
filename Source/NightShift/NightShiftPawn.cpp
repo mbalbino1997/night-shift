@@ -19,6 +19,9 @@ ANightShiftPawn::ANightShiftPawn() {
 }
 void ANightShiftPawn::SetupPlayerInputComponent(UInputComponent* Input) {
     Super::SetupPlayerInputComponent(Input);
+    for(const FKey& Key:{EKeys::Left,EKeys::Right,EKeys::Enter,EKeys::N}) {
+        Input->BindKey(Key,IE_Pressed,this,&ANightShiftPawn::MenuKey);
+    }
     Input->BindAxis("MoveForward",this,&ANightShiftPawn::Forward);
     Input->BindAxis("MoveRight",this,&ANightShiftPawn::Right);
     Input->BindAxis("Turn",this,&ANightShiftPawn::AddControllerYawInput);
@@ -28,6 +31,9 @@ void ANightShiftPawn::SetupPlayerInputComponent(UInputComponent* Input) {
     Input->BindAction("Reject",IE_Pressed,this,&ANightShiftPawn::Reject);
     Input->BindAction("CCTV",IE_Pressed,this,&ANightShiftPawn::CCTV);
     Input->BindAction("RestartShift",IE_Pressed,this,&ANightShiftPawn::RestartShift);
+}
+void ANightShiftPawn::MenuKey(FKey Key) {
+    if(auto* Mode=GetWorld()->GetAuthGameMode<ANightShiftMode>()) Mode->MenuKey(Key);
 }
 void ANightShiftPawn::Forward(float V) { if(Controller) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::X),V); }
 void ANightShiftPawn::Right(float V) { if(Controller) AddMovementInput(FRotationMatrix(FRotator(0,Controller->GetControlRotation().Yaw,0)).GetUnitAxis(EAxis::Y),V); }
