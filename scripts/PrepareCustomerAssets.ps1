@@ -33,14 +33,24 @@ foreach($Profile in $Patterns){
 if($LASTEXITCODE -ne 0){throw 'Sparse checkout initialization failed.'}
 & git -C $Cache sparse-checkout set -- $Selected
 if($LASTEXITCODE -ne 0){throw 'Sparse checkout selection failed.'}
-& git -C $Cache checkout HEAD
+& git -C $Cache checkout --quiet HEAD
 if($LASTEXITCODE -ne 0){throw 'Rocketbox asset checkout failed.'}
+# A cleaned cache can retain its sparse index while losing the files on disk.
+# Checking out the current branch preserves those deletions. Fill only missing
+# entries from the index, leaving existing files and local edits untouched.
+$Missing=@(& git -C $Cache ls-files --deleted)
+if($LASTEXITCODE -ne 0){throw 'Cannot inspect the Rocketbox cache.'}
+if($Missing.Count -gt 0){
+    Write-Host "Restoring $($Missing.Count) missing Rocketbox files..."
+    & git -C $Cache -c core.longpaths=true checkout-index -- $Missing
+    if($LASTEXITCODE -ne 0){throw 'Cannot restore missing Rocketbox source files.'}
+}
 $Items=@()
 for($I=0;$I -lt $Selected.Count;$I++){
     $Dir=Join-Path $Cache $Selected[$I]
     $Name=Split-Path -Leaf $Dir
     $Fbx=Join-Path $Dir ("Export\"+$Name+".fbx")
-    if(!(Test-Path $Fbx)){
+    if(!(Test-Path $Fbx) -and (Test-Path (Join-Path $Dir 'Export') -PathType Container)){
         $Fbx=Get-ChildItem (Join-Path $Dir 'Export') -Filter *.fbx | Where-Object {$_.Name -notmatch 'facial|animation'} | Select-Object -First 1 -ExpandProperty FullName
     }
     if(!$Fbx -or !(Test-Path $Fbx)){throw "No FBX for $Name"}

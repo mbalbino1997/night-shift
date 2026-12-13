@@ -104,7 +104,7 @@ if (!$BuildOnly) {
         $ElegantMesh=Join-Path $Root 'Content\GeneratedCustomers\ElegantV6\SK_ElegantV6.uasset'
         if($RegenerateArt -or !(Test-Path $ElegantStamp) -or (Get-Content $ElegantStamp -Raw) -ne 'raw-source-8-expression' -or !(Test-Path $ElegantMesh) -or !(Test-Path (Join-Path $Root 'Saved\ElegantRaw\elegant-source.bin'))){
             try{
-                if(!(Test-Path (Join-Path $Root 'Saved\CustomerSources.json'))){ & (Join-Path $PSScriptRoot 'PrepareCustomerAssets.ps1') -Root $Root }
+                # The facial rig has its own pinned sources, independent of the six-avatar manifest.
                 & (Join-Path $PSScriptRoot 'PrepareElegantRaw.ps1') -Root $Root
                 Remove-Item $ElegantStamp -ErrorAction SilentlyContinue
                 $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
