@@ -36,8 +36,13 @@ if (!$BuildOnly) {
         $Fingerprint | Set-Content $Stamp
     }
     $DecorStamp=Join-Path $Root 'Saved\DecorArt\ready.txt'
-    $DecorVersion=Join-Path $Root 'Saved\DecorArt\photo-v2.txt'
-    if($RegenerateArt -or !(Test-Path $DecorVersion) -or !(Test-Path $DecorStamp) -or !(Test-Path (Join-Path $Root 'Content\GeneratedDecor\M_wall.uasset'))) {
+    $DecorVersion=Join-Path $Root 'Saved\DecorArt\build.sha'
+    $DecorInputs=@('scripts\GenerateDecorArt.ps1','scripts\ImportDecorArt.py')
+    $DecorHash=$Fingerprint+':'+(($DecorInputs | ForEach-Object { (Get-FileHash (Join-Path $Root $_)).Hash }) -join ':')
+    $DecorNames=@('wall','glass','lamp','sale','pegboard','gravel','rust','coffee','milk','chips','ramen','pasta')
+    $DecorNames+=@($Expected | ForEach-Object {'tag_'+$_.id})
+    $MissingDecor=@($DecorNames | Where-Object {!(Test-Path (Join-Path $Root ('Content\GeneratedDecor\M_'+$_+'.uasset')))})
+    if($RegenerateArt -or $MissingDecor.Count -or !(Test-Path $DecorVersion) -or (Get-Content $DecorVersion -Raw).Trim() -ne $DecorHash -or !(Test-Path $DecorStamp)) {
         & (Join-Path $PSScriptRoot 'GenerateDecorArt.ps1') -Root $Root
         Remove-Item $DecorStamp -ErrorAction SilentlyContinue
         $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
@@ -45,7 +50,7 @@ if (!$BuildOnly) {
         $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nop4 -nosplash -stdout'
         $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
         if($Proc.ExitCode -ne 0 -or !(Test-Path $DecorStamp)){throw 'Decor asset import failed.'}
-        'ok' | Set-Content $DecorVersion
+        $DecorHash | Set-Content $DecorVersion
     }
     if (!$SkipCustomerAssets) {
         $CustomerDir=Join-Path $Root 'Content\GeneratedCustomers'

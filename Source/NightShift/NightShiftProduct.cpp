@@ -101,14 +101,25 @@ void ANightShiftProduct::BuildMesh() {
         for(int I=0;I<=N;++I) {
             const double U=static_cast<double>(I)/N;
             const double A=PI+2.0*PI*U;
-            const double X=Q.X*PowSigned(FMath::Cos(A),Q.Exponent);
-            const double Y=Q.Y*PowSigned(FMath::Sin(A),Q.Exponent);
+            const double Cosine=FMath::Cos(A), Sine=FMath::Sin(A);
+            const double X=Q.X*PowSigned(FMath::Abs(Cosine)<1.e-6?0.0:Cosine,Q.Exponent);
+            const double Y=Q.Y*PowSigned(FMath::Abs(Sine)<1.e-6?0.0:Sine,Q.Exponent);
             V.Add(FVector(X,Y,Q.Z));
             // Smooth curved sides; flatter face normals on cartons and boxes.
             const double C=FMath::Cos(A), S=FMath::Sin(A);
             FVector Normal(PowSigned(C,2.0-Q.Exponent)/FMath::Max(Q.X,.01),PowSigned(S,2.0-Q.Exponent)/FMath::Max(Q.Y,.01),0);
             Normal.Normalize(); Normals.Add(Normal);
-            UV.Add(FVector2D(1.0-U,1.0-Q.Z/P.Height)); Colors.Add(FLinearColor::White);
+            double Wrap=1.0-U;
+            if(Q.Exponent<.9) {
+                const double Corner=FMath::Pow(.5,.5*Q.Exponent);
+                const double Horizontal=Y/(Q.Y*Corner);
+                const double Depth=X/(Q.X*Corner);
+                if(FMath::Abs(Sine)<=FMath::Abs(Cosine)) {
+                    if(Cosine>0) Wrap=.5-Horizontal*.178;
+                    else Wrap=(U<.5?1.0:0.0)+Horizontal*.178;
+                } else Wrap=Sine<0?.75-Depth*.072:.25+Depth*.072;
+            }
+            UV.Add(FVector2D(Wrap,1.0-Q.Z/P.Height)); Colors.Add(FLinearColor::White);
             Tangents.Add(FProcMeshTangent(Normal.Y,-Normal.X,0));
         }
     }

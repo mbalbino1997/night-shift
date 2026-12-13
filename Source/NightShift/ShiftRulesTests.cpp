@@ -1,6 +1,21 @@
 #include "ShiftRules.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "StoreLayout.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNightShiftRadioTest,"NightShift.Store.DoorRadio",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FNightShiftRadioTest::RunTest(const FString& Parameters) {
+    const FVector Outside=StoreLayout::EntranceCenter-FVector(105,0,0);
+    const float Open=StoreLayout::RadioGain(Outside,1.f);
+    const float Closing=StoreLayout::RadioGain(Outside,.5f);
+    TestEqual(TEXT("Inside with closed doors"),StoreLayout::RadioGain(FVector(525,-100,100),0.f),1.f);
+    TestTrue(TEXT("Open door leaks less than indoor level"),Open>0.f && Open<1.f);
+    TestTrue(TEXT("Leakage falls as doors close"),Closing>0.f && Closing<Open);
+    TestEqual(TEXT("No leakage with closed doors"),StoreLayout::RadioGain(Outside,0.f),0.f);
+    TestEqual(TEXT("No leakage into park"),StoreLayout::RadioGain(FVector(-3610,-330,100),1.f),0.f);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNightShiftRulesTest,"NightShift.Rules.ConsecutiveDecisions",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FNightShiftRulesTest::RunTest(const FString& Parameters) {
     TestEqual(TEXT("Elegant customer first"),FShiftRules::CustomerProfile(0),2);

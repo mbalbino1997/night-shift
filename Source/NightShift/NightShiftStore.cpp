@@ -1,5 +1,6 @@
 #include "NightShiftMode.h"
 #include "NightShiftProduct.h"
+#include "StoreLayout.h"
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
@@ -19,7 +20,7 @@
 #include "TimerManager.h"
 
 namespace {
-const FVector EntranceCenter(-800,-330,0);
+using StoreLayout::EntranceCenter;
 const FVector ClockCenter(-780,10,261);
 const FLinearColor Cream(.64f,.60f,.51f);
 const FLinearColor Dark(.055f,.065f,.067f);
@@ -91,15 +92,16 @@ void ANightShiftMode::BuildStore() {
     }
     // Real storefront opening: door at y=-330, windows in the rest of the front.
     B(FVector(-800,0,278),FVector(.22,10,.45),Cream);
-    B(FVector(-800,-475,128),FVector(.22,.5,2.55),Cream);
-    B(FVector(-800,-188,128),FVector(.22,1.04,2.55),Cream);
+    B(FVector(-800,-462.5,128),FVector(.22,.75,2.55),Cream);
+    B(FVector(-800,-185,128),FVector(.22,1.0,2.55),Cream);
     B(FVector(-800,180,25),FVector(.22,6.3,.5),Cream);
     B(FVector(-800,480,128),FVector(.22,.4,2.55),Cream);
-    auto* Glass=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/EngineMaterials/DefaultTranslucentMaterial.DefaultTranslucentMaterial"));
+    auto* Glass=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/GeneratedDecor/M_glass.M_glass"));
     auto Pane=[&](FVector P,FVector S) {
         auto* A=B(P,S,White,true);
         if(A) {
             auto* C=A->GetStaticMeshComponent();
+            C->SetCastShadow(false);
             if(Glass && (Glass->GetBlendMode()==BLEND_Translucent)) C->SetMaterial(0,Glass);
             else C->SetVisibility(false); // unobstructed view, physical glass even without a translucent engine asset
         }
@@ -113,18 +115,49 @@ void ANightShiftMode::BuildStore() {
         B(FVector(-791,Y,251),FVector(.09,1.5,.07),Steel);
     }
     B(FVector(-791,465,151),FVector(.09,.08,2.04),Steel);
-    B(FVector(-790,-330,245),FVector(.22,2.05,.17),Steel);
+    const double Track=StoreLayout::DoorPlane;
+    B(FVector(-800,-330,241),FVector(.25,1.9,.30),Dark);
+    B(FVector(Track,-330,240),FVector(.19,3.8,.22),Steel);
+    B(FVector(Track-10,-330,238),FVector(.018,3.76,.04),Dark,false);
+    B(FVector(Track,-330,1),FVector(.21,1.93,.02),Steel,false);
+    for(int Slot:{-5,0,5}) B(FVector(Track+Slot,-330,2.1),FVector(.016,1.9,.004),Dark,false);
+    for(int Face:{-1,1}) {
+        const double SensorX=Face<0?Track-11:-783;
+        B(FVector(SensorX,-330,239),FVector(.11,.29,.098),Dark,false);
+        B(FVector(SensorX+Face*5,-330,236),FVector(.047,.20,.044),FLinearColor(.011f,.023f,.031f),false,true);
+        DecorFinish(B(FVector(SensorX+Face*6,-320,240),FVector(.01,.025,.014),White,false),TEXT("lamp"));
+    }
     for(int Side : {-1,1}) {
         auto& Parts=Side<0?DoorLeft:DoorRight;
         const double Y=-330+Side*47.5;
-        Parts.Add(Pane(FVector(-801,Y,117),FVector(.025,.94,2.22)));
-        for(int Edge : {-1,1}) Parts.Add(B(FVector(-793,Y+Edge*45,117),FVector(.09,.045,2.24),Steel));
-        for(int Z : {8,226}) Parts.Add(B(FVector(-793,Y,Z),FVector(.09,.95,.055),Steel));
-        Parts.Add(B(FVector(-790,Y,108),FVector(.08,.95,.045),FLinearColor(.65f,.66f,.59f),false));
+        Parts.Add(Pane(FVector(Track,Y,117),FVector(.018,.89,2.18)));
+        for(int Edge : {-1,1}) Parts.Add(B(FVector(Track,Y+Edge*44,116),FVector(.067,.062,2.24),Steel));
+        for(int Height : {10,224}) Parts.Add(B(FVector(Track,Y,Height),FVector(.072,.95,.11),Steel));
+        Parts.Add(B(FVector(Track,Y-Side*46.5,116),FVector(.08,.018,2.24),Dark,false));
+        Parts.Add(B(FVector(Track,Y,108),FVector(.079,.95,.056),Steel,false));
+        for(int Face:{-1,1}) {
+            Parts.Add(B(FVector(Track+Face*4,Y,108),FVector(.006,.89,.021),White,false));
+            Parts.Add(B(FVector(Track+Face*1.1,Y,143),FVector(.004,.88,.036),Red,false));
+            Parts.Add(B(FVector(Track+Face*1.5,Y,143),FVector(.005,.235,.235),FLinearColor(.91f,.65f,.11f),false,true));
+            for(int Tip:{-1,1}) {
+                auto* Arrow=B(FVector(Track+Face*2,Y,143+Tip*2.35),FVector(.009,.10,.019),Dark,false);
+                if(Arrow)Arrow->SetActorRotation(FRotator(0,0,Side*Tip*32));
+                Parts.Add(Arrow);
+            }
+        }
+        B(FVector(-787,-330+Side*97,115),FVector(.09,.068,2.30),Steel);
+        B(FVector(-782,-330+Side*97,45),FVector(.024,.043,.089),Dark,false);
     }
-    B(FVector(-665,-330,2),FVector(1.7,1.7,.025),Dark,false);
+    B(FVector(-702,-330,1.7),FVector(1.7,1.64,.011),Dark,false);
+    for(int Rib=-78;Rib<=78;Rib+=6) B(FVector(-702+Rib,-330,2.35),FVector(.018,1.55,.004),FLinearColor(.094f,.11f,.105f),false);
     Sign(FVector(-776,-330,260),FRotator(0,0,0),TEXT("EXIT"),14,FColor(30,130,65));
-    Sign(FVector(-815,40,274),FRotator(0,180,0),TEXT("MILE 17  •  FOOD MART"),19,FColor(240,239,210));
+    B(FVector(-815,40,281),FVector(.11,6.65,.53),Dark,false);
+    for(int Band:{-1,1}) B(FVector(-823,40,281+Band*23),FVector(.04,6.64,.045),Red,false);
+    Sign(FVector(-824,40,281),FRotator(0,180,0),TEXT("MILE 17  /  FOOD MART"),31,FColor(240,239,210));
+    B(FVector(-858,0,323),FVector(1.37,10.36,.16),Steel,false);
+    B(FVector(-926,0,319),FVector(.06,10.36,.15),Red,false);
+    for(int Panel:{-326,3,342})
+        DecorFinish(B(FVector(-884,Panel,312),FVector(.24,1.54,.06),White,false),TEXT("lamp"));
     // The opening-hours board is mounted to the window in BuildStoreDetails.
     // Exterior: concrete forecourt, parking lines, road, wooded verge.
     B(FVector(-2850,0,-40),FVector(41,72,.42),FLinearColor(.025f,.045f,.025f));
@@ -145,10 +178,12 @@ void ANightShiftMode::BuildStore() {
         B(FVector(-1660,Y+125,4),FVector(.17,1.9,.09),Steel,true);
     }
     B(FVector(-4000,0,-27),FVector(20,80,.42),FLinearColor(.025f,.045f,.025f));
+    BuildPlayground();
     FRandomStream Decor(1709);
     for(int I=0;I<36;++I) {
         const double X=-3250-Decor.FRandRange(0,1250);
         const double Y=-3400+I*195+Decor.FRandRange(-60,60);
+        if(Y>-1120 && Y<580)continue;
         const double H=Decor.FRandRange(300,600);
         Cy(FVector(X,Y,H*.35),FVector(.26,.26,H*.7/100),FLinearColor(.095f,.065f,.043f),true);
         B(FVector(X,Y,H*.75),FVector(2.1,2.3,H*.66/100),FLinearColor(.028f,.055f,.032f),false,true);
@@ -157,7 +192,8 @@ void ANightShiftMode::BuildStore() {
     for(int Y : {-960,970}) {
         Cy(FVector(-1950,Y,280),FVector(.12,.12,5.6),Steel,true);
         B(FVector(-1880,Y,555),FVector(1.5,.12,.1),Steel);
-        B(FVector(-1810,Y,548),FVector(.55,.35,.13),White,false);
+        B(FVector(-1810,Y,548),FVector(.55,.35,.13),Steel,false);
+        DecorFinish(B(FVector(-1810,Y,540),FVector(.49,.29,.03),White,false),TEXT("lamp"));
         Lamp(FVector(-1810,Y,530),17000,1050,FLinearColor(.94f,.79f,.54f));
     }
     Lamp(FVector(-925,-330,270),3000,380,FLinearColor(.94f,.90f,.77f));
@@ -172,9 +208,20 @@ void ANightShiftMode::BuildStore() {
         {{0,0,1,1,2,3,24},{4,4,5,5,6,11,11},{7,7,8,8,9,9,10},{0,1,2,3,4,5,24}},
         {{6,6,7,7,8,9,10},{4,5,11,11,10,10,6},{0,1,2,3,8,9,24},{7,7,4,5,3,2,24}}
     };
+    auto Label=[&](FVector Position,int Side,int Type) {
+        auto* Tag=B(Position,FVector(.009,.236,.059),White,false);
+        if(Tag) Tag->SetActorRotation(FRotator(0,Side*90,0));
+        DecorFinish(Tag,FString(TEXT("tag_"))+ANightShiftProduct::Definition(Type).Id);
+    };
+    FRandomStream Packing(17017);
     for(int Aisle=0;Aisle<2;++Aisle) {
-        const int Y=Aisle==0?185:375;
-        B(FVector(-145,Y,89),FVector(5.5,.07,1.78),Steel);
+        const int Y=Aisle==0?StoreLayout::FrontRack:StoreLayout::RearRack;
+        B(FVector(-145,Y,8),FVector(5.52,.68,.15),Dark);
+        for(int Bay=0;Bay<4;++Bay) {
+            const int Center=-355+Bay*140;
+            DecorFinish(B(FVector(Center,Y,94),FVector(1.40,.07,1.67),Steel),TEXT("pegboard"));
+            if(Bay>0) B(FVector(Center-70,Y,96),FVector(.045,.11,1.65),Cream,false);
+        }
         for(int X : {-425,135}) {
             B(FVector(X,Y,90),FVector(.10,.74,1.8),Cream);
             B(FVector(X,Y,177),FVector(.12,.78,.08),Steel,false);
@@ -183,18 +230,34 @@ void ANightShiftMode::BuildStore() {
             const int Z=18+Level*48;
             B(FVector(-145,Y,Z),FVector(5.6,.76,.045),Cream);
             for(int Side : {-1,1}) {
-                B(FVector(-145,Y+Side*38,Z+2),FVector(5.6,.022,.055),Steel,false);
+                B(FVector(-145,Y+Side*38,Z),FVector(5.6,.025,.073),Steel,false);
+                B(FVector(-145,Y+Side*39,Z+3.45),FVector(5.6,.015,.011),Aisle==0?Red:Dark,false);
                 for(int Group=0;Group<7;++Group) {
                     const int Type=ShelfTypes[Aisle][Level][Group];
-                    for(int J=0;J<3;++J) {
-                        const FVector Base(-400+Group*77+J*24,Y+Side*22,Z+3);
-                        AddStock(Type,Base,Side*90.f,FVector(Base.X,Y+Side*81,0),Aisle==0 && Side==-1 && J==1 && Level>=1);
+                    const double Width=ANightShiftProduct::Definition(Type).Width;
+                    const int Count=FMath::Clamp(FMath::FloorToInt(74.0/(Width+2)),3,7);
+                    const double Center=-376+Group*77;
+                    for(int Item=0;Item<Count;++Item) {
+                        const double ProductX=Center+(Item-(Count-1)*.5)*74.0/Count;
+                        const bool Pick=Aisle==0 && Side==-1 && Item==Count/2 && Level>=1;
+                        const double Depth=Pick?30.0:Packing.FRandRange(25.f,31.f);
+                        const FVector Base(ProductX,Y+Side*Depth,Z+2.25);
+                        const float Yaw=Side*90.f+(Pick?0.f:Packing.FRandRange(-4.f,4.f));
+                        AddStock(Type,Base,Yaw,FVector(Base.X,Y+Side*81,0),Pick);
+                        if(Packing.FRand()>.38f)
+                            AddStock(Type,FVector(ProductX,Y+Side*13,Z+2.25),Side*90.f,FVector::ZeroVector,false);
                     }
-                    if(Level==2) Sign(FVector(-377+Group*77,Y+Side*40,Z+1),FRotator(0,Side*90,0),TEXT("$2.49"),3.2f,FColor(230,230,215));
+                    Label(FVector(Center,Y+Side*39.8,Z),Side,Type);
                 }
             }
         }
-        Sign(FVector(-145,Y-40,191),FRotator(0,-90,0),Aisle==0?TEXT("SNACKS  /  PANTRY"):TEXT("HOUSEHOLD  /  GROCERY"),9,FColor(235,232,218));
+        for(int Side:{-1,1}) {
+            const auto Accent=Aisle==0?Red:FLinearColor(.04f,.22f,.17f);
+            B(FVector(-145,Y+Side*39,193),FVector(2.42,.047,.22),Accent,false);
+            B(FVector(-145,Y+Side*39,181),FVector(2.42,.042,.024),Cream,false);
+            for(int End:{-1,1}) B(FVector(-145+End*108,Y+Side*37,172),FVector(.033,.033,.20),Steel,false);
+            Sign(FVector(-145,Y+Side*42,193),FRotator(0,Side*90,0),Aisle==0?TEXT("01    SNACKS  /  PANTRY"):TEXT("02    BREAKFAST  /  GROCERY"),11,FColor(255,244,221));
+        }
     }
     // Open-front refrigerated cases with shelves, rows of cans and bottles.
     for(int I=0;I<6;++I) {
@@ -208,6 +271,8 @@ void ANightShiftMode::BuildStore() {
             B(FVector(X,-445,Z),FVector(1.55,.76,.035),White);
             const int ColdTypes[6][4]={{12,13,14,25},{15,15,26,26},{16,16,17,17},{18,18,19,19},{20,21,23,19},{22,22,27,17}};
             const int Type=ColdTypes[I][L];
+            B(FVector(X,-405,Z),FVector(1.54,.02,.068),Steel,false);
+            Label(FVector(X,-403,Z),1,Type);
             const int Count=(Type==21?6:Type==20||Type==16||Type==18?8:12);
             const double Gap=140.0/Count;
             for(int J=0;J<Count;++J) {
@@ -215,6 +280,8 @@ void ANightShiftMode::BuildStore() {
                 AddStock(Type,Base,90.f,FVector(Base.X,-360,0),J==Count/2 && L>=0);
             }
         }
+        DecorFinish(B(FVector(X,-411,204),FVector(1.46,.046,.023),White,false),TEXT("lamp"));
+        for(int Slit=0;Slit<4;++Slit) B(FVector(X,-401,6+Slit*4),FVector(1.36,.017,.013),Dark,false);
         Sign(FVector(X,-397,209),FRotator(0,90,0),I<2?TEXT("COLD DRINKS"):I<4?TEXT("DAIRY & JUICE"):TEXT("FRESH & CHILLED"),9,FColor(220,230,222));
         Lamp(FVector(X,-395,180),700,230,FLinearColor(.82f,.92f,1.f));
     }
@@ -244,12 +311,13 @@ void ANightShiftMode::BuildStore() {
     // Diffuse, evenly spaced overhead fixtures; deliberately no horror colors.
     for(int X : {-585,-190,205,600}) for(int Y : {-225,225}) {
         B(FVector(X,Y,299),FVector(2.5,.38,.085),Steel,false);
-        B(FVector(X,Y-8,292),FVector(2.35,.10,.045),White,false);
-        B(FVector(X,Y+8,292),FVector(2.35,.10,.045),White,false);
+        for(int Tube:{-8,8}) DecorFinish(B(FVector(X,Y+Tube,292),FVector(2.35,.10,.045),White,false),TEXT("lamp"));
         Lamp(FVector(X,Y,258),3900,600,FLinearColor(.97f,.98f,.95f));
     }
-    Lamp(FVector(-300,85,200),700,300,FLinearColor(.96f,.96f,.91f));
-    Lamp(FVector(-300,280,210),650,280,FLinearColor(.96f,.96f,.91f));
+    for(int Center:{-345,45}) {
+        B(FVector(Center,411,298),FVector(2.4,.31,.069),Steel,false);
+        DecorFinish(B(FVector(Center,411,293),FVector(2.29,.21,.038),White,false),TEXT("lamp"));
+    }
     Lamp(FVector(-2100,0,380),4000,1250,FLinearColor(.63f,.69f,.78f));
     CheckoutLight=Lamp(FVector(420,-55,218),3000,380,FLinearColor(.98f,.97f,.92f));
     // Broad soft frontal fill, especially at face level. No face spotlight
@@ -264,6 +332,16 @@ void ANightShiftMode::BuildStore() {
     Fill(FVector(-420,-20,212),850,450);
     Fill(FVector(-50,-165,215),950,440);
     Fill(FVector(240,-295,211),750,360);
+    Fill(FVector(-968,38,235),4150,535);
+    Fill(FVector(-958,397,215),2750,460);
+    Fill(FVector(-1060,-335,165),2300,445);
+    for(int Lane:{22,StoreLayout::MiddleLane,414})
+        for(int Center:{-370,-145,80}) {
+            Fill(FVector(Center,Lane,136),Lane==414?620.f:450.f,245.f);
+            Fill(FVector(Center,Lane,58),Lane==414?320.f:235.f,190.f);
+        }
+    for(int Fridge=-560;Fridge<420;Fridge+=180)
+        Fill(FVector(Fridge,-363,90),260,168);
     SecurityCamera=GetWorld()->SpawnActor<ACameraActor>(FVector(690,-340,282),FRotator(-14,174,0));
     if(SecurityCamera) SecurityCamera->GetCameraComponent()->SetFieldOfView(94);
 }
@@ -283,9 +361,10 @@ void ANightShiftMode::UpdateStore(float DT) {
     bool bPlayer=false;
     if(auto* PC=GetWorld()->GetFirstPlayerController()) if(APawn* P=PC->GetPawn())
         bPlayer=FVector::Dist2D(P->GetActorLocation(),EntranceCenter)<185.f;
+    DoorHold=(bCustomer||bPlayer)?.65f:FMath::Max(0.f,DoorHold-DT);
     const float Previous=DoorOpen;
-    DoorOpen=FMath::FInterpConstantTo(DoorOpen,(bCustomer||bPlayer)?1.f:0.f,DT,2.5f);
-    const double Delta=(DoorOpen-Previous)*105.0;
+    DoorOpen=FMath::FInterpConstantTo(DoorOpen,DoorHold>0.f?1.f:0.f,DT,DoorHold>0.f?2.25f:1.35f);
+    const double Delta=(StoreLayout::DoorAperture(DoorOpen)-StoreLayout::DoorAperture(Previous))*96.0;
     if(!FMath::IsNearlyZero(Delta)) {
         for(const auto& P:DoorLeft) if(IsValid(P.Get())) P->AddActorWorldOffset(FVector(0,-Delta,0));
         for(const auto& P:DoorRight) if(IsValid(P.Get())) P->AddActorWorldOffset(FVector(0,Delta,0));

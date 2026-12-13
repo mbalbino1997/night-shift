@@ -1,5 +1,6 @@
 #include "NightShiftMode.h"
 #include "NightShiftProduct.h"
+#include "StoreLayout.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -7,6 +8,12 @@
 
 namespace {
 const FLinearColor Ink(.035f,.04f,.04f), Paper(.89f,.86f,.76f), Steel(.25f,.27f,.27f), Red(.57f,.055f,.04f), Blue(.05f,.19f,.32f), Green(.055f,.29f,.19f);
+}
+void ANightShiftMode::DecorFinish(AStaticMeshActor* Actor,const FString& Name) {
+    if(!Actor)return;
+    const FString Path=FString::Printf(TEXT("/Game/GeneratedDecor/M_%s.M_%s"),*Name,*Name);
+    if(auto* Material=LoadObject<UMaterialInterface>(nullptr,*Path))
+        Actor->GetStaticMeshComponent()->SetMaterial(0,Material);
 }
 void ANightShiftMode::BuildStoreDetails() {
     auto B=[this](FVector P,FVector S,FLinearColor C,bool Coll=false) {
@@ -28,7 +35,7 @@ void ANightShiftMode::BuildStoreDetails() {
         Panel(Center,FVector(.025,Width/100.,Height/100.),Background);
         Panel(Center+N*1.6+FVector(0,0,Height*.34),FVector(.008,Width*.0092,Height*.0022),Paper);
         Sign(Center+N*2.15+FVector(0,0,Height*.34),Rotation,Title,FMath::Min(Width/Title.Len()*1.45,Height*.17),FColor(35,38,34));
-        Sign(Center+N*2.15+FVector(0,0,Height*.045),Rotation,Line,FMath::Min(Width/FMath::Max(Line.Len(),1)*1.5,Height*.17),Fore);
+        if(!Line.IsEmpty()) Sign(Center+N*2.15+FVector(0,0,Height*.045),Rotation,Line,FMath::Min(Width/Line.Len()*1.5,Height*.17),Fore);
         Sign(Center+N*2.15+FVector(0,0,-Height*.23),Rotation,Price,FMath::Min(Width/FMath::Max(Price.Len(),1)*1.45,Height*.30),Fore);
         for(int Side:{-1,1}) Panel(Center+Right*(Side*(Width*.5-1.0))+N*1.7,FVector(.015,.018,Height/100.),Paper);
     };
@@ -47,16 +54,43 @@ void ANightShiftMode::BuildStoreDetails() {
         auto* Surface=B(P+R.Vector()*1.1,FVector(.006,W*.0097,H*.0097),Paper);
         if(Surface) {
             Surface->SetActorRotation(R);
-            const FString Path=FString::Printf(TEXT("/Game/GeneratedDecor/M_%s.M_%s"),Id,Id);
-            if(auto* Mat=LoadObject<UMaterialInterface>(nullptr,*Path)) Surface->GetStaticMeshComponent()->SetMaterial(0,Mat);
+            DecorFinish(Surface,Id);
+            Surface->GetStaticMeshComponent()->SetCastShadow(false);
         }
     };
     Poster(FVector(-793,90,132),88,108,0,TEXT("coffee"));
     Poster(FVector(-807,90,132),88,108,180,TEXT("coffee"));
     Poster(FVector(-793,237,121),75,85,0,TEXT("chips"));
     Poster(FVector(-807,237,121),75,85,180,TEXT("chips"));
-    Poster(FVector(144,185,123),60,84,0,TEXT("ramen"));
-    Poster(FVector(144,375,123),60,84,0,TEXT("pasta"));
+    Poster(FVector(142,StoreLayout::FrontRack,123),60,84,0,TEXT("ramen"));
+    Poster(FVector(142,StoreLayout::RearRack,123),60,84,0,TEXT("pasta"));
+    Poster(FVector(-432,StoreLayout::FrontRack,124),54,74,180,TEXT("sale"));
+    Poster(FVector(-432,StoreLayout::RearRack,124),54,74,180,TEXT("chips"));
+    for(int Side:{-1,1}) {
+        B(FVector(0,Side*489,54),FVector(15.8,.019,1.02),FLinearColor(.29f,.38f,.34f));
+        B(FVector(0,Side*487,106),FVector(15.8,.035,.065),Steel);
+        for(int Post=-750;Post<790;Post+=100)
+            B(FVector(Post,Side*487,57),FVector(.015,.022,.90),FLinearColor(.20f,.27f,.24f));
+        for(int Band:{0,1,2}) B(FVector(0,Side*489,247+Band*9),FVector(15.8,.018,Band==1?.035:.078),Band==1?Paper:Band==0?Green:Red);
+    }
+    B(FVector(789,0,254),FVector(.018,9.78,.24),Green);
+    B(FVector(788,0,254),FVector(.018,9.78,.035),Paper);
+    for(int Cross=-600;Cross<=600;Cross+=200) B(FVector(Cross,0,304.5),FVector(.022,9.8,.015),Steel);
+    for(int Seam=-400;Seam<=400;Seam+=100) B(FVector(0,Seam,304.5),FVector(15.8,.02,.015),Steel);
+    B(FVector(-140,485,163),FVector(3.12,.044,1.00),Ink);
+    B(FVector(-140,482,163),FVector(3.05,.025,.94),FLinearColor(.31f,.18f,.08f));
+    for(int Index=0;Index<5;++Index) {
+        const TCHAR* Ads[]={TEXT("chips"),TEXT("coffee"),TEXT("sale"),TEXT("milk"),TEXT("pasta")};
+        const double Center=-258+Index*59;
+        Poster(FVector(Center,479,159+Index%2*6),50,68,-90,Ads[Index]);
+        for(int Edge:{-1,1}) B(FVector(Center+Edge*18,477,190+Index%2*6),FVector(.092,.012,.033),Paper);
+    }
+    Board(FVector(-140,485,222),175,21,-90,Green,TEXT("MILE 17"),TEXT(""),TEXT("THIS WEEK'S OFFERS"),FColor(245,232,189));
+    for(int Vent:{-574,344,602}) {
+        B(FVector(Vent,488,218),FVector(.73,.03,.32),Steel);
+        for(int Slat=0;Slat<6;++Slat) B(FVector(Vent,486,207+Slat*4),FVector(.65,.02,.015),Ink);
+    }
+    Poster(FVector(-786,-185,149),52,69,0,TEXT("sale"));
     // Back counter: stock cabinets, work surface, notices and supply bins.
     B(FVector(748,64,43),FVector(.78,4.0,.86),FLinearColor(.38f,.34f,.27f),true);
     B(FVector(748,64,88),FVector(.84,4.06,.045),Steel,true);

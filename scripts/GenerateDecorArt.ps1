@@ -90,3 +90,70 @@ for($Y=0;$Y -lt 512;$Y++){for($X=0;$X -lt 512;$X++){
     $Wall.SetPixel($X,$Y,[System.Drawing.Color]::FromArgb(196+$N,190+$N,174+$N))
 }}
 $Wall.Save((Join-Path $Out 'wall.png'),[System.Drawing.Imaging.ImageFormat]::Png); $Wall.Dispose()
+
+$Products=Get-Content (Join-Path $Root 'art\ProductCatalog.json') -Raw | ConvertFrom-Json
+$Prices=@('1.99','2.29','1.49','1.69','0.89','3/$4','2.49','4.39','2.79','2.59','1.99','1.39','1.29','1.29','2.89','1.19','2.79','2.39','3.29','1.39','4.99','2.99','2/$5','3.49','5.69','1.29','2.19','4.29')
+$Ink=B '#182829'; $Gold=B '#FFCD53'; $Red=B '#B43122'; $White=B '#FFFBE9'; $Teal=B '#10554D'
+for($Index=0;$Index -lt $Products.Count;$Index++){
+    $Item=$Products[$Index]
+    $Tag=New-Object System.Drawing.Bitmap(512,128)
+    $Graph=[System.Drawing.Graphics]::FromImage($Tag)
+    $Graph.FillRectangle($White,0,0,512,128)
+    $Graph.FillRectangle($Teal,0,0,285,37)
+    Text $Graph $Item.brand 24 '#FFFFFF' 0 0 285 37
+    Text $Graph $Item.name 24 '#1A2C2F' 0 38 285 40
+    Text $Graph $Item.weight 20 '#1A2C2F' 152 81 130 40
+    for($Bar=12;$Bar -lt 142;$Bar+=$Rng.Next(4,9)){ $Graph.FillRectangle($Ink,$Bar,85,$Rng.Next(1,4),32) }
+    $Deal=$Index -in @(0,5,16,22)
+    if($Deal){$Graph.FillRectangle($Gold,285,0,227,128);Text $Graph 'SPECIAL' 23 '#AA281C' 285 0 227 36}
+    $Price=$Prices[$Index]
+    if(!$Price.Contains('/')){$Price='$'+$Price}
+    Text $Graph $Price 55 '#161C1D' 285 21 225 96 'Arial Black'
+    $Graph.Dispose(); $Tag.Save((Join-Path $Out ('tag_'+$Item.id+'.png')),[System.Drawing.Imaging.ImageFormat]::Png); $Tag.Dispose()
+}
+$Sale=New-Object System.Drawing.Bitmap(768,1024)
+$Graph=[System.Drawing.Graphics]::FromImage($Sale)
+$Graph.InterpolationMode=[System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$Graph.FillRectangle($White,0,0,768,1024)
+$Graph.FillRectangle($Teal,0,0,768,63)
+Text $Graph 'MILE 17    /    FOOD MART                  OPEN 24 HOURS' 25 '#FFFBE9' 14 0 740 63
+$Graph.FillRectangle($Red,0,63,768,154)
+Text $Graph 'WEEKLY SAVERS' 74 '#FFFBE9' 12 63 744 154 'Arial Black'
+for($Row=0;$Row -lt 3;$Row++){
+    $Item=$Products[@(0,22,16)[$Row]]
+    $Top=230+246*$Row
+    $Package=[System.Drawing.Bitmap]::FromFile((Join-Path $Root ('Saved\ProductArt\'+$Item.id+'.png')))
+    $Graph.DrawImage($Package,(New-Object System.Drawing.Rectangle(28,$Top,180,216)),(New-Object System.Drawing.Rectangle(343,0,338,512)),[System.Drawing.GraphicsUnit]::Pixel)
+    $Package.Dispose()
+    Text $Graph $Item.brand 29 '#10554D' 220 $Top 512 46
+    Text $Graph $Item.name 38 '#182829' 220 ($Top+42) 512 62 'Arial Black'
+    $Graph.FillRectangle($Gold,245,($Top+110),460,96)
+    Text $Graph (@('$1.99','2 FOR $5','$2.79')[$Row]) 62 '#9F2B1B' 245 ($Top+110) 460 96 'Arial Black'
+    $Graph.FillRectangle($Teal,18,($Top+231),732,3)
+}
+Text $Graph 'LIMIT 4 PER CUSTOMER   /   WHILE SUPPLIES LAST' 21 '#182829' 0 964 768 57
+$Graph.Dispose(); $Sale.Save((Join-Path $Out 'sale.png'),[System.Drawing.Imaging.ImageFormat]::Png); $Sale.Dispose()
+foreach($Brush in @($White,$Red,$Teal,$Ink,$Gold)){$Brush.Dispose()}
+foreach($Surface in @('gravel','rust','pegboard')){
+    $Map=New-Object System.Drawing.Bitmap(512,512)
+    $Graph=[System.Drawing.Graphics]::FromImage($Map)
+    if($Surface -eq 'pegboard'){
+        $Graph.Clear([System.Drawing.ColorTranslator]::FromHtml('#C5C6B9'))
+        $Hole=B '#585A52'; $Edge=B '#DEDDCF'
+        for($Row=8;$Row -lt 512;$Row+=16){for($Col=8;$Col -lt 512;$Col+=16){
+            $Graph.FillEllipse($Edge,$Col,($Row+1),5,5)
+            $Graph.FillEllipse($Hole,$Col,$Row,5,5)
+        }}
+        $Hole.Dispose();$Edge.Dispose()
+    }else{
+        $Palette=if($Surface -eq 'rust'){@('#6A5141','#9A6A46','#432C22','#6C776A','#8B846D')}else{@('#655B4D','#51483C','#8F8774','#645747','#474434')}
+        $Graph.Clear([System.Drawing.ColorTranslator]::FromHtml($Palette[0]))
+        $Pigment=@($Palette | ForEach-Object {B $_})
+        for($Dot=0;$Dot -lt 36000;$Dot++){
+            $Size=if($Dot -lt 650){$Rng.Next(5,27)}else{$Rng.Next(1,5)}
+            $Graph.FillEllipse($Pigment[$Rng.Next(0,5)],$Rng.Next(-5,512),$Rng.Next(-5,512),$Size,$Size)
+        }
+        foreach($Brush in $Pigment){$Brush.Dispose()}
+    }
+    $Graph.Dispose();$Map.Save((Join-Path $Out ($Surface+'.png')),[System.Drawing.Imaging.ImageFormat]::Png);$Map.Dispose()
+}

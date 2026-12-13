@@ -114,11 +114,14 @@ private:
     UPROPERTY() TObjectPtr<ATextRenderActor> ClockTime;
     UPROPERTY() TObjectPtr<USoundWaveProcedural> EntryChime;
     float DoorOpen = 0.f;
+    float DoorHold = 0.f;
     int32 DisplayedHour = -1;
     bool bPassedEntrance = false;
     bool bLeavingStore = false;
     void BuildStore();
     void BuildStoreDetails();
+    void BuildPlayground();
+    void DecorFinish(AStaticMeshActor* Actor,const FString& Name);
     void UpdateStore(float DeltaSeconds);
     void PlayEntryChime();
     void StartNightMusic();

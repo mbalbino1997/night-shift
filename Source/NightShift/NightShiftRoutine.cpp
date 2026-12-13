@@ -1,5 +1,6 @@
 #include "NightShiftMode.h"
 #include "NightShiftHuman.h"
+#include "StoreLayout.h"
 #include "Engine/StaticMeshActor.h"
 #include "Math/RotationMatrix.h"
 
@@ -27,10 +28,13 @@ namespace {
 // Customer-radius expanded footprint of the actual store furniture.
 // Keep the checkout side accessible, including the last refrigerator at X=340.
 struct FObstacle { double X0,X1,Y0,Y1; };
+constexpr FObstacle RackBounds(double Center) {
+    return {-463,174,Center-StoreLayout::RackClearance,Center+StoreLayout::RackClearance};
+}
 const FObstacle Obstacles[]={
     {289,461,-264,64},    // checkout, top overhang and personal clearance
-    {-463,174,113,257},   // central gondola
-    {-463,174,303,447},   // second gondola
+    RackBounds(StoreLayout::FrontRack),
+    RackBounds(StoreLayout::RearRack),
     {677,799,-161,292}    // back counter
 };
 bool SegmentClear(FVector A,FVector B) {
@@ -91,7 +95,7 @@ void ANightShiftMode::TickRoutine(float DT) {
     auto Shop=[&](){bLookAtTarget=false;bPhoneVisible=false;bReaching=false;ClearRoute();Phase=EShiftPhase::Shopping;PhaseTime=0;};
     if(Profile==2) {
         // The businessman makes one recognizable loop around the central gondola.
-        const FVector Stops[]={FVector(-535,45,0),FVector(-535,275,0),FVector(222,275,0),FVector(222,35,0),FVector(-175,35,0)};
+        const FVector Stops[]={FVector(-535,45,0),FVector(-535,StoreLayout::MiddleLane,0),FVector(222,StoreLayout::MiddleLane,0),FVector(222,12,0),FVector(-175,12,0)};
         if(RoutineStep<5){if(WalkAislesTo(Stops[RoutineStep],DT,102.f))Advance();return;}
         if(RoutineStep==5) {
             CustomerYaw=0;

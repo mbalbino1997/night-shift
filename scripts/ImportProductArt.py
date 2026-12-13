@@ -31,6 +31,10 @@ for entry in catalog:
         texture = lib.load_asset(folder + "/" + key)
     if not texture:
         raise RuntimeError("Texture import failed for " + key)
+    texture.set_editor_property("never_stream", True)
+    texture.set_editor_property("filter", unreal.TextureFilter.TF_TRILINEAR)
+    if not lib.save_loaded_asset(texture, False):
+        raise RuntimeError("Cannot save package texture " + key)
     mat_name = "M_" + key
     mat = lib.load_asset(folder + "/" + mat_name) if lib.does_asset_exist(folder + "/" + mat_name) else None
     if not mat:

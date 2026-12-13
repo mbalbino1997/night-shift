@@ -72,6 +72,11 @@ The source TGA files are decoded and packed into a padded RGBA atlas before FBX 
 
 E5 phone pose: estimate palm center from all four finger bases, then solve individual constrained finger angles once against the physical dimensions of the phone. Cache the resulting local rotations; log the average fingertip target error in centimeters. This geometric contact approximation does not validate the rendered skin surface.
 
+## Mile 17 store and Cedar Hollow
+Run `scripts/BuildAndRun.ps1` after updating to regenerate the printed shelf tags, weekly circular, package materials, glass and park surfaces. A build-only run skips this step. Both sides of the two shelving units are accessible. The rear passage runs along the weekly specials board. Cross the road opposite the automatic doors to reach the playground.
+
+The original 84-second radio loop **After the Last Bus** starts with a quiet keyboard tune before the harmony slips and the pulse becomes uneven. The track keeps time outdoors. Through the open entrance it is muffled and quieter, and the closed doors cut it off. The player's position controls the mix even when using CCTV.
+
 ## E6 — verified original mesh renderer
 The pinned Business_Male_01 facial FBX contains 3925 vertices, 7435 triangles, 80 skin clusters and material face counts 4122/2928/385. E6 validates the source hashes, topology and bind alignment. The hidden skeletal mesh provides the pose; the procedural mesh draws the original body and textured scalp (7050 triangles) with Unreal-facing winding. The remaining 385 masked hair-card triangles are validated but not drawn. Blinks and smiles use the original morph deltas. Source asset credit: Microsoft Rocketbox, MIT (see THIRD_PARTY_NOTICES.md).
 
