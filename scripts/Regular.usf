@@ -25,4 +25,27 @@ float Crease = (1-smoothstep(.001,.004,abs(Lid-.026)))*(1-smoothstep(.029,.053,a
 float Cheek = abs(Side-.032-.54*(Down-.354)+2.5*(Down-.39)*(Down-.39));
 float Smile = (1-smoothstep(.001,.006,Cheek))*smoothstep(.349,.38,Down)*(1-smoothstep(.404,.456,Down));
 Skin *= 1 - .20*Forehead - .26*Crease - .24*Smile;
+if (BlackTears > 0 && Down > .285 && Down < .50 && Side < .14) {
+    // Follow the lower lid in the head atlas, with separate rivulets on each cheek.
+    float rightEye = step(.5,AtlasUV.x);
+    float height = Down - .294 + 6*(Side-.071)*(Side-.071);
+    float t = saturate(BlackTears*1.09 - rightEye*.09);
+    float pool = length(float2((Side-.071)/.027, height/.007));
+    float ink = (1-smoothstep(.72,1.12,pool))*smoothstep(0,.15,t);
+    float wet = 0;
+    for (int i=0;i<3;i++) {
+        float offset = (i-1)*.011 + (rightEye-.5)*.006;
+        float run = saturate(t*1.22-abs(i-1)*.19);
+        float tip = run*(i==1 ? .164-.036*rightEye : i==0 ? .042+.04*rightEye : .079-.053*rightEye);
+        float flow = Side-.071-offset - height*(.016+.125*i) - .002*sin(height*91+i+rightEye*4);
+        float width = (i==1?.0045:.0021) + .004*exp(-max(0,height)*55) + .0008*Noise;
+        width *= .89+.17*sin(height*153+rightEye*7+i);
+        float streak = (1-smoothstep(width*.66,width+.001,abs(flow)))*(1-smoothstep(tip-.004,tip,height));
+        float drop = length(float2(flow,(height-tip)*.65));
+        float glint = length(float2(flow+width*.48,(height-tip+.002)*.65));
+        wet = max(wet,.12*(1-smoothstep(0,width*.67,glint))+.021*exp(-abs(flow/width+.55)*6));
+        ink = max(ink, max(streak,1-smoothstep(width,width*1.5,drop))*smoothstep(0,.12,run)*smoothstep(-.006,.002,height));
+    }
+    Skin = lerp(Skin,float3(.006,.0007,.0012)+wet,saturate(ink));
+}
 return lerp(Skin,Silver,Hair);

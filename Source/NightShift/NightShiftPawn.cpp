@@ -19,7 +19,7 @@ ANightShiftPawn::ANightShiftPawn() {
 }
 void ANightShiftPawn::SetupPlayerInputComponent(UInputComponent* Input) {
     Super::SetupPlayerInputComponent(Input);
-    for(const FKey& Key:{EKeys::Left,EKeys::Right,EKeys::Enter,EKeys::N,EKeys::V}) {
+    for(const FKey& Key:{EKeys::Left,EKeys::Right,EKeys::Enter,EKeys::N,EKeys::V,EKeys::B}) {
         Input->BindKey(Key,IE_Pressed,this,&ANightShiftPawn::MenuKey);
     }
     Input->BindAxis("MoveForward",this,&ANightShiftPawn::Forward);

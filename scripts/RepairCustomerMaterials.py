@@ -114,7 +114,7 @@ for row in manifest:
         if i==3 and k in ("head","hair") and p.stem.lower().startswith("f018_"):
             tint=mel.create_material_expression(mat,unreal.MaterialExpressionCustom,-260,0)
             pins=[]
-            for pin_name in ("Diffuse","AtlasUV"):
+            for pin_name in ("Diffuse","AtlasUV","BlackTears"):
                 pin=unreal.CustomInput()
                 pin.set_editor_property("input_name",pin_name)
                 pins.append(pin)
@@ -123,6 +123,10 @@ for row in manifest:
             code=(root/"scripts"/"Regular.usf").read_text(encoding="utf-8")
             tint.set_editor_property("code",("const bool HairLayer=true;\n" if k=="hair" else "const bool HairLayer=false;\n")+code)
             uv=mel.create_material_expression(mat,unreal.MaterialExpressionTextureCoordinate,-520,-180)
+            tears=mel.create_material_expression(mat,unreal.MaterialExpressionScalarParameter,-520,-320)
+            tears.set_editor_property("parameter_name","BlackTears")
+            if not mel.connect_material_expressions(tears,"",tint,"BlackTears"):
+                raise RuntimeError("Could not connect the regular's tear animation")
             if not (mel.connect_material_expressions(node,"RGB",tint,"Diffuse") and mel.connect_material_expressions(uv,"",tint,"AtlasUV") and mel.connect_material_property(tint,"",unreal.MaterialProperty.MP_BASE_COLOR)):
                 raise RuntimeError("Could not connect the regular's skin and hair shader")
         elif not mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR):mel.connect_material_property(node,"",unreal.MaterialProperty.MP_BASE_COLOR)
@@ -160,4 +164,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v9.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v10.txt").write_text("ok",encoding="utf-8")

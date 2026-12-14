@@ -71,12 +71,15 @@ void ANightShiftHUD::DrawHUD() {
         Print(Choices[Lang],322,411,34,Cream,300,true);
         Print(TEXT(">"),482,412,32,Cream,32);
         Print(Local(TEXT("Voices in English"),TEXT("Voci in inglese"),TEXT("Voces en inglés"),TEXT("Voix en anglais")),118,472,22,Mint,390);
-        Box(118,535,408,59,Cream);
-        Print(Local(TEXT("[ENTER]    Start shift"),TEXT("[INVIO]    Inizia il turno"),TEXT("[INTRO]    Iniciar turno"),TEXT("[ENTRÉE]    Commencer")),322,549,29,Pine,370,true);
-        const TCHAR* Mode=Shift->VisitMode()==EVisit::Strange?Local(TEXT("Anomaly"),TEXT("Anomalia"),TEXT("Anomalía"),TEXT("Anomalie")):
-            Shift->VisitMode()==EVisit::Random?Local(TEXT("Random"),TEXT("Casuale"),TEXT("Aleatorio"),TEXT("Aléatoire")):
-            Local(TEXT("Normal"),TEXT("Normale"),TEXT("Normal"),TEXT("Normal"));
-        Print(FString::Printf(TEXT("[V]    %s    /    %s"),Local(TEXT("First visit"),TEXT("Prima visita"),TEXT("Primera visita"),TEXT("Première visite")),Mode),322,602,23,Mint,400,true);
+        auto Option=[&](EVisit Mode) {
+            return Mode==EVisit::Strange?Local(TEXT("Anomaly"),TEXT("Anomalia"),TEXT("Anomalía"),TEXT("Anomalie")):
+                Mode==EVisit::Random?Local(TEXT("Random"),TEXT("Casuale"),TEXT("Aleatorio"),TEXT("Aléatoire")):
+                Local(TEXT("Normal"),TEXT("Normale"),TEXT("Normal"),TEXT("Normal"));
+        };
+        Print(FString::Printf(TEXT("[V]    00:00    /    %s"),Option(Shift->VisitMode())),118,505,23,Mint,408);
+        Print(FString::Printf(TEXT("[B]    02:00    /    %s"),Option(Shift->SecondVisitMode())),118,536,23,Mint,408);
+        Box(118,574,408,51,Cream);
+        Print(Local(TEXT("[ENTER]    Start shift"),TEXT("[INVIO]    Inizia il turno"),TEXT("[INTRO]    Iniciar turno"),TEXT("[ENTRÉE]    Commencer")),322,584,29,Pine,370,true);
         return;
     }
     if(Shift->IsReading()) {
@@ -137,7 +140,7 @@ void ANightShiftHUD::DrawHUD() {
             Print(Local(TEXT("YOU DIED"),TEXT("SEI MORTO"),TEXT("HAS MUERTO"),TEXT("VOUS ÊTES MORT")),640,333,48,Red,710,true);
         return;
     }
-    if(NightEncounter::HasSnow(Scene) || Scene==EIncident::Grin) return;
+    if(NightEncounter::HasSnow(Scene) || Scene==EIncident::Grin || Scene==EIncident::QuietSmile || Scene==EIncident::LastTick) return;
     DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
     Box(27,26,252,45,Glass);
     Box(27,26,5,45,Red);

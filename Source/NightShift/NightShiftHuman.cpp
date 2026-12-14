@@ -523,14 +523,14 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             const FQuat Reference=RestComponent[Head].GetRotation();
             const FQuat Base=FQuat::Slerp(Reference,(NeckDelta*Reference).GetNormalized(),.25);
             T.SetRotation((FQuat(Right,SmoothedTilt)*Q*Base).GetNormalized());
-            if(Fixation>0 && LookAt) {
-                const FVector Direction=(GetActorTransform().InverseTransformPosition(LookTarget)-T.GetLocation()).GetSafeNormal();
-                const FQuat Face=FRotationMatrix::MakeFromXZ(Direction,FVector::UpVector).ToQuat()*
-                    FRotationMatrix::MakeFromXZ(Forward,FVector::UpVector).ToQuat().Inverse();
-                const FQuat Horror=FQuat(Direction,HeadRoll)*Face*Reference;
-                T.SetRotation(FQuat::Slerp(T.GetRotation(),Horror,Fixation).GetNormalized());
-            }
         } else T.SetRotation((FQuat(Right,SmoothedTilt)*Q*T.GetRotation()).GetNormalized());
+        if(Fixation>0 && LookAt) {
+            const FVector Direction=(GetActorTransform().InverseTransformPosition(LookTarget)-T.GetLocation()).GetSafeNormal();
+            const FQuat Face=FRotationMatrix::MakeFromXZ(Direction,FVector::UpVector).ToQuat()*
+                FRotationMatrix::MakeFromXZ(Forward,FVector::UpVector).ToQuat().Inverse();
+            const FQuat Horror=FQuat(Direction,HeadRoll)*Face*RestComponent[Head].GetRotation();
+            T.SetRotation(FQuat::Slerp(T.GetRotation(),Horror,Fixation).GetNormalized());
+        }
         Local[Head]=Parents[Head]==INDEX_NONE?T:T.GetRelativeTransform(Component[Parents[Head]]);
     }
     Rebuild();
@@ -583,6 +583,11 @@ void ANightShiftHuman::OffsetBone(int32 Bone,FVector Delta) {
     Local[Bone]=Parents[Bone]==INDEX_NONE?T:T.GetRelativeTransform(Component[Parents[Bone]]);
     Rebuild();
 }
+void ANightShiftHuman::SetBlackTears(float Amount) {
+    if(Amount==TearAmount) return;
+    TearAmount=Amount;
+    Body->SetScalarParameterValueOnMaterials(TEXT("BlackTears"),Amount);
+}
 void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool WaitingAtTill) {
     if(Head==INDEX_NONE) return;
     const float DT=FMath::Clamp(Time-LastFaceTime,0.f,.1f);
@@ -601,7 +606,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     }
     const float Elapsed=Profile==2?BlinkAge:Time-BlinkStart;
     const bool Bilateral=bRawSourceReady||(UpperLid[0]!=INDEX_NONE && UpperLid[1]!=INDEX_NONE && UpperLid[0]!=UpperLid[1]);
-    const float Blink=bBlinkSuppressed||!Bilateral||Elapsed<0.f||Elapsed>BlinkDuration?0.f:
+    const float Blink=bBlinkSuppressed||Fixation>.5f||TearAmount>0||!Bilateral||Elapsed<0.f||Elapsed>BlinkDuration?0.f:
         FMath::SmoothStep(0.f,BlinkDuration*.32f,Elapsed)*(1.f-FMath::SmoothStep(BlinkDuration*.52f,BlinkDuration,Elapsed));
     RawBlink=Blink;
     const float Squint=FMath::Max(0.f,FMath::Sin(Time*1.14f+Profile));
@@ -628,8 +633,9 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
         OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8)+Speaking*(Profile==3?.14:.05)-.24*Stress)/Scale));
         const double Mouth=Profile==2?(WaitingAtTill?.085:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
         if(!bRawSourceReady) {
-            const double Smile=Profile==3?.12*Squint+.09*Speaking:-.12*Stress+.02*Squint;
-            OffsetBone(MouthCorner[S],Up*((Mouth+Smile+.02*FMath::Sin(Time*.9+S))/Scale));
+            const double Smile=Profile==3?.12*Squint*(1-Fixation)+.09*Speaking+1.06*Grin:-.12*Stress+.02*Squint;
+            const FVector Sideways=HeadDelta.RotateVector(Right)*(S==0?-.63:.63)*Grin;
+            OffsetBone(MouthCorner[S],(Up*(Mouth+Smile+.02*FMath::Sin(Time*.9+S))+Sideways)/Scale);
             OffsetBone(Cheek[S],Up*((.45*Smile+.05*Speaking)/Scale));
         }
         if(Component.IsValidIndex(Eye[S])) {

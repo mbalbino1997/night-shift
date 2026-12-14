@@ -3,7 +3,7 @@
 
 // Pure rules kept separate from rendering and NPC movement.
 enum class EShiftPhase : uint8 { Arriving, Routine, Shopping, Unloading, Checkout, Collecting, Departing, Resetting, Won, Incident };
-enum class EShiftAnomaly : uint8 { None, Head, Hand, Product, CCTV, Light, Duplicate, Watcher };
+enum class EShiftAnomaly : uint8 { None, Head, Hand, Product, CCTV, Light, Duplicate, Watcher, Rewind };
 
 struct FShiftRules {
     static constexpr int32 TargetHours = 3;

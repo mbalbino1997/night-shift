@@ -134,10 +134,16 @@ void ANightShiftMode::TickRoutine(float DT) {
         }
         if(RoutineStep==2){if(WalkTo(FVector(-545,10,0),DT,64.f))Advance();return;}
         if(RoutineStep==3){
-            Face(FVector(-780,10,261));
+            Face(NightClock::Center);
             if(RoutineTime==0) Say(ECustomerLine::Clock);
             Status=TEXT("The customer is looking at the wall clock.");
-            Pause(4.5f);return;
+            if(Anomaly==EShiftAnomaly::Rewind) {
+                if(RoutineTime+DT>=NightClock::Start && RewindTime<0)
+                    RewindTime=RoutineTime+DT-NightClock::Start;
+                if(Human) Human->SetBlackTears(NightClock::Tears(RewindTime));
+                Pause(NightClock::LongStop);
+            } else Pause(NightClock::NormalStop);
+            return;
         }
         Shop();return;
     }

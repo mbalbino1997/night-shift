@@ -20,6 +20,7 @@ void ANightShiftMode::MenuKey(FKey Key) {
     if(!Player || !Player->GetPawn()) return;
     if(bMenu) {
         if(Key==EKeys::V) Visit=static_cast<EVisit>((static_cast<int>(Visit)+1)%3);
+        if(Key==EKeys::B) SecondVisit=static_cast<EVisit>((static_cast<int>(SecondVisit)+1)%3);
         if(Key==EKeys::Left || Key==EKeys::Right)
             SubtitleLanguage=(SubtitleLanguage+ShiftDialogue::Choices+(Key==EKeys::Left?-1:1))%ShiftDialogue::Choices;
         if(Key!=EKeys::Enter) return;

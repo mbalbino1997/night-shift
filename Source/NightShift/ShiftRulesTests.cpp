@@ -12,7 +12,7 @@ bool FWatcherTest::RunTest(const FString& Parameters) {
     using namespace NightEncounter;
     TestTrue(TEXT("Direct access to strange visit"),IsThreat(EVisit::Strange,2,false));
     TestFalse(TEXT("Normal visit stays normal"),IsThreat(EVisit::Ordinary,2,true));
-    for(int32 Profile:{0,3}) TestFalse(TEXT("Later regulars unchanged"),IsThreat(EVisit::Strange,Profile,true));
+    TestFalse(TEXT("The hurried customer stays ordinary"),IsThreat(EVisit::Strange,0,true));
     TestTrue(TEXT("Random visit can vary"),IsThreat(EVisit::Random,2,true) && !IsThreat(EVisit::Random,2,false));
     TestEqual(TEXT("One full second of eye contact"),Reveal(.18f)*Reveal(1.18f),1.f);
     TestEqual(TEXT("Normal again before shopping"),Reveal(1.43f),0.f);
@@ -40,6 +40,30 @@ bool FWatcherTest::RunTest(const FString& Parameters) {
     TestEqual(TEXT("Next regular"),Shift.Hour,1);
     TestFalse(TEXT("Serving the watcher is fatal"),Shift.Resolve(false,EShiftAnomaly::Watcher));
     TestEqual(TEXT("Back to midnight"),Shift.Hour,0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRewindTest,"NightShift.Incidents.SecondVisit",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FRewindTest::RunTest(const FString& Parameters) {
+    using namespace NightClock;
+    TestFalse(TEXT("Ordinary visit"),NightEncounter::IsThreat(EVisit::Ordinary,3,true));
+    TestTrue(TEXT("Anomalous visit"),NightEncounter::IsThreat(EVisit::Strange,3,false));
+    TestTrue(TEXT("Both draws possible"),NightEncounter::IsThreat(EVisit::Random,3,true) &&
+        !NightEncounter::IsThreat(EVisit::Random,3,false));
+    TestTrue(TEXT("The longer pause contains the tears"),LongStop>NormalStop && LongStop>Start+Duration);
+    TestTrue(TEXT("Tears fade before shopping"),Tears(0)==0 && Tears(1.7f)==1 && Tears(Duration)==0);
+    TestTrue(TEXT("Wait, smile, recover"),Smile(2.f)==0 && Smile(4.f)==1 && Smile(Goodbye)==0);
+    TestEqual(TEXT("Normal clock at four"),WallMinutes(4,-1),240.f);
+    TestEqual(TEXT("Starts at two"),WallMinutes(2,0),120.f);
+    TestTrue(TEXT("Clock continues through the next customer"),WallMinutes(4,51)<WallMinutes(2,50));
+    TestTrue(TEXT("Reverse across midnight"),WallMinutes(4,77)>1438.f && WallMinutes(4,77)<1440.f);
+    TestEqual(TEXT("Reset at midnight"),WallMinutes(0,40),0.f);
+    TestEqual(TEXT("Clock restored at shift end"),WallMinutes(6,40),360.f);
+    FShiftRules Shift;
+    Shift.Hour=1;
+    TestTrue(TEXT("Refusal advances to four"),Shift.Resolve(true,EShiftAnomaly::Rewind) && Shift.Hour==2);
+    Shift.Hour=1;
+    TestTrue(TEXT("Payment returns to midnight"),!Shift.Resolve(false,EShiftAnomaly::Rewind) && Shift.Hour==0);
     return true;
 }
 

@@ -20,6 +20,7 @@ public:
         Fixation=Stare; Gape=Scream; Grin=Smile; HeadRoll=Twist;
     }
     void SetVault(float Load,float Air) { VaultLoad=Load; VaultAir=Air; }
+    void SetBlackTears(float Amount);
     void SetGrasp(float Reach,float Bend,int32 Side,float Grip) {
         Extension=Reach;
         Crouch=Bend;
@@ -43,6 +44,7 @@ public:
 private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> FaceMaterial;
     float Fixation=0,Gape=0,Grin=0,HeadRoll=0;
+    float TearAmount=0;
     float VaultLoad=0,VaultAir=0;
     float Extension=0,Crouch=0,GripAmount=0;
     int32 GripSide=INDEX_NONE;

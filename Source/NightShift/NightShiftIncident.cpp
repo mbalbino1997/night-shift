@@ -66,7 +66,7 @@ void ANightShiftMode::ChangeIncident(EIncident Next) {
     Waypoint=0;
     Elapsed=SoundDelay=0;
     if(Next!=EIncident::Aisle && bCCTV) ToggleCCTV();
-    if(Next==EIncident::Call || Next==EIncident::TurnKey || Next==EIncident::Interference)
+    if(Next==EIncident::Call || Next==EIncident::TurnKey || Next==EIncident::Interference || Next==EIncident::LastTick)
         SetActionView(Next!=EIncident::Call || !bOnSpeaker);
     if(Next==EIncident::TurnKey) {
         bDoorLocked=true;
@@ -82,7 +82,7 @@ void ANightShiftMode::ChangeIncident(EIncident Next) {
         SetActionView(true);
         ActionArm->SetVisibility(false);
     }
-    if(HasSnow(Next) || Next==EIncident::Rush || Next==EIncident::Blackout)
+    if(HasSnow(Next) || Next==EIncident::Rush || Next==EIncident::Blackout || Next==EIncident::LastTick)
         PlayIncidentSound(Next);
 }
 
@@ -177,6 +177,34 @@ void ANightShiftMode::TickIncident(float DT) {
         GazeTarget=Camera;
         Face(1,A,0,A*(.30f-.42f*FlightProgress));
         if(Elapsed>=FatalCut) ChangeIncident(EIncident::Blackout);
+        break;
+    }
+    case EIncident::QuietSmile: {
+        const float Smile=NightClock::Smile(Elapsed);
+        const float Stare=FMath::SmoothStep(0.f,.42f,Elapsed)*(1-FMath::SmoothStep(4.4f,5.f,Elapsed));
+        Face(Stare,0,Smile,-.16f*Smile);
+        if(Elapsed>=NightClock::Goodbye) {
+            Face(0,0,0,0);
+            bCorrect=Rules.Resolve(true,Anomaly);
+            bLookAtTarget=false;
+            PhaseTime=0;
+            Phase=EShiftPhase::Departing;
+            Incident=EIncident::None;
+        }
+        break;
+    }
+    case EIncident::LastTick: {
+        const float Focus=FMath::SmoothStep(0.f,1.8f,Elapsed);
+        const FVector End=CustomerPos+FVector(72,0,149);
+        const FVector Camera=FMath::Lerp(ViewOrigin,End,Focus);
+        const FQuat Look=(CustomerPos+FVector(0,0,149)-End).Rotation().Quaternion();
+        ActionView->SetActorLocationAndRotation(Camera,FQuat::Slerp(ViewAngle.Quaternion(),Look,Focus));
+        ActionView->GetCameraComponent()->SetFieldOfView(83-46*Focus);
+        GazeTarget=Camera;
+        Face(Focus,0,0,.26f*Focus);
+        if(Human) Human->SetBlackTears(FMath::SmoothStep(.51f,1.94f,Elapsed));
+        SetShopLights(1-.84f*FMath::SmoothStep(1.95f,2.4f,Elapsed));
+        if(Elapsed>=2.4f) ChangeIncident(EIncident::Blackout);
         break;
     }
     case EIncident::Grin: {

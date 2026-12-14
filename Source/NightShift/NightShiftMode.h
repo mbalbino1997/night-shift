@@ -48,11 +48,12 @@ public:
     bool IsCheckout() const { return Phase == EShiftPhase::Checkout; }
     bool IsWon() const { return Rules.Won(); }
     EVisit VisitMode() const { return Visit; }
+    EVisit SecondVisitMode() const { return SecondVisit; }
     EIncident IncidentState() const { return Incident; }
     float IncidentSeconds() const { return Elapsed; }
     FString IncidentHint() const;
 private:
-    EVisit Visit=EVisit::Strange;
+    EVisit Visit=EVisit::Ordinary, SecondVisit=EVisit::Strange;
     EIncident Incident=EIncident::None;
     float Elapsed=0, SoundDelay=0, CallDuration=0;
     int32 Waypoint=0;
@@ -182,11 +183,13 @@ private:
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> DoorLeft;
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> DoorRight;
     UPROPERTY() TObjectPtr<AStaticMeshActor> ClockHourHand;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> ClockMinuteHand;
     UPROPERTY() TObjectPtr<ATextRenderActor> ClockTime;
     UPROPERTY() TObjectPtr<USoundWaveProcedural> EntryChime;
     float DoorOpen = 0.f;
     float DoorHold = 0.f;
-    int32 DisplayedHour = -1;
+    int32 DisplayedMinute = -1;
+    float RewindTime=-1;
     bool bPassedEntrance = false;
     bool bLeavingStore = false;
     void BuildStore();

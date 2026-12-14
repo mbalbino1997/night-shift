@@ -21,7 +21,7 @@
 
 namespace {
 using StoreLayout::EntranceCenter;
-const FVector ClockCenter(-780,10,261);
+const FVector& ClockCenter=NightClock::Center;
 const FLinearColor Cream(.64f,.60f,.51f);
 const FLinearColor Dark(.055f,.065f,.067f);
 const FLinearColor Steel(.30f,.32f,.31f);
@@ -307,7 +307,7 @@ void ANightShiftMode::BuildStore() {
         if(Mark) Mark->SetActorRotation(FQuat::FindBetweenNormals(FVector::UpVector,Dir));
     }
     ClockHourHand=B(ClockCenter+FVector(10,0,7),FVector(.025,.028,.14),Dark,false);
-    B(ClockCenter+FVector(11,0,10),FVector(.025,.016,.20),Dark,false);
+    ClockMinuteHand=B(ClockCenter+FVector(11,0,10),FVector(.025,.016,.20),Dark,false);
     ClockTime=Sign(ClockCenter+FVector(10,0,-40),FRotator(0,0,0),TEXT("00:00"),8,FColor(52,54,49));
     UpdateClock();
     // Diffuse, evenly spaced overhead fixtures; deliberately no horror colors.
@@ -348,17 +348,24 @@ void ANightShiftMode::BuildStore() {
     BuildTelevision();
 }
 void ANightShiftMode::UpdateClock() {
-    if(DisplayedHour==GetHour()) return;
-    DisplayedHour=GetHour();
-    const double A=(GetHour()%12)*PI/6.0;
-    const FVector Dir(0,-FMath::Sin(A),FMath::Cos(A));
-    if(ClockHourHand) {
-        ClockHourHand->SetActorLocation(ClockCenter+FVector(10,0,0)+Dir*7);
-        ClockHourHand->SetActorRotation(FQuat::FindBetweenNormals(FVector::UpVector,Dir));
+    const float Minutes=NightClock::WallMinutes(GetHour(),RewindTime);
+    const int32 Reading=FMath::FloorToInt(Minutes);
+    if(RewindTime<0 && DisplayedMinute==Reading) return;
+    auto Hand=[](AStaticMeshActor* Part,double Depth,double Radius,double Angle) {
+        if(!Part) return;
+        const FVector Dir(0,-FMath::Sin(Angle),FMath::Cos(Angle));
+        Part->SetActorLocationAndRotation(ClockCenter+FVector(Depth,0,0)+Dir*Radius,
+            FQuat::FindBetweenNormals(FVector::UpVector,Dir));
+    };
+    Hand(ClockHourHand,10,7,Minutes*PI/360.);
+    Hand(ClockMinuteHand,11,10,Minutes*PI/30.);
+    if(ClockTime && DisplayedMinute!=Reading) {
+        DisplayedMinute=Reading;
+        ClockTime->GetTextRender()->SetText(FText::FromString(FString::Printf(TEXT("%02d:%02d"),Reading/60,Reading%60)));
     }
-    if(ClockTime) ClockTime->GetTextRender()->SetText(FText::FromString(FString::Printf(TEXT("%02d:00"),GetHour())));
 }
 void ANightShiftMode::UpdateStore(float DT) {
+    if(RewindTime>=0 && !Rules.Won()) RewindTime+=DT;
     const bool bCustomer=!CustomerParts.IsEmpty() && FVector::Dist2D(CustomerPos,EntranceCenter)<220.f;
     bool bPlayer=false;
     if(auto* PC=GetWorld()->GetFirstPlayerController()) if(APawn* P=PC->GetPawn())

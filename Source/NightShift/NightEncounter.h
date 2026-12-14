@@ -4,7 +4,7 @@
 enum class EVisit : uint8 { Strange, Random, Ordinary };
 enum class EIncident : uint8 {
     None, Aisle, Interference, Lunge, Grin, Exit, Window, Ring, Call, Deadline,
-    TurnKey, Safe, Rush, Blackout
+    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick
 };
 
 namespace NightEncounter {
@@ -29,7 +29,7 @@ namespace NightEncounter {
         return Elapsed<Seconds && Player.X>-795 && FVector::Dist2D(Player,Lock)<161.;
     }
     inline bool IsThreat(EVisit Visit,int32 Profile,bool Draw) {
-        return Profile==2 && (Visit==EVisit::Strange || (Visit==EVisit::Random && Draw));
+        return (Profile==2 || Profile==3) && (Visit==EVisit::Strange || (Visit==EVisit::Random && Draw));
     }
     inline float Reveal(float Time) {
         return FMath::SmoothStep(0.f,.18f,Time)*(1.f-FMath::SmoothStep(1.18f,1.42f,Time));
@@ -38,5 +38,24 @@ namespace NightEncounter {
     constexpr float RefusalTurn=RefusalStare+.65f+1.35f;
     inline float RefusalReveal(float Time) {
         return FMath::SmoothStep(RefusalStare,RefusalStare+.65f,Time);
+    }
+}
+
+namespace NightClock {
+    inline const FVector Center(-780,10,261);
+    constexpr float NormalStop=4.5f, LongStop=7.f;
+    constexpr float Start=3.95f, Duration=2.35f;
+    constexpr float Goodbye=5.1f;
+    inline float Tears(float Time) {
+        return FMath::SmoothStep(0.f,1.52f,Time)*(1.f-FMath::SmoothStep(Duration-.28f,Duration,Time));
+    }
+    // The wall clock runs independently of the till and customer schedule.
+    inline float WallMinutes(int Hour,float Time) {
+        if(Time<0 || Hour==0 || Hour>=6) return Hour*60.f;
+        const float Back=Time+44.f*FMath::SmoothStep(0.f,Duration,Time);
+        return FMath::Fmod(1560.f-FMath::Fmod(Back,1440.f),1440.f);
+    }
+    inline float Smile(float Time) {
+        return FMath::SmoothStep(2.45f,3.37f,Time)*(1.f-FMath::SmoothStep(4.17f,4.84f,Time));
     }
 }

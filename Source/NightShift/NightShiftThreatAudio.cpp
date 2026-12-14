@@ -53,6 +53,7 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         case EIncident::Ring: Source=NightEncounter::PhoneBase;Length=1.4;break;
         case EIncident::TurnKey: Source=NightEncounter::Lock;Length=.42;break;
         case EIncident::Lunge: Length=NightEncounter::FatalCut;Spatial=false;break;
+        case EIncident::LastTick: Length=2.4;Spatial=false;break;
         case EIncident::Rush: Length=5.8;Spatial=false;break;
         case EIncident::Blackout: Length=1.22;Spatial=false;break;
         default: break;
@@ -82,6 +83,14 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
             case EIncident::TurnKey: {
                 const double Hit=T<.13?T:T-.13;
                 Y=FMath::Exp(-36*Hit)*(.52*White+.33*Sin(634*Hit)+.34*Sin(164*Hit));
+                break;
+            }
+            case EIncident::LastTick: {
+                // Reversed clock ticks accelerate as the room goes dark.
+                const double Beat=2*T+1.4*T*T;
+                const double Rise=Beat-FMath::FloorToDouble(Beat);
+                Y=FMath::Exp(13*(Rise-1))*(.36*Mid+.18*Sin(861*T)+.13*Sin(1375*T))
+                    +(.05+.065*T)*Sin(92*T-12*T*T);
                 break;
             }
             case EIncident::Grin:

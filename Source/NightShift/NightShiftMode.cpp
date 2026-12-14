@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -46,6 +47,8 @@ AStaticMeshActor* ANightShiftMode::Shape(FVector P,FVector S,FLinearColor Color,
 void ANightShiftMode::StartPlay() {
     Super::StartPlay();
     Random.GenerateNewSeed();
+    // Let Unreal prepare the new face material during the menu and first visit.
+    LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/SK_Customer_3.SK_Customer_3"));
     BuildStore();
     PlaceNote();
     BuildIncidentProps();
@@ -69,8 +72,10 @@ void ANightShiftMode::StartPlay() {
     }
 }
 EShiftAnomaly ANightShiftMode::SelectAnomaly() {
-    return NightEncounter::IsThreat(Visit,Profile,Visit==EVisit::Random && Random.FRand()<.5f)
-        ? EShiftAnomaly::Watcher : EShiftAnomaly::None;
+    const EVisit Choice=Profile==3?SecondVisit:Visit;
+    if(!NightEncounter::IsThreat(Choice,Profile,Choice==EVisit::Random && Random.FRand()<.5f))
+        return EShiftAnomaly::None;
+    return Profile==3?EShiftAnomaly::Rewind:EShiftAnomaly::Watcher;
 }
 void ANightShiftMode::ClearCustomer() {
     StopVoice();
@@ -97,6 +102,8 @@ void ANightShiftMode::ClearCustomer() {
 }
 void ANightShiftMode::SpawnCustomer() {
     ClearCustomer();
+    if(Rules.Hour==0) RewindTime=-1;
+    UpdateClock();
     Profile=FShiftRules::CustomerProfile(Rules.Hour);
     Required=FShiftRules::BasketSize(Profile); Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
     Grasp=Extension=Crouch=0;
@@ -215,7 +222,7 @@ void ANightShiftMode::Tick(float DT) {
         WalkTo(Entrance,DT,Profile==3?68.f:Profile==0?175.f:102.f);
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
             // Refused customers leave their groceries behind until the loop resets.
-            if(!bTakingGoods) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
+            if(!bTakingGoods && !bCorrect) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
             ClearCustomer();
             if(Rules.Won()) { Phase=EShiftPhase::Won; Status=TEXT("06:00. You survived. Press T to play again."); }
             else SpawnCustomer();
@@ -237,13 +244,15 @@ void ANightShiftMode::Scan(APawn* P) {
 void ANightShiftMode::Decide(APawn* P,bool bReject) {
     if(bMenu || bReading || Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
     if(!bReject && Scanned<Required) { Status=TEXT("Scan all products before accepting payment."); return; }
-    if(Anomaly==EShiftAnomaly::Watcher) {
+    if(Anomaly==EShiftAnomaly::Watcher || Anomaly==EShiftAnomaly::Rewind) {
         StopVoice();
         Phase=EShiftPhase::Incident;
         PhaseTime=0;
         bTakingGoods=bFarewell=false;
         ClearRoute();
-        ChangeIncident(bReject?EIncident::Grin:EIncident::Interference);
+        if(Anomaly==EShiftAnomaly::Rewind)
+            ChangeIncident(bReject?EIncident::QuietSmile:EIncident::LastTick);
+        else ChangeIncident(bReject?EIncident::Grin:EIncident::Interference);
         return;
     }
     bCorrect=Rules.Resolve(bReject,Anomaly);
