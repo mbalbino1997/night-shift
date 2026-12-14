@@ -4,7 +4,7 @@
 enum class EVisit : uint8 { Strange, Random, Ordinary };
 enum class EIncident : uint8 {
     None, Aisle, Interference, Lunge, Grin, Exit, Window, Ring, Call, Deadline,
-    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick, SawIt, ShadowRise
+    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick
 };
 
 namespace NightEncounter {
@@ -38,16 +38,6 @@ namespace NightEncounter {
     constexpr float RefusalTurn=RefusalStare+.65f+1.35f;
     inline float RefusalReveal(float Time) {
         return FMath::SmoothStep(RefusalStare,RefusalStare+.65f,Time);
-    }
-}
-
-namespace NightShadow {
-    constexpr float Duration=1.54f, Reply=.88f, Shout=3.48f, Hit=Shout+1.31f;
-    inline float Stray(float T) {
-        return FMath::SmoothStep(.09f,.84f,T)*(1-FMath::SmoothStep(1.02f,Duration-.06f,T));
-    }
-    inline bool Clue(int Index,bool Reaching,float Gesture,bool Seen) {
-        return !Seen && Index==0 && Reaching && Gesture>=.31f;
     }
 }
 

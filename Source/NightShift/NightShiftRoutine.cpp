@@ -147,9 +147,14 @@ void ANightShiftMode::TickRoutine(float DT) {
         }
         Shop();return;
     }
-    // Hurried regular: never browses. A brief impatient glance, then straight to stock.
+    // He checks behind him just inside the door on both visits.
     if(RoutineStep==0){
         if(WalkTo(FVector(-465,-115,0),DT,182.f))Advance();return;
+    }
+    if(RoutineStep==1) {
+        Face(NightEncounter::Outside+FVector(0,0,165));
+        Pause(1.13f);
+        return;
     }
     Shop();
 }

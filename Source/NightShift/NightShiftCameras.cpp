@@ -1,4 +1,6 @@
 #include "NightShiftMode.h"
+#include "NightShiftHuman.h"
+#include "Components/PrimitiveComponent.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -14,7 +16,7 @@ void ANightShiftMode::InstallCameras() {
     const FMount Mounts[]={
         {{-749,-380,275},{-370,-130,52},96},
         {NightEncounter::Lens,{-185,236,76},82},
-        {{745,442,275},{304,-21,68},76},
+        {{745,442,275},{290,-55,125},34},
         {{737,-381,275},{250,-198,76},86}
     };
     for(const auto& Mount:Mounts) {
@@ -55,4 +57,54 @@ void ANightShiftMode::TickCameras(float DT) {
     if(VideoDelay>0) return;
     VideoDelay=1.f/12.f;
     for(auto& Camera:Cameras) Camera->GetCaptureComponent2D()->CaptureScene();
+}
+
+// Keep the room live. Only the waiting customer and his wristwatch have a
+// separate pose in the four captures, independent of the monitor being open.
+namespace {
+void CaptureVisibility(AActor* Actor,bool CaptureOnly,bool HideInCapture) {
+    if(!Actor) return;
+    TInlineComponentArray<UPrimitiveComponent*> Parts(Actor);
+    for(auto* Part:Parts) {
+        Part->SetVisibleInSceneCaptureOnly(CaptureOnly);
+        Part->SetHiddenInSceneCapture(HideInCapture);
+        if(CaptureOnly) Part->SetCastShadow(false);
+    }
+}
+}
+
+void ANightShiftMode::BeginStillCapture() {
+    if(!Human || StillCustomer) return;
+    StillCustomer=GetWorld()->SpawnActor<ANightShiftHuman>(CustomerPos,FRotator::ZeroRotator);
+    if(!StillCustomer || !StillCustomer->Init(Profile)) {
+        EndStillCapture();
+        UE_LOG(LogTemp,Error,TEXT("Could not prepare the checkout CCTV pose"));
+        return;
+    }
+    // Sample one relaxed pose looking straight across the counter, never at the player.
+    StillCustomer->PoseHands(CustomerPos,0,0,false,false,{},false,{},false,0,Profile,0,
+        true,CustomerPos+FVector(250,0,164),false,.25f,false,false);
+    CreateWatch(StillWatch,StillWatchFace);
+    FitWatch(StillCustomer,StillWatch,StillWatchFace);
+    CaptureVisibility(StillCustomer,true,false);
+    CaptureVisibility(StillWatch,true,false);
+    CaptureVisibility(StillWatchFace,true,false);
+    CaptureVisibility(Human,false,true);
+    CaptureVisibility(PersonalWatch,false,true);
+    CaptureVisibility(PersonalWatchFace,false,true);
+    VideoDelay=0;
+}
+
+void ANightShiftMode::EndStillCapture() {
+    if(!StillCustomer) return;
+    CaptureVisibility(Human,false,false);
+    CaptureVisibility(PersonalWatch,false,false);
+    CaptureVisibility(PersonalWatchFace,false,false);
+    StillCustomer->Destroy();
+    if(StillWatch) StillWatch->Destroy();
+    if(StillWatchFace) StillWatchFace->Destroy();
+    StillCustomer=nullptr;
+    StillWatch=nullptr;
+    StillWatchFace=nullptr;
+    VideoDelay=0;
 }

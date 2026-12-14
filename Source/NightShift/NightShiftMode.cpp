@@ -12,7 +12,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -77,13 +76,10 @@ EShiftAnomaly ANightShiftMode::SelectAnomaly() {
     const EVisit Choice=Profile==3?SecondVisit:Profile==0?ThirdVisit:Visit;
     if(!NightEncounter::IsThreat(Choice,Profile,Choice==EVisit::Random && Random.FRand()<.5f))
         return EShiftAnomaly::None;
-    return Profile==3?EShiftAnomaly::Rewind:Profile==0?EShiftAnomaly::Shadow:EShiftAnomaly::Watcher;
+    return Profile==3?EShiftAnomaly::Rewind:Profile==0?EShiftAnomaly::CCTV:EShiftAnomaly::Watcher;
 }
 void ANightShiftMode::ClearCustomer() {
-    if(ShadowBody) ShadowBody->Destroy();
-    ShadowBody=nullptr;
-    if(FloorShade) FloorShade->SetVisibility(false);
-    ShadeTime=-1;
+    EndStillCapture();
     StopVoice();
     Complaints=0;
     bFarewell=false;
@@ -159,14 +155,8 @@ void ANightShiftMode::SpawnCustomer() {
         }
         UE_LOG(LogTemp,Warning,TEXT("NightShift: customer asset unavailable; using existing prototype body."));
     }
-    if(Human && (Profile==2 || Profile==0)) {
-        // Small personal watch, attached to the solved wrist. Different
-        // finish for the businessman and the hurried regular.
-        PersonalWatch=Cylinder(Entrance,FVector(.048,.048,.018),Profile==2?FLinearColor(.29,.27,.22):FLinearColor(.035,.037,.04),false);
-        PersonalWatchFace=Cylinder(Entrance,FVector(.035,.035,.005),Profile==2?FLinearColor(.10,.12,.13):FLinearColor(.075,.13,.12),false);
-    }
+    if(Human && (Profile==2 || Profile==0)) CreateWatch(PersonalWatch,PersonalWatchFace);
     Phase=EShiftPhase::Arriving;
-    if(Anomaly==EShiftAnomaly::Shadow) PrepareShadow();
     PoseCustomer(0.f,false); Status=TEXT("A customer is approaching the store.");
 }
 void ANightShiftMode::SetCustomerPosition(FVector Pos) {
@@ -181,17 +171,16 @@ void ANightShiftMode::MoveCustomer(FVector Target,float DT,EShiftPhase Next) {
 void ANightShiftMode::EnterCheckout() {
     Status=TEXT("Scan the items, then serve the customer.");
     if(Anomaly==EShiftAnomaly::Light && CheckoutLight) { if(auto* C=CheckoutLight->FindComponentByClass<UPointLightComponent>()) C->SetLightColor(FLinearColor(1,.03f,.03f)); }
-    if(Anomaly==EShiftAnomaly::Duplicate || Anomaly==EShiftAnomaly::CCTV) {
+    if(FShiftRules::StillOnCamera(Profile,Phase,Anomaly)) BeginStillCapture();
+    if(Anomaly==EShiftAnomaly::Duplicate) {
         Duplicate=Shape(FVector(-680,-330,90),FVector(.40f,.50f,1.8f),FLinearColor(.12f,.13f,.14f),false);
         DuplicateHuman=GetWorld()->SpawnActor<ANightShiftHuman>(FVector(-680,-330,0),FRotator::ZeroRotator);
         if(DuplicateHuman && DuplicateHuman->Init(Profile)) {
             if(Duplicate) Duplicate->SetActorHiddenInGame(true);
             DuplicateHuman->Pose(FVector(-680,-330,0),0,0,false,false,FVector::ZeroVector,false,false,false,0);
-            DuplicateHuman->SetActorHiddenInGame(Anomaly==EShiftAnomaly::CCTV && !bCCTV);
         } else {
             if(DuplicateHuman) DuplicateHuman->Destroy();
             DuplicateHuman=nullptr;
-            if(Duplicate && Anomaly==EShiftAnomaly::CCTV) Duplicate->SetActorHiddenInGame(!bCCTV);
         }
     }
 }
@@ -228,15 +217,6 @@ void ANightShiftMode::Tick(float DT) {
         }
         WalkTo(Entrance,DT,Profile==3?68.f:Profile==0?175.f:102.f);
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
-            if(Anomaly==EShiftAnomaly::Shadow) {
-                if(bTakingGoods) {
-                    Phase=EShiftPhase::Incident;
-                    ChangeIncident(EIncident::ShadowRise);
-                    break;
-                }
-                bCorrect=Rules.Resolve(true,Anomaly);
-                UpdateClock();
-            }
             // Refused customers leave their groceries behind until the loop resets.
             if(!bTakingGoods && !bCorrect) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
             ClearCustomer();
@@ -247,11 +227,6 @@ void ANightShiftMode::Tick(float DT) {
     default: break;
     }
     if(!CustomerParts.IsEmpty()) PoseCustomer(DT,FVector::DistSquared2D(PreviousPosition,CustomerPos)>0.01);
-    if(ShadowBody) {
-        if(Incident==EIncident::ShadowRise) ShadowBody->SetActorScale3D(ShadowScale);
-        TickShadow(DT);
-    }
-    if(Incident==EIncident::ShadowRise) RaiseShadow(DT);
     if(bCCTV) TickCameras(DT);
 }
 bool ANightShiftMode::AtCounter(APawn* P) const {
@@ -276,18 +251,16 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
         else ChangeIncident(bReject?EIncident::Grin:EIncident::Interference);
         return;
     }
-    if(Anomaly==EShiftAnomaly::Shadow) {
-        ShadowAnchor=CustomerPos;
+    EndStillCapture();
+    if(Profile==0 && !Rules.IsCorrect(bReject,Anomaly)) {
+        // Use the shared death screen until this visit has its own ending.
         StopVoice();
-        if(bReject) {
-            ClearRoute();
-            Phase=EShiftPhase::Incident;
-            bTakingGoods=bFarewell=false;
-            ChangeIncident(EIncident::SawIt);
-            return;
-        }
-        // Let him collect both items and walk out before the detached shadow acts.
-    } else bCorrect=Rules.Resolve(bReject,Anomaly);
+        Phase=EShiftPhase::Incident;
+        PhaseTime=0;
+        ChangeIncident(EIncident::Blackout);
+        return;
+    }
+    bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
     bLookAtTarget=false;
@@ -306,10 +279,6 @@ void ANightShiftMode::ToggleCCTV() {
         PC->SetIgnoreMoveInput(bCCTV);
         PC->SetIgnoreLookInput(bCCTV);
         if(bCCTV) { ++CCTVUses; VideoDelay=0; }
-        if(Anomaly==EShiftAnomaly::CCTV) {
-            if(DuplicateHuman) DuplicateHuman->SetActorHiddenInGame(!bCCTV);
-            else if(Duplicate) Duplicate->SetActorHiddenInGame(!bCCTV);
-        }
     }
 }
 void ANightShiftMode::RestartShift() {

@@ -68,7 +68,7 @@ void ANightShiftMode::TickShopping(float DT) {
             CustomerYaw=0;
             if(FMath::Abs(FMath::UnwindDegrees(VisualYaw))>3.f) return;
             Phase=EShiftPhase::Unloading; GestureTime=0; PlaceIndex=0;
-            Say(Profile==2?ECustomerLine::Receipt:Profile==3?ECustomerLine::Cat:ECustomerLine::Bus);
+            Say(Profile==2?ECustomerLine::Receipt:Profile==3?ECustomerLine::Cat:ECustomerLine::Followed);
             Status=TEXT("The customer is placing their groceries on the counter.");
         }
         return;
@@ -229,7 +229,6 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
         if(IsCheckout() && Line==ECustomerLine::None) {
             if(Profile==2 && Loop>2.6f && Loop<4.2f) GazeTarget=FVector(405,-146,144);
             if(Profile==3 && Loop>1.5f && Loop<4.1f) GazeTarget=FVector(388,14,144);
-            if(Profile==0 && Loop>2.4f && Loop<3.8f) GazeTarget=FVector(302,-330,160);
         }
     }
     if(Human) {
@@ -252,7 +251,7 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
         const bool Sprint=Incident==EIncident::Rush;
         Human->PoseHands(Stance,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,Sprint,DT,(Profile==2 && Phase==EShiftPhase::Routine && RoutineStep==5),IsCheckout());
     }
-    if(Human) { UpdateHeldProducts(); UpdatePhone(); UpdateCustomerDetails(); return; }
+    if(Human) { UpdateHeldProducts(); UpdatePhone(); FitWatch(Human,PersonalWatch,PersonalWatchFace); return; }
     const float Swing=bWalking?FMath::Sin(WalkCycle)*18.f:0.f;
     const double Bob=bWalking?FMath::Abs(FMath::Sin(WalkCycle))*2.0:0.0;
     auto Local=[&](FVector V){return CustomerPos+Rotated(CustomerYaw,V)+FVector(0,0,Bob);};
@@ -279,13 +278,18 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     UpdatePhone();
 }
 
-void ANightShiftMode::UpdateCustomerDetails() {
-    if(!Human || !PersonalWatch) return;
-    const FTransform Grip=Human->GripFrame(0);
+void ANightShiftMode::CreateWatch(TObjectPtr<AStaticMeshActor>& Watch,TObjectPtr<AStaticMeshActor>& Face) {
+    Watch=Cylinder(CustomerPos,FVector(.048,.048,.018),Profile==2?FLinearColor(.29f,.27f,.22f):FLinearColor(.035f,.037f,.04f),false);
+    Face=Cylinder(CustomerPos,FVector(.035,.035,.005),Profile==2?FLinearColor(.10f,.12f,.13f):FLinearColor(.075f,.13f,.12f),false);
+}
+
+void ANightShiftMode::FitWatch(ANightShiftHuman* Wearer,AStaticMeshActor* Watch,AStaticMeshActor* Face) {
+    if(!Watch) return;
+    const FTransform Grip=Wearer->GripFrame(0);
     const FVector Long=Grip.GetUnitAxis(EAxis::X);
     const FVector Dorsal=-Grip.GetUnitAxis(EAxis::Z);
-    const FVector P=Human->WristWorld(0)-Long*1.6+Dorsal*2.7;
+    const FVector P=Wearer->WristWorld(0)-Long*1.6+Dorsal*2.7;
     const FQuat Rotation=FQuat::FindBetweenNormals(FVector::UpVector,Dorsal);
-    PersonalWatch->SetActorLocationAndRotation(P,Rotation);
-    if(PersonalWatchFace) PersonalWatchFace->SetActorLocationAndRotation(P+Dorsal*1.05,Rotation);
+    Watch->SetActorLocationAndRotation(P,Rotation);
+    if(Face) Face->SetActorLocationAndRotation(P+Dorsal*1.05,Rotation);
 }

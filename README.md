@@ -33,7 +33,7 @@ Run the full setup script after updating so that Unreal refreshes the facial rig
 |---|---|---|
 | 00:00 | Businessman | Red tie, watch and phone. Checks his work schedule and buys one cold coffee. |
 | 02:00 | Older woman | Silver hair, wire glasses, necklace, tilted head. Checks the clock and bends down to pick up a single carton of milk. |
-| 04:00 | Hurried regular | Hoodie, dark watch, energy drink and jerky. Checks the exit and taps a foot. Reminds you once at 6, 13 and 22 seconds after unloading. Thanks you for quick service. |
+| 04:00 | Hurried regular | Hoodie, dark watch, energy drink and jerky. Checks behind him on entry and says someone followed him. He glances back at the door, taps one foot and speaks again after 6, 13 and 22 seconds at the till. |
 
 Resolve all three visits to finish at 06:00. In the main menu, V sets the midnight visit, B sets the 02:00 visit and M sets the 04:00 visit. Each cycles independently through Anomaly, Random and Normal. Random gives either version an equal chance on each attempt. The first two visits default to Normal and the third to Anomaly.
 
@@ -43,7 +43,7 @@ If you refuse him, watch the front window under OPEN 24 HOURS. Press E by the ti
 
 The older woman normally studies the clock for 4.5 seconds. On her anomalous visit she stops for seven seconds and sheds black tears. The tears vanish before she shops. Both hands and the readout below the clock keep moving backward for the rest of the shift, even after she leaves. The HUD still shows the scheduled hour. Refuse her to see her stare, smile and walk away. Taking payment ends the shift and returns you to midnight.
 
-Follow the hurried customer in person. As he reaches for the drink, his shadow can take two steps of its own. This happens only once and the four CCTV feeds cannot show it. Refuse him and he acknowledges the shadow before leaving. Take his payment and the shadow stays behind after he exits. This ending includes a sudden attack and a loud voice.
+The hurried customer is frightened on every visit. After he sets down both items, compare his movements with camera 03 (C). During a normal visit the feeds match the person in front of you. During an anomalous visit he stands absolutely still on every feed while the store stays live. This difference lasts until you decide, even if you close and reopen the monitor. Serve the ordinary customer and refuse the anomaly. Either mistake currently goes straight to the death screen and resets the shift to midnight.
 
 The lines and translations live in `Source/NightShift/ShiftDialogue.h` and `NightShiftDialogue.cpp`. The timing rules live in `ShiftRules.h` and `NightEncounter.h`.
 

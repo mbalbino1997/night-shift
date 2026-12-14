@@ -142,14 +142,6 @@ void ANightShiftHUD::DrawHUD() {
         return;
     }
     if(NightEncounter::HasSnow(Scene) || Scene==EIncident::Grin || Scene==EIncident::QuietSmile || Scene==EIncident::LastTick) return;
-    if(Scene==EIncident::ShadowRise || Scene==EIncident::SawIt) {
-        const auto Speech=Shift->Subtitle();
-        if(!Speech.IsEmpty()) {
-            Box(240,608,800,48,Glass);
-            Print(Speech,640,618,25,Cream,772,true);
-        }
-        return;
-    }
     DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
     Box(27,26,252,45,Glass);
     Box(27,26,5,45,Red);

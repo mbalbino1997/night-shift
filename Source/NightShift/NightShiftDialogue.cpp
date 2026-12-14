@@ -117,8 +117,8 @@ void ANightShiftMode::TickBreathing() {
         const auto Listener=Player->GetPawn()->GetPawnViewLocation();
         const double Distance=FVector::Dist(Listener,CustomerPos+FVector(0,0,Profile==3?144:159));
         const double Airflow=FMath::Cos(FShiftRules::BreathingPhase(HumanIdleTime,Profile));
-        const double Strength=Airflow>0?.058:.035;
-        Gain=static_cast<float>(Strength*Airflow*Airflow*(1.-FMath::SmoothStep(45.,195.,Distance))*
+        const double Strength=(Airflow>0?.058:.035)*(Profile==0?1.55:1.);
+        Gain=static_cast<float>(Strength*Airflow*Airflow*(1.-FMath::SmoothStep(45.,Profile==0?355.:195.,Distance))*
             (Line==ECustomerLine::None?1.:.09)*StoreLayout::RadioGain(Listener,DoorOpen));
     }
     if(Gain<=.0001f && !Air) return;
@@ -180,14 +180,6 @@ void ANightShiftMode::TickDialogue(float DT) {
 }
 
 FString ANightShiftMode::Subtitle() const {
-    if(SubtitleLanguage!=ShiftDialogue::Off) {
-        if(Incident==EIncident::SawIt && Elapsed>=NightShadow::Reply && Elapsed<2.8f)
-            return ShiftDialogue::FTextSet{TEXT("You saw it too, didn't you?"),TEXT("L’hai vista anche tu, vero?"),
-                TEXT("Tú también la viste, ¿verdad?"),TEXT("Tu l’as vue aussi, hein ?")}.In(SubtitleLanguage);
-        if(Incident==EIncident::ShadowRise && Elapsed>=NightShadow::Shout)
-            return ShiftDialogue::FTextSet{TEXT("I SAID HURRY UP!"),TEXT("HO DETTO DI SBRIGARTI!"),
-                TEXT("¡TE DIJE QUE TE DIERAS PRISA!"),TEXT("J’AI DIT DE TE DÉPÊCHER !")}.In(SubtitleLanguage);
-    }
     if(Incident==EIncident::Call && SubtitleLanguage!=ShiftDialogue::Off && Elapsed>=.85f && Elapsed<.85f+CallDuration)
         return ShiftDialogue::FTextSet{TEXT("Ronny  /  It's Ronny. Listen to me. Lock the front door. Right now!"),
             TEXT("Ronny  /  Sono Ronny. Ascoltami. Chiudi a chiave l’ingresso. Subito!"),

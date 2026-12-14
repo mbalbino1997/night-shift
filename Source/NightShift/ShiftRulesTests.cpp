@@ -43,30 +43,25 @@ bool FWatcherTest::RunTest(const FString& Parameters) {
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowTest,"NightShift.Incidents.Shadow",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FShadowTest::RunTest(const FString& Parameters) {
-    using namespace NightShadow;
-    TestTrue(TEXT("Hurried regular can draw the shadow"),NightEncounter::IsThreat(EVisit::Strange,0,false));
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FStillTest,"NightShift.Incidents.StillAtTill",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FStillTest::RunTest(const FString& Parameters) {
+    const auto Still=EShiftAnomaly::CCTV;
     TestTrue(TEXT("Both draws possible"),NightEncounter::IsThreat(EVisit::Random,0,true) &&
         !NightEncounter::IsThreat(EVisit::Random,0,false));
-    TestTrue(TEXT("First reach only"),Clue(0,true,.4f,false) && !Clue(1,true,.4f,false) &&
-        !Clue(0,true,.4f,true) && !Clue(0,false,.4f,false));
-    for(int Rate:{24,30,60,120}) {
-        int Frames=0;
-        for(int I=0;I<Rate*3;++I) if(Stray(float(I)/Rate)>.1f) ++Frames;
-        TestTrue(TEXT("Brief departure independent of frame rate"),Frames>Rate && Frames<1.5f*Rate);
-    }
-    TestTrue(TEXT("Return to the feet"),Stray(0)==0 && Stray(.9f)==1 && Stray(Duration)==0);
-    for(auto File:{TEXT("Voices/SawIt.pcm"),TEXT("Voices/ShadowHurry.pcm")}) {
-        TArray<uint8> Samples;
-        TestTrue(TEXT("Both voiced endings present"),FFileHelper::LoadFileToArray(Samples,*(FPaths::ProjectContentDir()/File)) &&
-            Samples.Num()>48000 && Samples.Num()%2==0);
-    }
+    TestTrue(TEXT("Only the waiting customer"),FShiftRules::StillOnCamera(0,EShiftPhase::Checkout,Still));
+    for(auto Phase:{EShiftPhase::Arriving,EShiftPhase::Routine,EShiftPhase::Shopping,EShiftPhase::Unloading,
+                    EShiftPhase::Collecting,EShiftPhase::Departing,EShiftPhase::Incident,EShiftPhase::Resetting,EShiftPhase::Won})
+        TestFalse(TEXT("Live outside the decision window"),FShiftRules::StillOnCamera(0,Phase,Still));
+    for(int Profile:{2,3})
+        TestFalse(TEXT("Other customers stay live"),FShiftRules::StillOnCamera(Profile,EShiftPhase::Checkout,Still));
+    TestFalse(TEXT("Ordinary visit stays live"),FShiftRules::StillOnCamera(0,EShiftPhase::Checkout,EShiftAnomaly::None));
     FShiftRules Shift;
     Shift.Hour=2;
-    TestTrue(TEXT("Refusal survives"),Shift.Resolve(true,EShiftAnomaly::Shadow) && Shift.Won());
+    TestTrue(TEXT("Refusal survives"),Shift.Resolve(true,Still) && Shift.Won());
     Shift.Hour=2;
-    TestTrue(TEXT("Payment is fatal"),!Shift.Resolve(false,EShiftAnomaly::Shadow) && Shift.Hour==0);
+    TestTrue(TEXT("Wrong decision"),!Shift.IsCorrect(false,Still) && !Shift.IsCorrect(true,EShiftAnomaly::None));
+    Shift.Fail();
+    TestTrue(TEXT("One mistake and back to midnight"),Shift.Hour==0 && Shift.Mistakes==1);
     return true;
 }
 

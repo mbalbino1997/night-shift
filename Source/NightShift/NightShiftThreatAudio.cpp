@@ -40,10 +40,7 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
     TArray<uint8> Bytes;
     FVector Source=CustomerPos+FVector(0,0,158);
     bool Spatial=true;
-    if(Cue==EIncident::SawIt) {
-        if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Voices/SawIt.pcm"))) || Bytes.IsEmpty()) return;
-        Samples=Bytes;
-    } else if(Cue==EIncident::Call) {
+    if(Cue==EIncident::Call) {
         CallDuration=3.44f;
         if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Voices/Ronny.pcm"))) || Bytes.IsEmpty()) return;
         CallDuration=Bytes.Num()/double(Hz*2);
@@ -57,7 +54,6 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         case EIncident::TurnKey: Source=NightEncounter::Lock;Length=.42;break;
         case EIncident::Lunge: Length=NightEncounter::FatalCut;Spatial=false;break;
         case EIncident::LastTick: Length=2.4;Spatial=false;break;
-        case EIncident::ShadowRise: Length=NightShadow::Hit+.1;Spatial=false;break;
         case EIncident::Rush: Length=5.8;Spatial=false;break;
         case EIncident::Blackout: Length=1.22;Spatial=false;break;
         default: break;
@@ -66,9 +62,6 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         Buffer.SetNumUninitialized(FMath::RoundToInt(Length*Hz));
         double Low=0.,Mid=0.;
         FScream Scream;
-        TArray<uint8> Shout;
-        if(Cue==EIncident::ShadowRise)
-            FFileHelper::LoadFileToArray(Shout,*(FPaths::ProjectContentDir()/TEXT("Voices/ShadowHurry.pcm")));
         auto Sin=[](double P){return FMath::Sin(2.*PI*P);};
         for(int32 I=0;I<Buffer.Num();++I) {
             const double T=double(I)/Hz;
@@ -90,16 +83,6 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
             case EIncident::TurnKey: {
                 const double Hit=T<.13?T:T-.13;
                 Y=FMath::Exp(-36*Hit)*(.52*White+.33*Sin(634*Hit)+.34*Sin(164*Hit));
-                break;
-            }
-            case EIncident::ShadowRise: {
-                const double Beat=1.6*T+.92*T*T;
-                const double Tap=(Beat-FMath::FloorToDouble(Beat))/(1.6+1.84*T);
-                Y=FMath::Exp(-38*Tap)*(.34*Sin(93*Tap)+.26*Mid+.18*Sin(49*Tap))*
-                    (1.-FMath::SmoothStep(2.62,3.55,T))+.08*Low;
-                Y+=FMath::SmoothStep(1.6,3.3,T)*(.09*Sin(38*T+1.4*T*T)+.08*Mid);
-                const int32 At=(I-FMath::RoundToInt(Hz*NightShadow::Shout))*2;
-                if(At>=0 && At+1<Shout.Num()) Y+=int16(Shout[At]|(Shout[At+1]<<8))/35100.;
                 break;
             }
             case EIncident::LastTick: {
