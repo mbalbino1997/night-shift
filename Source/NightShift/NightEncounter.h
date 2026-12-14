@@ -4,7 +4,7 @@
 enum class EVisit : uint8 { Strange, Random, Ordinary };
 enum class EIncident : uint8 {
     None, Aisle, Interference, Lunge, Grin, Exit, Window, Ring, Call, Deadline,
-    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick
+    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick, SawIt, ShadowRise
 };
 
 namespace NightEncounter {
@@ -29,7 +29,7 @@ namespace NightEncounter {
         return Elapsed<Seconds && Player.X>-795 && FVector::Dist2D(Player,Lock)<161.;
     }
     inline bool IsThreat(EVisit Visit,int32 Profile,bool Draw) {
-        return (Profile==2 || Profile==3) && (Visit==EVisit::Strange || (Visit==EVisit::Random && Draw));
+        return (Profile==2 || Profile==3 || Profile==0) && (Visit==EVisit::Strange || (Visit==EVisit::Random && Draw));
     }
     inline float Reveal(float Time) {
         return FMath::SmoothStep(0.f,.18f,Time)*(1.f-FMath::SmoothStep(1.18f,1.42f,Time));
@@ -38,6 +38,16 @@ namespace NightEncounter {
     constexpr float RefusalTurn=RefusalStare+.65f+1.35f;
     inline float RefusalReveal(float Time) {
         return FMath::SmoothStep(RefusalStare,RefusalStare+.65f,Time);
+    }
+}
+
+namespace NightShadow {
+    constexpr float Duration=1.54f, Reply=.88f, Shout=3.48f, Hit=Shout+1.31f;
+    inline float Stray(float T) {
+        return FMath::SmoothStep(.09f,.84f,T)*(1-FMath::SmoothStep(1.02f,Duration-.06f,T));
+    }
+    inline bool Clue(int Index,bool Reaching,float Gesture,bool Seen) {
+        return !Seen && Index==0 && Reaching && Gesture>=.31f;
     }
 }
 

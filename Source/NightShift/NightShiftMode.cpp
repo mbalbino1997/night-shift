@@ -12,6 +12,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -49,6 +50,7 @@ void ANightShiftMode::StartPlay() {
     Random.GenerateNewSeed();
     // Let Unreal prepare the new face material during the menu and first visit.
     LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/SK_Customer_3.SK_Customer_3"));
+    LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/SK_Customer_0.SK_Customer_0"));
     BuildStore();
     PlaceNote();
     BuildIncidentProps();
@@ -72,12 +74,16 @@ void ANightShiftMode::StartPlay() {
     }
 }
 EShiftAnomaly ANightShiftMode::SelectAnomaly() {
-    const EVisit Choice=Profile==3?SecondVisit:Visit;
+    const EVisit Choice=Profile==3?SecondVisit:Profile==0?ThirdVisit:Visit;
     if(!NightEncounter::IsThreat(Choice,Profile,Choice==EVisit::Random && Random.FRand()<.5f))
         return EShiftAnomaly::None;
-    return Profile==3?EShiftAnomaly::Rewind:EShiftAnomaly::Watcher;
+    return Profile==3?EShiftAnomaly::Rewind:Profile==0?EShiftAnomaly::Shadow:EShiftAnomaly::Watcher;
 }
 void ANightShiftMode::ClearCustomer() {
+    if(ShadowBody) ShadowBody->Destroy();
+    ShadowBody=nullptr;
+    if(FloorShade) FloorShade->SetVisibility(false);
+    ShadeTime=-1;
     StopVoice();
     Complaints=0;
     bFarewell=false;
@@ -160,6 +166,7 @@ void ANightShiftMode::SpawnCustomer() {
         PersonalWatchFace=Cylinder(Entrance,FVector(.035,.035,.005),Profile==2?FLinearColor(.10,.12,.13):FLinearColor(.075,.13,.12),false);
     }
     Phase=EShiftPhase::Arriving;
+    if(Anomaly==EShiftAnomaly::Shadow) PrepareShadow();
     PoseCustomer(0.f,false); Status=TEXT("A customer is approaching the store.");
 }
 void ANightShiftMode::SetCustomerPosition(FVector Pos) {
@@ -221,6 +228,15 @@ void ANightShiftMode::Tick(float DT) {
         }
         WalkTo(Entrance,DT,Profile==3?68.f:Profile==0?175.f:102.f);
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
+            if(Anomaly==EShiftAnomaly::Shadow) {
+                if(bTakingGoods) {
+                    Phase=EShiftPhase::Incident;
+                    ChangeIncident(EIncident::ShadowRise);
+                    break;
+                }
+                bCorrect=Rules.Resolve(true,Anomaly);
+                UpdateClock();
+            }
             // Refused customers leave their groceries behind until the loop resets.
             if(!bTakingGoods && !bCorrect) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
             ClearCustomer();
@@ -231,6 +247,11 @@ void ANightShiftMode::Tick(float DT) {
     default: break;
     }
     if(!CustomerParts.IsEmpty()) PoseCustomer(DT,FVector::DistSquared2D(PreviousPosition,CustomerPos)>0.01);
+    if(ShadowBody) {
+        if(Incident==EIncident::ShadowRise) ShadowBody->SetActorScale3D(ShadowScale);
+        TickShadow(DT);
+    }
+    if(Incident==EIncident::ShadowRise) RaiseShadow(DT);
     if(bCCTV) TickCameras(DT);
 }
 bool ANightShiftMode::AtCounter(APawn* P) const {
@@ -255,7 +276,18 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
         else ChangeIncident(bReject?EIncident::Grin:EIncident::Interference);
         return;
     }
-    bCorrect=Rules.Resolve(bReject,Anomaly);
+    if(Anomaly==EShiftAnomaly::Shadow) {
+        ShadowAnchor=CustomerPos;
+        StopVoice();
+        if(bReject) {
+            ClearRoute();
+            Phase=EShiftPhase::Incident;
+            bTakingGoods=bFarewell=false;
+            ChangeIncident(EIncident::SawIt);
+            return;
+        }
+        // Let him collect both items and walk out before the detached shadow acts.
+    } else bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
     bLookAtTarget=false;

@@ -21,6 +21,8 @@ public:
     }
     void SetVault(float Load,float Air) { VaultLoad=Load; VaultAir=Air; }
     void SetBlackTears(float Amount);
+    void BecomeShadow();
+    void DrawShadow(UTexture2D* Map,FVector Origin,FVector Direction,float Opacity) const;
     void SetGrasp(float Reach,float Bend,int32 Side,float Grip) {
         Extension=Reach;
         Crouch=Bend;

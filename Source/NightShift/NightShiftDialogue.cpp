@@ -21,6 +21,7 @@ void ANightShiftMode::MenuKey(FKey Key) {
     if(bMenu) {
         if(Key==EKeys::V) Visit=static_cast<EVisit>((static_cast<int>(Visit)+1)%3);
         if(Key==EKeys::B) SecondVisit=static_cast<EVisit>((static_cast<int>(SecondVisit)+1)%3);
+        if(Key==EKeys::M) ThirdVisit=static_cast<EVisit>((static_cast<int>(ThirdVisit)+1)%3);
         if(Key==EKeys::Left || Key==EKeys::Right)
             SubtitleLanguage=(SubtitleLanguage+ShiftDialogue::Choices+(Key==EKeys::Left?-1:1))%ShiftDialogue::Choices;
         if(Key!=EKeys::Enter) return;
@@ -179,6 +180,14 @@ void ANightShiftMode::TickDialogue(float DT) {
 }
 
 FString ANightShiftMode::Subtitle() const {
+    if(SubtitleLanguage!=ShiftDialogue::Off) {
+        if(Incident==EIncident::SawIt && Elapsed>=NightShadow::Reply && Elapsed<2.8f)
+            return ShiftDialogue::FTextSet{TEXT("You saw it too, didn't you?"),TEXT("L’hai vista anche tu, vero?"),
+                TEXT("Tú también la viste, ¿verdad?"),TEXT("Tu l’as vue aussi, hein ?")}.In(SubtitleLanguage);
+        if(Incident==EIncident::ShadowRise && Elapsed>=NightShadow::Shout)
+            return ShiftDialogue::FTextSet{TEXT("I SAID HURRY UP!"),TEXT("HO DETTO DI SBRIGARTI!"),
+                TEXT("¡TE DIJE QUE TE DIERAS PRISA!"),TEXT("J’AI DIT DE TE DÉPÊCHER !")}.In(SubtitleLanguage);
+    }
     if(Incident==EIncident::Call && SubtitleLanguage!=ShiftDialogue::Off && Elapsed>=.85f && Elapsed<.85f+CallDuration)
         return ShiftDialogue::FTextSet{TEXT("Ronny  /  It's Ronny. Listen to me. Lock the front door. Right now!"),
             TEXT("Ronny  /  Sono Ronny. Ascoltami. Chiudi a chiave l’ingresso. Subito!"),

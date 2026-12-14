@@ -129,13 +129,27 @@ for row in manifest:
                 raise RuntimeError("Could not connect the regular's tear animation")
             if not (mel.connect_material_expressions(node,"RGB",tint,"Diffuse") and mel.connect_material_expressions(uv,"",tint,"AtlasUV") and mel.connect_material_property(tint,"",unreal.MaterialProperty.MP_BASE_COLOR)):
                 raise RuntimeError("Could not connect the regular's skin and hair shader")
+        elif i==0:
+            # Keep the original skeletal material, hair mask and normal map on the double.
+            shade=mel.create_material_expression(mat,unreal.MaterialExpressionScalarParameter,-810,-190)
+            shade.set_editor_property("parameter_name","ShadowForm")
+            def shade_mix(source,output,prop,target,y):
+                fade=mel.create_material_expression(mat,unreal.MaterialExpressionLinearInterpolate,-210,y)
+                fade.set_editor_property("const_b",target)
+                if not (mel.connect_material_expressions(source,output,fade,"A") and
+                        mel.connect_material_expressions(shade,"",fade,"Alpha") and
+                        mel.connect_material_property(fade,"",prop)):
+                    raise RuntimeError("Could not build the shadow material")
+            shade_mix(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR,.0015,0)
         elif not mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR):mel.connect_material_property(node,"",unreal.MaterialProperty.MP_BASE_COLOR)
         rough=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,200)
         rough.set_editor_property("r",.79 if k=="body" else .66 if k=="head" else .45 if k=="hair" else .24)
-        mel.connect_material_property(rough,"",unreal.MaterialProperty.MP_ROUGHNESS)
+        if i==0: shade_mix(rough,"",unreal.MaterialProperty.MP_ROUGHNESS,.92,200)
+        else: mel.connect_material_property(rough,"",unreal.MaterialProperty.MP_ROUGHNESS)
         spec=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,300)
         spec.set_editor_property("r",.26 if k=="head" else .32 if k=="body" else .18 if k=="hair" else .42)
-        mel.connect_material_property(spec,"",unreal.MaterialProperty.MP_SPECULAR)
+        if i==0: shade_mix(spec,"",unreal.MaterialProperty.MP_SPECULAR,.013,300)
+        else: mel.connect_material_property(spec,"",unreal.MaterialProperty.MP_SPECULAR)
         if k!="hair":
             # Pair the exact diffuse atlas with its own normal map, not a
             # normal map from a different body part or avatar.
@@ -164,4 +178,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v10.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v11.txt").write_text("ok",encoding="utf-8")

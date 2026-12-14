@@ -77,6 +77,10 @@ void ANightShiftMode::ChangeIncident(EIncident Next) {
         MoveSpeed=0;
         ChaseGoal=FVector::ZeroVector;
     }
+    if(Next==EIncident::ShadowRise) {
+        SetActionView(true);
+        PlayIncidentSound(Next);
+    }
     if(Next==EIncident::Blackout) {
         SetShopLights(0);
         SetActionView(true);
@@ -179,6 +183,32 @@ void ANightShiftMode::TickIncident(float DT) {
         if(Elapsed>=FatalCut) ChangeIncident(EIncident::Blackout);
         break;
     }
+    case EIncident::SawIt: {
+        const float Down=FMath::SmoothStep(.1f,.68f,Elapsed)*(1-FMath::SmoothStep(1.44f,2.25f,Elapsed));
+        GazeTarget=FMath::Lerp(Eye,ShadowAnchor+FVector(-78,0,0),Down);
+        if(Elapsed>=NightShadow::Reply && SoundDelay<=0) {
+            PlayIncidentSound(Incident);
+            SoundDelay=10.f;
+        }
+        if(Elapsed>=NightShadow::Reply) {
+            const int At=FMath::RoundToInt((Elapsed-NightShadow::Reply)*24000)*2;
+            float Peak=0;
+            for(int I=At;I+1<Samples.Num() && I<At+1200;I+=2)
+                Peak=FMath::Max(Peak,FMath::Abs(int16(Samples[I]|(Samples[I+1]<<8))/24000.f));
+            Speech=FMath::FInterpTo(Speech,Peak,DT,20);
+        }
+        if(Elapsed>=3.44f) {
+            StopVoice();
+            ResetIncident();
+            PhaseTime=0;
+            bLookAtTarget=false;
+            Phase=EShiftPhase::Departing;
+        }
+        break;
+    }
+    case EIncident::ShadowRise:
+        if(Elapsed>=NightShadow::Hit+.10f) ChangeIncident(EIncident::Blackout);
+        break;
     case EIncident::QuietSmile: {
         const float Smile=NightClock::Smile(Elapsed);
         const float Stare=FMath::SmoothStep(0.f,.42f,Elapsed)*(1-FMath::SmoothStep(4.4f,5.f,Elapsed));

@@ -49,11 +49,12 @@ public:
     bool IsWon() const { return Rules.Won(); }
     EVisit VisitMode() const { return Visit; }
     EVisit SecondVisitMode() const { return SecondVisit; }
+    EVisit ThirdVisitMode() const { return ThirdVisit; }
     EIncident IncidentState() const { return Incident; }
     float IncidentSeconds() const { return Elapsed; }
     FString IncidentHint() const;
 private:
-    EVisit Visit=EVisit::Ordinary, SecondVisit=EVisit::Strange;
+    EVisit Visit=EVisit::Ordinary, SecondVisit=EVisit::Ordinary, ThirdVisit=EVisit::Strange;
     EIncident Incident=EIncident::None;
     float Elapsed=0, SoundDelay=0, CallDuration=0;
     int32 Waypoint=0;
@@ -81,6 +82,15 @@ private:
     void DrawLimb(FVector Start,FVector Palm,FRotator Facing,float Grip);
     void SetReceiver(FVector Center,FRotator Angle);
     void PlayIncidentSound(EIncident Cue);
+    UPROPERTY() TObjectPtr<ANightShiftHuman> ShadowBody;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> FloorShade;
+    UPROPERTY() TObjectPtr<UTexture2D> ShadeMap;
+    float ShadeTime=-1, ShadeFrame=0;
+    FVector ShadowAnchor=FVector::ZeroVector;
+    FVector ShadowScale=FVector::OneVector;
+    void PrepareShadow();
+    void TickShadow(float DT);
+    void RaiseShadow(float DT);
     FShiftRules Rules;
     EShiftPhase Phase = EShiftPhase::Arriving;
     EShiftAnomaly Anomaly = EShiftAnomaly::None;

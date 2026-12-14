@@ -70,14 +70,15 @@ void ANightShiftHUD::DrawHUD() {
         Print(TEXT("<"),145,412,32,Cream,32);
         Print(Choices[Lang],322,411,34,Cream,300,true);
         Print(TEXT(">"),482,412,32,Cream,32);
-        Print(Local(TEXT("Voices in English"),TEXT("Voci in inglese"),TEXT("Voces en inglés"),TEXT("Voix en anglais")),118,472,22,Mint,390);
+        Print(Local(TEXT("Voices in English"),TEXT("Voci in inglese"),TEXT("Voces en inglés"),TEXT("Voix en anglais")),118,465,19,Mint,390);
         auto Option=[&](EVisit Mode) {
             return Mode==EVisit::Strange?Local(TEXT("Anomaly"),TEXT("Anomalia"),TEXT("Anomalía"),TEXT("Anomalie")):
                 Mode==EVisit::Random?Local(TEXT("Random"),TEXT("Casuale"),TEXT("Aleatorio"),TEXT("Aléatoire")):
                 Local(TEXT("Normal"),TEXT("Normale"),TEXT("Normal"),TEXT("Normal"));
         };
-        Print(FString::Printf(TEXT("[V]    00:00    /    %s"),Option(Shift->VisitMode())),118,505,23,Mint,408);
-        Print(FString::Printf(TEXT("[B]    02:00    /    %s"),Option(Shift->SecondVisitMode())),118,536,23,Mint,408);
+        Print(FString::Printf(TEXT("[V]    00:00    /    %s"),Option(Shift->VisitMode())),118,492,22,Mint,408);
+        Print(FString::Printf(TEXT("[B]    02:00    /    %s"),Option(Shift->SecondVisitMode())),118,518,22,Mint,408);
+        Print(FString::Printf(TEXT("[M]    04:00    /    %s"),Option(Shift->ThirdVisitMode())),118,544,22,Mint,408);
         Box(118,574,408,51,Cream);
         Print(Local(TEXT("[ENTER]    Start shift"),TEXT("[INVIO]    Inizia il turno"),TEXT("[INTRO]    Iniciar turno"),TEXT("[ENTRÉE]    Commencer")),322,584,29,Pine,370,true);
         return;
@@ -141,6 +142,14 @@ void ANightShiftHUD::DrawHUD() {
         return;
     }
     if(NightEncounter::HasSnow(Scene) || Scene==EIncident::Grin || Scene==EIncident::QuietSmile || Scene==EIncident::LastTick) return;
+    if(Scene==EIncident::ShadowRise || Scene==EIncident::SawIt) {
+        const auto Speech=Shift->Subtitle();
+        if(!Speech.IsEmpty()) {
+            Box(240,608,800,48,Glass);
+            Print(Speech,640,618,25,Cream,772,true);
+        }
+        return;
+    }
     DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
     Box(27,26,252,45,Glass);
     Box(27,26,5,45,Red);
@@ -151,8 +160,14 @@ void ANightShiftHUD::DrawHUD() {
     }
     const FString Caption=Shift->Subtitle();
     if(!Caption.IsEmpty()) {
-        Box(158,551,964,61,Glass);
-        Print(Caption,640,564,32,FLinearColor::White,927,true);
+        // Keep the floor visible during shopping, including ordinary visits.
+        if(Shift->GetPhase()==EShiftPhase::Shopping) {
+            Box(294,25,692,47,Glass);
+            Print(Caption,640,34,27,FLinearColor::White,664,true);
+        } else {
+            Box(158,551,964,61,Glass);
+            Print(Caption,640,564,32,FLinearColor::White,927,true);
+        }
     }
     FString Prompt=Local(TEXT("WASD   Walk      [C]   CCTV      [T]   Restart"),TEXT("WASD   Muoviti      [C]   Telecamere      [T]   Ricomincia"),TEXT("WASD   Caminar      [C]   Cámaras      [T]   Reiniciar"),TEXT("WASD   Marcher      [C]   Caméras      [T]   Rejouer"));
     if(Shift->IsCheckout()) {

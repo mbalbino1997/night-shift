@@ -35,13 +35,15 @@ Run the full setup script after updating so that Unreal refreshes the facial rig
 | 02:00 | Older woman | Silver hair, wire glasses, necklace, tilted head. Checks the clock and bends down to pick up a single carton of milk. |
 | 04:00 | Hurried regular | Hoodie, dark watch, energy drink and jerky. Checks the exit and taps a foot. Reminds you once at 6, 13 and 22 seconds after unloading. Thanks you for quick service. |
 
-Resolve all three visits to finish at 06:00. In the main menu, V sets the midnight visit and B sets the 02:00 visit. Each cycles independently through Anomaly, Random and Normal. Random gives either version an equal chance on each attempt. The defaults are Normal at midnight and Anomaly at 02:00. The 04:00 customer remains ordinary.
+Resolve all three visits to finish at 06:00. In the main menu, V sets the midnight visit, B sets the 02:00 visit and M sets the 04:00 visit. Each cycles independently through Anomaly, Random and Normal. Random gives either version an equal chance on each attempt. The first two visits default to Normal and the third to Anomaly.
 
 The businessman sometimes looks straight at camera 02 as he turns into the aisle. Watch his eyes and mouth. The rest of his routine, including the phone and the coffee, stays the same. Accepting payment from the anomalous customer triggers an automatic turn toward the TV, a sudden loud scream and a jump scare at the counter.
 
 If you refuse him, watch the front window under OPEN 24 HOURS. Press E by the till to pick up the phone. After ten seconds unanswered, the call goes to speaker. Once Ronny finishes, you have ten seconds to reach the inside of the front door and press E to turn the key. It is enough to start turning before the timer expires. The door returns to automatic operation once it is safe. Accepting his payment or missing the deadline returns you to midnight.
 
 The older woman normally studies the clock for 4.5 seconds. On her anomalous visit she stops for seven seconds and sheds black tears. The tears vanish before she shops. Both hands and the readout below the clock keep moving backward for the rest of the shift, even after she leaves. The HUD still shows the scheduled hour. Refuse her to see her stare, smile and walk away. Taking payment ends the shift and returns you to midnight.
+
+Follow the hurried customer in person. As he reaches for the drink, his shadow can take two steps of its own. This happens only once and the four CCTV feeds cannot show it. Refuse him and he acknowledges the shadow before leaving. Take his payment and the shadow stays behind after he exits. This ending includes a sudden attack and a loud voice.
 
 The lines and translations live in `Source/NightShift/ShiftDialogue.h` and `NightShiftDialogue.cpp`. The timing rules live in `ShiftRules.h` and `NightEncounter.h`.
 

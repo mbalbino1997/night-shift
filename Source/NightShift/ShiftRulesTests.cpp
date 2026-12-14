@@ -12,7 +12,7 @@ bool FWatcherTest::RunTest(const FString& Parameters) {
     using namespace NightEncounter;
     TestTrue(TEXT("Direct access to strange visit"),IsThreat(EVisit::Strange,2,false));
     TestFalse(TEXT("Normal visit stays normal"),IsThreat(EVisit::Ordinary,2,true));
-    TestFalse(TEXT("The hurried customer stays ordinary"),IsThreat(EVisit::Strange,0,true));
+    TestFalse(TEXT("A normal hurried customer is safe"),IsThreat(EVisit::Ordinary,0,true));
     TestTrue(TEXT("Random visit can vary"),IsThreat(EVisit::Random,2,true) && !IsThreat(EVisit::Random,2,false));
     TestEqual(TEXT("One full second of eye contact"),Reveal(.18f)*Reveal(1.18f),1.f);
     TestEqual(TEXT("Normal again before shopping"),Reveal(1.43f),0.f);
@@ -40,6 +40,33 @@ bool FWatcherTest::RunTest(const FString& Parameters) {
     TestEqual(TEXT("Next regular"),Shift.Hour,1);
     TestFalse(TEXT("Serving the watcher is fatal"),Shift.Resolve(false,EShiftAnomaly::Watcher));
     TestEqual(TEXT("Back to midnight"),Shift.Hour,0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowTest,"NightShift.Incidents.Shadow",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowTest::RunTest(const FString& Parameters) {
+    using namespace NightShadow;
+    TestTrue(TEXT("Hurried regular can draw the shadow"),NightEncounter::IsThreat(EVisit::Strange,0,false));
+    TestTrue(TEXT("Both draws possible"),NightEncounter::IsThreat(EVisit::Random,0,true) &&
+        !NightEncounter::IsThreat(EVisit::Random,0,false));
+    TestTrue(TEXT("First reach only"),Clue(0,true,.4f,false) && !Clue(1,true,.4f,false) &&
+        !Clue(0,true,.4f,true) && !Clue(0,false,.4f,false));
+    for(int Rate:{24,30,60,120}) {
+        int Frames=0;
+        for(int I=0;I<Rate*3;++I) if(Stray(float(I)/Rate)>.1f) ++Frames;
+        TestTrue(TEXT("Brief departure independent of frame rate"),Frames>Rate && Frames<1.5f*Rate);
+    }
+    TestTrue(TEXT("Return to the feet"),Stray(0)==0 && Stray(.9f)==1 && Stray(Duration)==0);
+    for(auto File:{TEXT("Voices/SawIt.pcm"),TEXT("Voices/ShadowHurry.pcm")}) {
+        TArray<uint8> Samples;
+        TestTrue(TEXT("Both voiced endings present"),FFileHelper::LoadFileToArray(Samples,*(FPaths::ProjectContentDir()/File)) &&
+            Samples.Num()>48000 && Samples.Num()%2==0);
+    }
+    FShiftRules Shift;
+    Shift.Hour=2;
+    TestTrue(TEXT("Refusal survives"),Shift.Resolve(true,EShiftAnomaly::Shadow) && Shift.Won());
+    Shift.Hour=2;
+    TestTrue(TEXT("Payment is fatal"),!Shift.Resolve(false,EShiftAnomaly::Shadow) && Shift.Hour==0);
     return true;
 }
 
