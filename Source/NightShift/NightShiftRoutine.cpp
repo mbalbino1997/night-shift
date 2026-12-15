@@ -13,11 +13,12 @@ bool ANightShiftMode::WalkTo(FVector Target,float DT,float Speed) {
     const double Distance=Offset.Size2D();
     if(Distance<1.5) { CustomerPos=Target; MoveSpeed=0; return true; }
     // Accelerate and brake, rather than snapping to a constant walk speed.
-    const float Uneven=Profile==0 && Speed<250.f?1.f+.095f*FMath::Sin(HumanIdleTime*3.1f)+.04f*FMath::Sin(HumanIdleTime*5.2f):1.f;
+    const bool Hurried=Profile==0 && Speed<250.f;
+    const float Uneven=Hurried?1.f+.065f*FMath::Sin(HumanIdleTime*2.35f):1.f;
     CustomerYaw=Offset.Rotation().Yaw;
     const float Turn=FMath::Abs(FMath::FindDeltaAngleDegrees(VisualYaw,CustomerYaw));
     const float Facing=1.f-FMath::SmoothStep(20.f,85.f,Turn);
-    const float Acceleration=Incident==EIncident::Rush?1250.f:Speed>=390.f?890.f:250.f;
+    const float Acceleration=Incident==EIncident::Rush?1250.f:Speed>=390.f?890.f:Hurried?385.f:250.f;
     const float Desired=FMath::Min(Speed*Uneven*Facing,static_cast<float>(FMath::Sqrt(2.0*Acceleration*Distance)));
     MoveSpeed=FMath::FInterpConstantTo(MoveSpeed,Desired,DT,Acceleration);
     const double Step=FMath::Min(Distance,static_cast<double>(MoveSpeed)*DT);
@@ -151,11 +152,11 @@ void ANightShiftMode::TickRoutine(float DT) {
     }
     // He checks behind him just inside the door on both visits.
     if(RoutineStep==0){
-        if(WalkTo(FVector(-465,-115,0),DT,182.f))Advance();return;
+        if(WalkTo(FVector(-465,-115,0),DT,197.f))Advance();return;
     }
     if(RoutineStep==1) {
         Face(NightEncounter::Outside+FVector(0,0,165));
-        Pause(1.13f);
+        Pause(.92f);
         return;
     }
     Shop();

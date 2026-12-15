@@ -65,7 +65,7 @@ FVector ANightShiftMode::CarryPosition(int32 Index) const {
 void ANightShiftMode::TickShopping(float DT) {
     if(!ShoppingList.IsValidIndex(ShoppingIndex)) {
         bReaching=false; bGripActive=false;
-        WalkAislesTo(CheckoutSpot,DT,Profile==3?68.f:Profile==0?175.f:102.f);
+        WalkAislesTo(CheckoutSpot,DT,Profile==3?68.f:Profile==0?193.f:102.f);
         if(FVector::DistSquared2D(CustomerPos,CheckoutSpot)<4) {
             CustomerYaw=0;
             if(FMath::Abs(FMath::UnwindDegrees(VisualYaw))>3.f) return;
@@ -83,7 +83,7 @@ void ANightShiftMode::TickShopping(float DT) {
     const double ReachDistance=Profile==3?47.5:51.;
     const FVector Stand=Base*FVector(1,1,0)-Rotated(Face,FVector(ReachDistance,Side*19,0));
     if(!bReaching) {
-        if(!WalkAislesTo(Stand,DT,Profile==3?68.f:Profile==0?175.f:102.f)) return;
+        if(!WalkAislesTo(Stand,DT,Profile==3?68.f:Profile==0?193.f:102.f)) return;
         CustomerYaw=Face;
         bLookAtTarget=true;
         GazeTarget=P->GripPoint();
@@ -251,18 +251,27 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
                     99+49*Reach-32*FlightProgress+(Side?4:-4));
             }
         } else Human->SetVault(0,0);
-        if(Profile==0 && IsCheckout()) {
-            // His fingers occasionally start towards the counter, then recoil.
-            const float Beat=FMath::Fmod(PhaseTime,7.4f);
-            const float Fidget=FMath::SmoothStep(.19f,.81f,Beat)*(1-FMath::SmoothStep(1.67f,2.4f,Beat))+
-                FMath::SmoothStep(4.05f,4.52f,Beat)*(1-FMath::SmoothStep(5.33f,5.94f,Beat));
-            const double Shake=NightFeed::Tremor(PhaseTime);
-            for(int Side=0;Side<2;++Side) {
-                Used[Side]=true;
-                const double Lift=Side?Fidget:.38*Fidget;
-                Targets[Side]=Stance+FVector(13+18*Lift+1.5*Shake*FMath::Sin(HumanIdleTime*41.),
-                    (Side?1.:-1.)*(25.-6*Lift)+1.2*Shake*FMath::Sin(HumanIdleTime*46.),
-                    94+32*Lift+2*FMath::Sin(HumanIdleTime*3.5+Side)+Shake*1.6*FMath::Cos(HumanIdleTime*38.));
+        if(Profile==0) {
+            // His voice moves the jaw per syllable. Broader gestures follow
+            // phrases, so a consonant never jerks the head or shoulders.
+            const float Accent=Line==ECustomerLine::None?0.f:NightPanic::Plea(LineTime,LineDuration);
+            float Glance=0;
+            if(Phase==EShiftPhase::Arriving) Glance=NightPanic::EntryCheck(CustomerPos.X);
+            else if(Phase==EShiftPhase::Shopping && !bReaching && !bLookAtTarget)
+                Glance=NightPanic::AisleCheck(PhaseTime)*GaitBlend;
+            else if(IsCheckout()) Glance=NightPanic::TillCheck(PhaseTime)*(1.f-.92f*Accent);
+            Human->SetAnxiety(Glance,Accent);
+            if(IsCheckout()) {
+                const float Beat=FMath::Fmod(PhaseTime,7.4f);
+                const float Reach=NightPanic::Beat(Beat,.19f,.81f,1.67f,2.4f);
+                const float Insist=NightPanic::Beat(Beat,4.05f,4.52f,5.33f,5.94f);
+                const int Lead=Line==ECustomerLine::Pay?0:1;
+                for(int Side=0;Side<2;++Side) {
+                    Used[Side]=true;
+                    const float Lift=FMath::Max(Side?Reach:Insist,Accent*(Side==Lead?1.f:.58f));
+                    Targets[Side]=Stance+FVector(15+16*Lift+6*Accent,(Side?1.:-1.)*(24.-5*Lift+4*Accent),
+                        97+31*Lift+9*Accent+1.6*FMath::Sin(HumanIdleTime*3.5+Side));
+                }
             }
         }
         const bool Sprint=Incident==EIncident::Rush || (Fleeing && Speed>115.f);

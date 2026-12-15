@@ -45,7 +45,7 @@ If you refuse him, watch the front window under OPEN 24 HOURS. Press E by the ti
 
 The older woman normally studies the clock for 4.5 seconds. On her anomalous visit she stops for seven seconds and sheds black tears. The tears vanish before she shops. Both hands and the readout below the clock run backward from her arrival hour for the rest of the shift, even after she leaves. The HUD still shows the scheduled hour. Refuse her to see her stare, smile and walk away. Taking payment ends the shift and returns you to midnight.
 
-The hurried customer glances over his shoulder, fidgets and occasionally trembles on every visit. After he sets down both items, compare his movements with camera 03 (C). The normal feeds show him as he is. In the anomaly, only the customer stands still on camera. You can close and reopen the monitor safely until you decide.
+The hurried customer speaks and looks over his shoulder as he enters. He scans the aisles and leans towards you as he pleads for service on every visit. After he sets down both items, compare his movements with camera 03 (C). The normal feeds show him as he is. In the anomaly, only the customer stands still on camera. You can close and reopen the monitor safely until you decide.
 
 * Serve the ordinary customer and he grabs his groceries and runs. Refuse him and he runs off empty-handed. Ronny calls to demand an explanation. Answer with E at the till or wait ten seconds for speakerphone. The shift resets to midnight when he hangs up.
 * Refuse the anomaly to continue the shift. Take his payment and he leaves both items on the counter and bolts. The store stays quiet indefinitely until you open CCTV. He is still there. After his first line, camera 03 takes over the screen. The attack ends at midnight.

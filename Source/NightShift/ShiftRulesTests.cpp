@@ -94,6 +94,17 @@ bool FStillTest::RunTest(const FString& Parameters) {
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUrgencyTest,"NightShift.Customers.FrightenedVisit",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FUrgencyTest::RunTest(const FString& Parameters) {
+    using namespace NightPanic;
+    TestTrue(TEXT("Checks over his shoulder as he enters"),EntryCheck(-800)==0 && EntryCheck(-700)==-1 && EntryCheck(-560)==0);
+    TestTrue(TEXT("Both sides of the aisle"),AisleCheck(1)>0 && AisleCheck(4.8f)<0);
+    TestTrue(TEXT("Looks back at the clerk"),TillCheck(.9f)<0 && TillCheck(2.5f)==0);
+    TestTrue(TEXT("No repeated gestures during silence"),Plea(.2f,0)==0 && Plea(2.1f,2)==0);
+    TestTrue(TEXT("The gesture follows the line length"),Plea(.7f,1)==Plea(1.4f,2) && Plea(1.4f,2)>.9f);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFeedTest,"NightShift.Incidents.MonitorTrap",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FFeedTest::RunTest(const FString& Parameters) {
     using namespace NightFeed;
@@ -104,7 +115,6 @@ bool FFeedTest::RunTest(const FString& Parameters) {
         TestFalse(TEXT("No attack on refusal"),FShiftRules::MonitorTrap(Phase,Still,true));
         TestFalse(TEXT("Ordinary refusal only gets a call"),FShiftRules::MonitorTrap(Phase,EShiftAnomaly::None,false));
     }
-    TestTrue(TEXT("Intermittent shivers"),Tremor(.52f)>.9f && Tremor(2.f)==0 && Tremor(4.2f)>.5f);
     TestTrue(TEXT("Notice in the grid, shout on CAM 03"),Speak<Solo && Solo<Shout && Shout<Launch);
     TestTrue(TEXT("Impact before signal loss"),Flight(Launch)==0 && Flight(Hit)==1 && Hit<Cut);
     for(const TCHAR* File:{TEXT("Noticed"),TEXT("Soul"),TEXT("Broke"),TEXT("Ronny")}) {

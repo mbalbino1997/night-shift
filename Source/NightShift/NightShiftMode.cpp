@@ -259,8 +259,11 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Arriving:
         if(!bPassedEntrance) {
             const double OldX=CustomerPos.X;
-            WalkTo(DoorInside,DT,Profile==3?68.f:Profile==0?175.f:102.f);
-            if(OldX < -800.0 && CustomerPos.X >= -800.0) PlayEntryChime();
+            WalkTo(DoorInside,DT,Profile==3?68.f:Profile==0?211.f:102.f);
+            if(OldX < -800.0 && CustomerPos.X >= -800.0) {
+                PlayEntryChime();
+                if(Profile==0) Say(ECustomerLine::Entry);
+            }
             if(FVector::DistSquared(CustomerPos,DoorInside)<4.f) bPassedEntrance=true;
         } else { Phase=EShiftPhase::Routine; PhaseTime=0; ClearRoute(); }
         break;

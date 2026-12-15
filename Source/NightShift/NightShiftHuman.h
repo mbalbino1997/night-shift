@@ -30,6 +30,11 @@ public:
         GripSide=Side;
         GripAmount=Grip;
     }
+    void SetAnxiety(float Glance,float Accent) {
+        Anxious=true;
+        ShoulderCheck=Glance;
+        Pleading=Accent;
+    }
     void SetExpression(float Amplitude,float Wait,float Emphasis) {
         Speaking=Amplitude;
         TillTime=Wait;
@@ -51,6 +56,8 @@ private:
     float VaultLoad=0,VaultAir=0;
     float Extension=0,Crouch=0,GripAmount=0;
     int32 GripSide=INDEX_NONE;
+    bool Anxious=false;
+    float ShoulderCheck=0, Pleading=0;
     float Speaking=0, TillTime=0, Stress=0;
     int32 Jaw=INDEX_NONE, LowerLip=INDEX_NONE, UpperLip=INDEX_NONE;
     float SmoothedLook=0.f, SmoothedTilt=0.f;

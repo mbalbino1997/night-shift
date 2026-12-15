@@ -78,12 +78,29 @@ namespace NightFeed {
     inline float Flight(float Seconds) {
         return FMath::Clamp((Seconds-Launch)/(Hit-Launch),0.f,1.f);
     }
-    inline float Tremor(float Time) {
-        // Short, uneven shivers separated by several steady breaths.
-        const float T=FMath::Fmod(Time,12.8f);
-        auto Burst=[T](float Start,float End) {
-            return FMath::SmoothStep(Start,Start+.10f,T)*(1-FMath::SmoothStep(End-.22f,End,T));
-        };
-        return Burst(.17f,.99f)+.72f*Burst(3.96f,4.52f)+Burst(8.13f,9.23f)+.54f*Burst(9.42f,9.94f);
+}
+
+// Body motion follows the visit and the cadence of a whole sentence.
+// Only the live customer receives these cues. His CCTV double stays neutral.
+namespace NightPanic {
+    inline float Beat(float T,float Start,float Peak,float Release,float End) {
+        return FMath::SmoothStep(Start,Peak,T)*(1.f-FMath::SmoothStep(Release,End,T));
+    }
+    inline float EntryCheck(double X) {
+        return -Beat(static_cast<float>(X),-799,-722,-654,-568);
+    }
+    inline float AisleCheck(float Seconds) {
+        const float T=FMath::Fmod(Seconds,7.85f);
+        return .72f*Beat(T,.4f,.82f,1.12f,1.62f)-.86f*Beat(T,4.2f,4.63f,5.09f,5.66f);
+    }
+    inline float TillCheck(float Seconds) {
+        const float T=FMath::Fmod(Seconds,9.85f);
+        return -Beat(T,.42f,.76f,1.56f,2.04f)+.52f*Beat(T,3.12f,3.49f,3.8f,4.28f)
+            -.86f*Beat(T,5.76f,6.11f,6.53f,7.f)-.47f*Beat(T,7.23f,7.51f,7.65f,8.05f);
+    }
+    inline float Plea(float Time,float Duration) {
+        if(Duration<=0.f) return 0.f;
+        const float T=Time/Duration;
+        return .71f*Beat(T,0,.18f,.29f,.55f)+Beat(T,.39f,.64f,.78f,1.f);
     }
 }

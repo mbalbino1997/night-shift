@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 
 enum class ECustomerLine : uint8 {
-    Meeting, Receipt, Briefcase, Clock, Cat, Tuesday, Followed, Hurry, Pay, Late, Thanks, Coffee, Milk, Snack, None
+    Meeting, Receipt, Briefcase, Clock, Cat, Tuesday, Followed, Hurry, Pay, Late, Thanks, Coffee, Milk, Snack, Entry, None
 };
 
 namespace ShiftDialogue {
@@ -247,6 +247,22 @@ namespace ShiftDialogue {
             TEXT("Era la porta?"),
             TEXT("¿Ha sido la puerta?"),
             TEXT("C’était la porte ?")}},
+        {TEXT("Entry1.pcm"),{TEXT("No, no, no... Keep moving!"),
+            TEXT("No, no, no... Continua a camminare!"),
+            TEXT("No, no, no... ¡Sigue caminando!"),
+            TEXT("Non, non, non... Continue à marcher !")}},
+        {TEXT("Entry2.pcm"),{TEXT("Oh God... Is he still there?"),
+            TEXT("Oddio... È ancora lì?"),
+            TEXT("Dios mío... ¿Sigue ahí?"),
+            TEXT("Mon Dieu... Il est encore là ?")}},
+        {TEXT("Entry3.pcm"),{TEXT("Come on... Come on!"),
+            TEXT("Dai... Dai!"),
+            TEXT("Vamos... ¡Vamos!"),
+            TEXT("Allez... Allez !")}},
+        {TEXT("Entry4.pcm"),{TEXT("Please... Don't let him see me!"),
+            TEXT("Ti prego... Fa' che non mi veda!"),
+            TEXT("Por favor... ¡Que no me vea!"),
+            TEXT("Je t'en prie... Pourvu qu'il ne me voie pas !")}},
     };
     static_assert(UE_ARRAY_COUNT(Lines)==static_cast<int32>(ECustomerLine::None)*Variations);
     inline int32 NextTake(int32 Previous,int32 Draw) {

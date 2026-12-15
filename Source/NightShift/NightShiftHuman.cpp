@@ -1,6 +1,5 @@
 #include "NightShiftHuman.h"
 #include "ShiftRules.h"
-#include "NightEncounter.h"
 #include "StoreLayout.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -340,18 +339,9 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     const FTransform Plant[2]={Component[Foot[0]],Component[Foot[1]]};
     const double Pulse=FShiftRules::BreathingPhase(IdleTime,Profile);
     const double Breath=(.71*FMath::Sin(Pulse)+.13*FMath::Sin(Pulse*2-.5))*(1-.45*Gait);
-    // The nervous routine runs in person on every visit. Eyes lead the shoulders
-    // towards the entrance, then he briefly checks the window on the other side.
-    const bool Nervous=WaitingAtTill && Profile==0;
-    const double Nerves=Profile==0 && Fixation==0 && IdleTime>0 && !Running?
-        NightFeed::Tremor(Nervous?TillTime:IdleTime)*(Nervous?1.:Reaching?.18:.56):0.;
-    const double Shiver=Nerves*(.72*FMath::Sin(IdleTime*39.)+.28*FMath::Sin(IdleTime*53.));
-    const float Beat=FMath::Fmod(TillTime,9.85f);
-    auto Glance=[Beat](float Start,float End) {
-        return FMath::SmoothStep(Start,Start+.32f,Beat)*(1-FMath::SmoothStep(End,End+.48f,Beat));
-    };
-    const double Check=Nervous?(-Glance(.42f,1.56f)+.52*Glance(3.12f,3.8f)-.86*Glance(5.76f,6.53f)
-        -.47*Glance(7.23f,7.51f)):0.;
+    const bool Nervous=Anxious && WaitingAtTill;
+    const double Tension=Anxious && !Running?1.-.75*ReachBlend:0.;
+    const double Check=ShoulderCheck;
     // Transfer weight, rotate chest and tilt the upper body before solving arms.
     if(Pelvis!=INDEX_NONE) {
         FTransform Hip=Component[Pelvis];
@@ -416,14 +406,14 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             if(Profile==3) Lean+=.022*FMath::Sin(TillTime*1.6);
         }
         double Twist=NativeWalk?0.0:(Profile==2?.045:Profile==3?.055:.10)*FMath::Sin(Cycle)*Gait;
-        Twist+=.69*Check+.025*Shiver;
-        Lean+=.013*Nerves+.012*Shiver;
+        Twist+=.64*Check;
+        Lean+=Tension*(.052+.035*Breath+.108*Pleading-.056*FMath::Abs(Check));
         Lean+=.16*Extension+.23*Crouch+.011*Breath;
         Lean+=.31*VaultLoad;
         if(CheckingPhone) Lean+=.06*ReachBlend;
         Twist+=(GripSide==0?1.:-1.)*(.105*Extension+.09*Crouch);
         FTransform T=Component[Spine];
-        T.AddToTranslation((FVector::UpVector*(Nerves+.46*Shiver)+Right*(.58*Shiver))*Cm(1.));
+        T.AddToTranslation((FVector::UpVector*(.92*Breath)+Forward*(1.9*Pleading))*Cm(Tension));
         if(Nervous) T.AddToTranslation(Right*Cm(2.4*Check+1.6*FMath::Sin(TillTime*2.7))+
             FVector::UpVector*Cm(.64*Breath+1.1));
         T.AddToTranslation(FVector::UpVector*Cm(.48*Breath)+Forward*Cm(.24*Breath));
@@ -442,17 +432,6 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         const double Travel=Phase<Stance?StepLength*(Stance*.5-Phase):StepLength*Stance*(FMath::SmoothStep(0.0,1.0,Swing)-.5);
         const double Step=FMath::Clamp(Travel/(StepLength*Stance*.5),-1.0,1.0)*Gait;
         double Lift=FMath::Sin(Swing*PI)*(Running?15.0:Profile==2?5.0:8.0)*Gait;
-        if(WaitingAtTill && Profile==0 && S==1) {
-            const double Tap=FMath::Max(0.0,FMath::Sin(TillTime*10.0))*FMath::SmoothStep(1.f,5.f,TillTime);
-            Lift+=Tap*2.1;
-            if(NativeWalk && Tap>0.) {
-                FTransform Shoe=Component[Foot[S]];
-                Shoe.SetRotation((FQuat(Right,-.11*Tap)*Shoe.GetRotation()).GetNormalized());
-                Shoe.AddToTranslation(FVector(0,0,Cm(.65*Tap)));
-                Local[Foot[S]]=Shoe.GetRelativeTransform(Component[Parents[Foot[S]]]);
-                Rebuild();
-            }
-        }
         const FVector FootTarget=RestComponent[Foot[S]].GetLocation()+Forward*Cm(Travel*Gait)+FVector(0,0,Cm(Lift-Bob));
         if(!ShortSteps && (!NativeWalk || Running) && Extension<=0) {
         Solve(Thigh[S],Knee[S],Foot[S],FootTarget,Forward);
@@ -464,11 +443,23 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         }
         // Use the source locomotion/idle arm tracks as-is unless this
         // hand actually has to interact with a prop.
+        if(Tension>0) {
+            // Raise the shoulders before IK so the wrists stay on their props.
+            OffsetBone(Arm[S],FVector::UpVector*Cm(Tension*(1.7+.86*Breath+.73*Pleading+Side*.45*Check)));
+        }
         if(Running && Profile==0 && !Use[S]) {
             const FVector Shoulder=Component[Arm[S]].GetLocation();
             const double Pump=FMath::Sin(Cycle+S*PI);
             const FVector Target=Shoulder+Cm(1.)*(Forward*(13+25*Pump)+Right*(Side*10)-FVector::UpVector*(30-12*Pump));
             Solve(Arm[S],Elbow[S],Hand[S],Target,-Forward-FVector::UpVector*.75+Right*Side*.2);
+            continue;
+        }
+        if(Anxious && !Use[S] && !Running && Gait>.01f && HandBlend[S]<.025f) {
+            const FVector Shoulder=Component[Arm[S]].GetLocation();
+            const double SwingArm=FMath::Sin(Cycle+S*PI);
+            const FVector Target=Shoulder+Cm(1.)*(Forward*(12+21*SwingArm)+Right*Side*6-FVector::UpVector*(43-8*SwingArm));
+            Solve(Arm[S],Elbow[S],Hand[S],FMath::Lerp(Component[Hand[S]].GetLocation(),Target,double(Gait)),
+                -Forward-FVector::UpVector+Right*Side*.35);
             continue;
         }
         if(!Use[S] && HandBlend[S]<.025f && ((NativeWalk && Gait>.05f)||NativeIdle)) continue;
@@ -510,7 +501,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             PosePhoneGrip(FMath::SmoothStep(0.f,.90f,HandBlend[S]),IdleTime);
             continue;
         }
-        const double Grip=Profile==0 && Fixation>0?.18:VaultLoad>0 || VaultAir>0?.16+.45*VaultAir*VaultAir:GripSide==S?GripAmount:1.;
+        const double Grip=Nervous?.53-.4*Pleading:Profile==0 && Fixation>0?.18:VaultLoad>0 || VaultAir>0?.16+.45*VaultAir*VaultAir:GripSide==S?GripAmount:1.;
         for(int32 Digit=0;Digit<5;++Digit) for(int32 Joint=0;Joint<3;++Joint) {
             const int32 Bone=Digits[S][Digit][Joint];
             const FVector Axis=DigitFlexAxis[S][Digit][Joint];
@@ -530,21 +521,17 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             Look=FMath::Clamp(FMath::Atan2(FVector::DotProduct(D,Right),FVector::DotProduct(D,Forward)),Profile==2?-.32:-.85,Profile==2?.32:.85);
             Tilt=FMath::Clamp(-FMath::Asin(FMath::Clamp(D.Z,-1.0,1.0)),Profile==2?-.20:-.65,CheckingPhone?.46:Profile==2?.34:.65);
         }
-        if(Nervous) {
+        if(Anxious && (Nervous || Check!=0.)) {
             Look=FMath::Lerp(Look,Check<0?-.98:.87,FMath::Min(1.,1.32*FMath::Abs(Check)));
             Tilt-=.055+.065*FMath::Abs(Check);
         }
         if(WaitingAtTill && Profile==2) Tilt+=.075*FMath::Sin(FMath::Clamp(TillTime*4.5f,0.f,PI));
         if(!Elegant) Tilt-=.35*Crouch+.08*Extension;
-        Tilt+=Speaking*(Profile==0?.055:.025);
+        Tilt+=Anxious?(.066*Pleading-.075*Tension):Speaking*.025;
         SmoothedLook=FMath::FInterpTo(SmoothedLook,static_cast<float>(Look),DeltaTime,Nervous?10.f:5.f);
         SmoothedTilt=FMath::FInterpTo(SmoothedTilt,static_cast<float>(Tilt),DeltaTime,5.f);
-        const double Cock=Profile==3?.082*FMath::Sin(IdleTime*.97)+.045:.023*Shiver;
-        if(Nervous) {
-            OffsetBone(Arm[0],FVector::UpVector*Cm(1.8+1.4*Breath+.8*Shiver));
-            OffsetBone(Arm[1],FVector::UpVector*Cm(1.6+1.1*Breath-.55*Shiver));
-        }
-        const FQuat Q=FQuat(FVector::UpVector,SmoothedLook-.016*Shiver)*FQuat(Forward,Cock);
+        const double Cock=Profile==3?.082*FMath::Sin(IdleTime*.97)+.045:-.065*Check+.032*Pleading;
+        const FQuat Q=FQuat(FVector::UpVector,SmoothedLook)*FQuat(Forward,Cock);
         // Keep a level gaze when walking, and lower the chin to inspect objects.
         // Use the reference orientation for this profile instead of adding
         // pitch to a potentially upward-looking imported motion clip.
@@ -651,7 +638,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     RawBlink*=1.f-Fixation;
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
-    const double Fear=Profile==0 && WaitingAtTill?.88+.22*Stress:0.;
+    const double Fear=Anxious?(WaitingAtTill?.92+.22*Stress:.7)+.21*Pleading:0.;
     if(Profile==0 && Fixation>0) {
         OffsetBone(Jaw,-Up*(3.28*Gape/Scale));
         OffsetBone(LowerLip,-Up*(1.15*Gape/Scale));
@@ -663,8 +650,8 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
         OffsetBone(LowerLip,-Up*(.6*Open/Scale));
     }
     if(!bRawSourceReady && Speaking>0.f) {
-        OffsetBone(Jaw,-Up*(.42*Speaking/Scale));
-        OffsetBone(LowerLip,-Up*(.25*Speaking/Scale));
+        OffsetBone(Jaw,-Up*((Anxious?.74:.42)*Speaking/Scale));
+        OffsetBone(LowerLip,-Up*((Anxious?.37:.25)*Speaking/Scale));
         OffsetBone(UpperLip,Up*(.095*Speaking/Scale));
     }
     for(int32 S=0;S<2;++S) {
@@ -674,7 +661,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
             OffsetBone(LowerLid[S],HeadDelta.RotateVector(LidLowerDelta[S])*Blink);
         }
         const double Expression=CheckingPhone?-.12:Profile==0?(WaitingAtTill?.16:.085):Profile==3?.09:Profile==2?(WaitingAtTill?.075:.03):.035;
-        OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8)+Speaking*(Profile==3?.14:.05)+.15*Fear)/Scale));
+        OffsetBone(Brow[S],Up*((Expression+.018*FMath::Sin(Time*1.1+S*.8)+Speaking*(Profile==3?.14:.05)+.17*Fear+.12*Pleading)/Scale));
         const double Mouth=Profile==2?(WaitingAtTill?.085:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
         if(!bRawSourceReady) {
             const double Smile=Profile==3?.12*Squint*(1-Fixation)+.09*Speaking+1.06*Grin:-.16*Fear+.02*Squint;
@@ -684,7 +671,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
         }
         if(Component.IsValidIndex(Eye[S])) {
             FTransform E=Component[Eye[S]];
-            const double Dart=Profile==0?.045*FMath::Sin(Time*2.3)+Fear*.094*FMath::Tanh(4.*FMath::Sin(Time*4.1)):
+            const double Dart=Profile==0?.045*FMath::Sin(Time*2.3)+ShoulderCheck*.115:
                 .015*FMath::Sin(Time*1.1);
             const double ReadPitch=CheckingPhone?FMath::Clamp((SmoothedTilt-.10f)*.7f,0.f,.24f):0.0;
             const FQuat Q=FQuat(HeadDelta.RotateVector(Right),ReadPitch)*FQuat(Up,Dart);
