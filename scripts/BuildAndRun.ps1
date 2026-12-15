@@ -121,6 +121,20 @@ if (!$BuildOnly) {
             }
         }
         Write-Host 'Night Shift: Elegant V6 asset required and present.'
+        # The close-up hand shares the E6 skin atlas but has its own materials.
+        $ClerkFiles = @('scripts\ImportClerk.py','scripts\ClerkSkin.usf','scripts\ClerkSleeve.usf')
+        $ClerkHash = ($ClerkFiles | ForEach-Object { (Get-FileHash (Join-Path $Root $_)).Hash }) -join ':'
+        $ClerkStamp = Join-Path $Root 'Saved\clerk-materials.sha'
+        $ClerkDir = Join-Path $Root 'Content\GeneratedCustomers\ElegantV6'
+        if ($RegenerateArt -or !(Test-Path $ClerkStamp) -or (Get-Content $ClerkStamp -Raw).Trim() -ne $ClerkHash -or
+            !(Test-Path (Join-Path $ClerkDir 'M_ClerkSkin.uasset')) -or !(Test-Path (Join-Path $ClerkDir 'M_ClerkSleeve.uasset'))) {
+            $Cmd = Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+            $Py = Join-Path $Root 'scripts\ImportClerk.py'
+            $Args = '"' + $Project + '" -run=pythonscript -script="' + $Py + '" -unattended -nop4 -nosplash -stdout'
+            $Proc = Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+            if ($Proc.ExitCode -ne 0) { throw 'Clerk materials failed to import. See Saved\Logs\NightShift.log.' }
+            $ClerkHash | Set-Content $ClerkStamp
+        }
         $ElegantMotionStamp=Join-Path $Root 'Saved\elegant-motion-v6.txt'
         if($RegenerateArt -or !(Test-Path $ElegantMotionStamp)){
             try{

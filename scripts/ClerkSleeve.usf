@@ -1,0 +1,34 @@
+// UV.x wraps once around the sleeve. UV.y is distance from wrist in cm.
+// Keep grain and stitches fixed to the cloth during forearm rotation.
+float d=UV.y;
+float u=frac(UV.x+.5)-.5;
+float w=2*3.14159265*u;
+float2 cm=float2(32*u,d);
+float2 cell=floor(cm*14);
+float n=frac(52.982*frac(dot(cell,float2(.06711056,.00583715))))-.5;
+float weave=cos((cm.x*1.7+d)*23)*sin((d-cm.x)*41);
+float thread=1-smoothstep(.04,.18,max(fwidth(cm.x),fwidth(d)));
+float grain=1+thread*(.22*n+.09*weave);
+float3 field=float3(.024,.063,.055);
+float3 threadColor=float3(.215,.20,.114);
+float3 col;
+if(d<4.6) {
+    // Knit cuff with a rolled edge and two narrow yarn-dyed bands.
+    float rib=pow(.5+.5*cos(w*92),.55);
+    float stripe=1-smoothstep(.07,.12,min(abs(d-1.10),abs(d-1.52)));
+    float3 knit=lerp(float3(.014,.028,.025),float3(.37,.23,.081),stripe);
+    col=knit*lerp(.57,1.38,rib)*(1-.32*exp(-abs(d-.26)*12));
+} else {
+    float a=abs(cm.x);
+    float groove=exp(-a*6);
+    float welt=smoothstep(.025,.12,a)*(1-smoothstep(.53,.76,a));
+    float channel=exp(-abs(a-.58)*19);
+    float stitch=1-smoothstep(.023,.055,abs(a-.39));
+    float dash=smoothstep(.08,.31,frac(d*3.25))*(1-smoothstep(.79,.99,frac(d*3.25)));
+    float hem=1-smoothstep(.023,.06,min(abs(d-5.24),abs(d-5.55)));
+    float across=step(.24,frac(UV.x*101));
+    col=field*(1-.64*groove+.17*welt-.48*channel);
+    col=lerp(col,threadColor,.53*max(stitch*dash,hem*across));
+    col*=1+.044*cos(w*11+d*.56)+.02*sin(w*19-d*1.71);
+}
+return col*grain*Fit.x;

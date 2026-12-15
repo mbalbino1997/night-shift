@@ -81,8 +81,18 @@ void ANightShiftMode::BuildIncidentProps() {
         return Mesh;
     };
     ActionArm=Surface(); Cord=Surface();
+    // Load both close-up materials at store startup, before the first call.
+    ActionArm->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV6/M_ClerkSkin.M_ClerkSkin")));
+    ActionArm->SetMaterial(1,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/GeneratedCustomers/ElegantV6/M_ClerkSleeve.M_ClerkSleeve")));
+    // In editor game mode the renderer may defer the shaders until the
+    // first visible draw. Finish just these two while loading the store.
+    for(int Slot=0;Slot<2;++Slot)
+        if(auto* Material=ActionArm->GetMaterial(Slot)) Material->EnsureIsComplete();
     ActionArm->SetCastShadow(true);
     ActionArm->SetHiddenInSceneCapture(true);
+    // Create the actual procedural sections below the floor while the menu
+    // loads, so the first visible frame already has the correct vertex factory.
+    DrawLimb({44,-30,-540},{0,0,-500},FRotator(0,180,0),0);
     SetReceiver(Cradle,FRotator::ZeroRotator);
     Block(Lock-FVector(5,0,0),{8,12,25},Bakelite);
     Block(Lock-FVector(.95,0,0),{.5,10,23},Trim);
@@ -116,118 +126,26 @@ void ANightShiftMode::SetReceiver(FVector Center,FRotator Angle) {
     Cable.Show(Cord,0,Bakelite);
 }
 
-// Skin the right sleeve and hand from the original rig in wrist space. The
-// receiver and key drive the wrist, so the fingers stay with the prop as it turns.
-void ANightShiftHuman::DrawClerkArm(UProceduralMeshComponent* Mesh,FVector Start,FVector Wrist,FRotator Facing,float Grip,bool Key) {
-    if(!bRawSourceReady) return;
-    for(const auto& Chain:Digits[1]) for(int B:Chain) if(!Rest.IsValidIndex(B)) return;
-    const FVector Origin=RestComponent[Hand[1]].GetLocation();
-    auto Base=[&](int D){return RestComponent[Digits[1][D][0]].GetLocation()-Origin;};
-    const FVector X=(Base(1)+Base(2)+Base(3)+Base(4)).GetSafeNormal();
-    const FVector Across=Base(4)-Base(1);
-    const FVector Side=(Across-X*(X|Across)).GetSafeNormal();
-    const FVector NormalAxis=X^Side;
-    const FVector Z=(NormalAxis|Base(0))>0?-NormalAxis:NormalAxis;
-    auto Project=[&](FVector V){return FVector(V|X,V|Side,V|Z);};
-    Local=Rest;
-    for(int D=0;D<5;++D) for(int J=0;J<3;++J) {
-        const int B=Digits[1][D][J];
-        const auto Axis=[&](FVector V){return RestComponent[B].GetRotation().UnrotateVector(V);};
-        const double Wrap[]={.67+.025*D,1.04,.59};
-        const double Pinch[]={.23,.99,.61};
-        const double Oppose[]={.72,.35,.08};
-        const double Curl=(Key && D==1?Pinch[J]:Wrap[J])*Grip+.052;
-        const FQuat Bend=D==0?
-            FQuat(Axis(X^Side),(J==1?.48:.03)*Grip)*FQuat(Axis(Side^Z),Oppose[J]*Grip):
-            FQuat(Axis(X^Side),Key && D==1 && J==0?.33:0.)*FQuat(Axis(Z^X),Curl);
-        Local[B].SetRotation(Rest[B].GetRotation()*Bend);
-    }
-    Rebuild();
-    for(int B=0;B<SourceDeltas.Num();++B) SourceDeltas[B]=RestComponent[B].Inverse()*Component[B];
-    const FQuat Pose=Facing.Quaternion();
-    const FQuat Sleeve=FQuat::FindBetweenNormals(Facing.Vector(),(Wrist-Start).GetSafeNormal())*Pose;
-    const auto& BodyPart=SourceSections[0];
-    TArray<FVector> P,N;
-    TArray<FVector2D> UV;
-    TArray<int32> Indices;
-    for(int I=0;I<BodyPart.Indices.Num();I+=3) {
-        bool Include=true;
-        for(int J=0;J<3;++J) {
-            const int Corner=BodyPart.Indices[I+J];
-            const FVector V=Project(SourceVertices[BodyPart.CornerVertices[Corner]].RestPosition-Origin);
-            if(BodyPart.UVs[Corner].Y<.84 || V.X<-2 || FMath::Abs(V.Y)>8 || FMath::Abs(V.Z)>8) { Include=false; break; }
-        }
-        if(!Include) continue;
-        for(int J=0;J<3;++J) {
-            const int Corner=BodyPart.Indices[I+J];
-            const auto& V=SourceVertices[BodyPart.CornerVertices[Corner]];
-            FVector Point=FVector::ZeroVector, Normal=FVector::ZeroVector;
-            for(const auto& W:V.Weights) {
-                Point+=SourceDeltas[W.Bone].TransformPosition(V.RestPosition)*W.Weight;
-                Normal+=SourceDeltas[W.Bone].TransformVectorNoScale(BodyPart.RestNormals[Corner])*W.Weight;
-            }
-            const FVector C=Project(Point-Origin);
-            // The skin at the wrist follows the cuff, even during pronation.
-            const FQuat Frame=FQuat::Slerp(Sleeve,Pose,FMath::SmoothStep(.1,5.7,C.X));
-            Indices.Add(P.Num());
-            P.Add(Wrist+Frame.RotateVector(C));
-            N.Add(Frame.RotateVector(Project(Normal)).GetSafeNormal());
-            UV.Add(BodyPart.UVs[Corner]);
-        }
-    }
-    if(!Mesh->GetNumSections()) {
-        Mesh->SetMaterial(0,RawVisual->GetMaterial(0));
-        Mesh->CreateMeshSection_LinearColor(0,P,Indices,N,UV,{},{},{},{},{},false,false);
-    } else Mesh->UpdateMeshSection_LinearColor(0,P,N,UV,{},{},{},{},{},false);
-    // The hand ends at the skin seam in the E6 atlas. Fit a work jacket
-    // around that seam instead of stretching the business suit to the camera.
-    const FVector Along=(Wrist-Start).GetSafeNormal();
-    const auto SideAxis=Sleeve.GetRightVector();
-    const auto Cuff=[&](double D){return Wrist-Along*D;};
-    FSurface Knit,TrimBand,Cloth;
-    TArray<FRing> Rings;
-    Rings.Add({Cuff(-.63),2.74,1.8});
-    Rings.Add({Cuff(-.48),3.84,2.78});
-    for(int R=0;R<16;++R) {
-        double Edge=.055*(R%2)+R*.014;
-        Rings.Add({Cuff(.24*R),3.86+Edge,2.83+Edge});
-    }
-    Knit.Sweep(Rings,SideAxis,28);
-    Knit.Show(Mesh,1,FLinearColor(.025f,.055f,.05f));
-    TrimBand.Sweep({{Cuff(.72),4,2.98},{Cuff(.95),4,2.98},{Cuff(1.04),3.9,2.88}},SideAxis,28);
-    TrimBand.Show(Mesh,2,FLinearColor(.49f,.31f,.104f));
-    Cloth.Sweep({{Cuff(3.2),3.97,3.02},{Cuff(3.61),4.47,3.62},
-        {Cuff(4.4),4.83,3.98},{Cuff(5.3),4.69,3.86},{Cuff(6.6),4.84,4.14},
-        {Cuff(8.7),5.18,4.47},{Cuff(9.1),5.07,4.33},{Cuff(10.3),5.3,4.42},
-        {Cuff(14),5.45,4.85},{Cuff(21),5.97,5.37},{Cuff(33),6.4,6.1},{Start-Along*11,7,6.5}},SideAxis,24);
-    // Offset the folds around the sleeve. Vary the normal along the fabric
-    // so the ridges catch light as the wrist turns.
-    for(int K=24;K<Cloth.P.Num()-24;++K) {
-        const double A=2.*PI*(K%24)/24.;
-        const double Fold=FMath::Sin(2*A+K/24)*.27+.11*FMath::Sin(5*A);
-        Cloth.P[K]+=Along*Fold+Cloth.N[K]*(.19*FMath::Cos(6*A+.4*(K/24)));
-    }
-    for(int K=24;K<Cloth.P.Num()-24;++K) {
-        const FVector Longitudinal=(Cloth.P[K+24]-Cloth.P[K-24]).GetSafeNormal();
-        const FVector Circumference=Cloth.P[K+(K%24==23?-23:1)]-Cloth.P[K-(K%24==0?-23:1)];
-        Cloth.N[K]=(Circumference^Longitudinal).GetSafeNormal();
-    }
-    Cloth.Show(Mesh,3,FLinearColor(.032f,.101f,.081f));
-}
-
-void ANightShiftMode::DrawLimb(FVector Start,FVector Palm,FRotator Facing,float Grip) {
+void ANightShiftMode::DrawLimb(FVector Start,FVector Wrist,FRotator Facing,float Grip) {
     if(!ClerkRig) {
         ClerkRig=GetWorld()->SpawnActor<ANightShiftHuman>();
         if(!ClerkRig) return;
         ClerkRig->SetActorHiddenInGame(true);
         if(!ClerkRig->Init(2)) return;
     }
+    ActionArm->SetWorldLocation(FVector::ZeroVector);
     ActionArm->SetVisibility(true);
-    ClerkRig->DrawClerkArm(ActionArm,Start,Palm-Facing.Vector()*6.3,Facing,Grip,Incident==EIncident::TurnKey);
+    ClerkRig->DrawClerkArm(ActionArm,Start,Wrist,Facing,Grip,Incident==EIncident::TurnKey);
 }
 
 void ANightShiftMode::AnimateIncident() {
     using namespace NightEncounter;
+    // Keep the render proxy alive throughout the camera transition. Hiding
+    // and recreating it on the first visible frame flashes the default shader.
+    auto ParkArm=[&]() {
+        ActionArm->SetWorldLocation(FVector(0,0,-600));
+        ActionArm->SetVisibility(true);
+    };
     auto Ease=[&](float A,float B){return FMath::SmoothStep(A,B,Elapsed);};
     auto View=[&](FVector End,FVector Aim,float W) {
         const auto Pos=FMath::Lerp(ViewOrigin,End,W);
@@ -236,7 +154,7 @@ void ANightShiftMode::AnimateIncident() {
     };
     if(Incident==EIncident::Call) {
         const float Finish=.85f+CallDuration;
-        const float Focus=Ease(0,.37f)*(1-Ease(Finish+.39f,Finish+.79f));
+        const float Focus=Ease(0,.27f)*(1-Ease(Finish+.53f,Finish+.79f));
         const float Grip=Ease(.26f,.49f)*(1-Ease(Finish+.35f,Finish+.53f));
         const float Lift=Ease(.48f,1.02f)*(1-Ease(Finish,Finish+.38f));
         const FVector Eye=PhoneBase+FVector(48,22,59);
@@ -244,17 +162,26 @@ void ANightShiftMode::AnimateIncident() {
         const FVector Center=PhoneBase+FMath::Lerp(FVector(-8,0,10),FVector(40,-8,56),Lift)+FVector(0,0,10*FMath::Sin(PI*Lift));
         const FRotator R(0,0,90*Lift);
         SetReceiver(Center,R);
-        const float Reach=Ease(.05f,.42f)*(1-Ease(Finish+.39f,Finish+.78f));
-        const FVector Palm=Center+R.RotateVector({0,0,4.2})+FVector(45,-38,-19)*(1-Reach);
-        DrawLimb(Eye+FVector(10,-54,-49),Palm,FRotator(-9*(1-Lift),180,-90*Lift),Grip);
+        const float Reach=Ease(.12f,.43f)*(1-Ease(Finish+.41f,Finish+.71f));
+        if(Reach<=.001f || Focus<.72f) { ParkArm(); return; }
+        // Rotate the palm around the handle, then lift them as a unit.
+        const FRotator Facing=(R.Quaternion()*FRotator(-10+15*Lift,174,0).Quaternion()).Rotator();
+        const FVector Wrist=Center-Facing.RotateVector({6.91,0,-4.04})
+            +FVector(49,-35,-16)*(1-Reach)+FVector(0,0,9*FMath::Sin(PI*Reach));
+        DrawLimb(Eye+FVector(9,-53,-52+12*Lift),Wrist,Facing,Grip);
     } else if(Incident==EIncident::TurnKey) {
-        const float Focus=Ease(0,.33f)*(1-Ease(1.01f,1.35f));
-        const float Reach=Ease(.12f,.54f)*(1-Ease(.94f,1.28f));
+        const float Focus=Ease(0,.22f)*(1-Ease(1.16f,1.35f));
+        const float Reach=Ease(.21f,.54f)*(1-Ease(.92f,1.16f));
         const float Turn=Ease(.54f,.84f);
-        View(Lock+FVector(54,18,26),Lock,Focus);
-        const FVector At=Lock+FVector(4,0,0)+FVector(31,-29,-24)*(1-Reach);
+        View(Lock+FVector(50,22,22),Lock,Focus);
+        // Keep the arm out of the wide shot while the player's view turns
+        // towards the lock, including when approaching from the side.
+        DoorKey->SetActorHiddenInGame(Reach<=.001f);
+        if(Reach<=.001f) { ParkArm(); return; }
+        const FVector At=Lock+FVector(4,0,0)+FVector(32,-34,-32)*(1-Reach)+FVector(0,0,6*FMath::Sin(PI*Reach));
         DoorKey->SetActorLocationAndRotation(At,FRotator(0,0,90*Turn));
-        const FRotator Q(1,180,12-90*Turn);
-        DrawLimb(Lock+FVector(64,-46,-22),At+Q.RotateVector({-10.7,0,4}),Q,.97f);
+        const FRotator Q=(FRotator(0,0,90*Turn).Quaternion()*FRotator(-8,164,29).Quaternion()).Rotator();
+        const FVector Wrist=At+FVector(6.5,0,0)-Q.RotateVector({9.92,-3.04,-4.32});
+        DrawLimb(Lock+FVector(65,-39+7*Turn,-20),Wrist,Q,1.f);
     }
 }
