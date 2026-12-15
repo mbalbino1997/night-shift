@@ -2,6 +2,19 @@
 #include "CoreMinimal.h"
 
 enum class EVisit : uint8 { Strange, Random, Ordinary };
+
+// Rows stay tied to people. The starting row rotates the order, never the clock.
+struct FShiftSetup {
+    static constexpr int32 Count=3;
+    int32 First=0;
+    EVisit Versions[Count]={EVisit::Ordinary,EVisit::Ordinary,EVisit::Strange};
+    int32 RowFor(int32 Round) const { return (First+Round)%Count; }
+    void Cycle(int32 Row) {
+        auto& Value=Versions[Row];
+        Value=Value==EVisit::Ordinary?EVisit::Strange:Value==EVisit::Strange?EVisit::Random:EVisit::Ordinary;
+    }
+};
+
 enum class EIncident : uint8 {
     None, Aisle, Interference, Lunge, Grin, Exit, Window, Ring, Call, Deadline,
     TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick
@@ -50,10 +63,10 @@ namespace NightClock {
         return FMath::SmoothStep(0.f,1.52f,Time)*(1.f-FMath::SmoothStep(Duration-.28f,Duration,Time));
     }
     // The wall clock runs independently of the till and customer schedule.
-    inline float WallMinutes(int Hour,float Time) {
-        if(Time<0 || Hour==0 || Hour>=6) return Hour*60.f;
+    inline float WallMinutes(int Hour,float Time,int RewindHour) {
+        if(Time<0 || Hour>=6) return Hour*60.f;
         const float Back=Time+44.f*FMath::SmoothStep(0.f,Duration,Time);
-        return FMath::Fmod(1560.f-FMath::Fmod(Back,1440.f),1440.f);
+        return FMath::Fmod(1440.f+60.f*RewindHour-FMath::Fmod(Back,1440.f),1440.f);
     }
     inline float Smile(float Time) {
         return FMath::SmoothStep(2.45f,3.37f,Time)*(1.f-FMath::SmoothStep(4.17f,4.84f,Time));

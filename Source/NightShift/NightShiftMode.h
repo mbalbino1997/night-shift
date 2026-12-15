@@ -47,14 +47,18 @@ public:
     int32 GetRequired() const { return Required; }
     bool IsCheckout() const { return Phase == EShiftPhase::Checkout; }
     bool IsWon() const { return Rules.Won(); }
-    EVisit VisitMode() const { return Visit; }
-    EVisit SecondVisitMode() const { return SecondVisit; }
-    EVisit ThirdVisitMode() const { return ThirdVisit; }
+    const FShiftSetup& Setup() const { return ShiftSetup; }
     EIncident IncidentState() const { return Incident; }
     float IncidentSeconds() const { return Elapsed; }
     FString IncidentHint() const;
 private:
-    EVisit Visit=EVisit::Ordinary, SecondVisit=EVisit::Ordinary, ThirdVisit=EVisit::Strange;
+    FShiftSetup ShiftSetup;
+    UPROPERTY() TObjectPtr<ANightShiftHuman> PreviewCustomer;
+    float PreviewTime=0;
+    bool bStartingShift=false;
+    void OpenSetup();
+    void PreviewFirst();
+    void PosePreview(float DT);
     EIncident Incident=EIncident::None;
     float Elapsed=0, SoundDelay=0, CallDuration=0;
     int32 Waypoint=0;
@@ -197,6 +201,7 @@ private:
     float DoorHold = 0.f;
     int32 DisplayedMinute = -1;
     float RewindTime=-1;
+    int32 RewindHour=0;
     bool bPassedEntrance = false;
     bool bLeavingStore = false;
     void BuildStore();

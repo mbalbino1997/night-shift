@@ -348,7 +348,7 @@ void ANightShiftMode::BuildStore() {
     BuildTelevision();
 }
 void ANightShiftMode::UpdateClock() {
-    const float Minutes=NightClock::WallMinutes(GetHour(),RewindTime);
+    const float Minutes=NightClock::WallMinutes(GetHour(),RewindTime,RewindHour);
     const int32 Reading=FMath::FloorToInt(Minutes);
     if(RewindTime<0 && DisplayedMinute==Reading) return;
     auto Hand=[](AStaticMeshActor* Part,double Depth,double Radius,double Angle) {

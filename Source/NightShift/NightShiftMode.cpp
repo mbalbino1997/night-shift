@@ -59,21 +59,74 @@ void ANightShiftMode::StartPlay() {
             Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             if(auto* NewPawn=GetWorld()->SpawnActor<ANightShiftPawn>(PlayerStart,FRotator(0,180,0),Params)) PC->Possess(NewPawn);
         }
-        if(APawn* P=PC->GetPawn()) { P->SetActorLocation(PlayerStart); P->SetActorRotation(FRotator(0,180,0)); }
-        PC->SetControlRotation(FRotator(0,180,0));
-        PC->SetInputMode(FInputModeGameOnly());
-        PC->bShowMouseCursor=false;
-        PC->SetIgnoreMoveInput(true);
-        PC->SetIgnoreLookInput(true);
-        MenuView=GetWorld()->SpawnActor<ACameraActor>(FVector(209,-88,153),FRotator(-5,196,0));
-        if(MenuView) {
-            MenuView->GetCameraComponent()->SetFieldOfView(76);
-            PC->SetViewTarget(MenuView);
-        }
+        OpenSetup();
     }
 }
+
+void ANightShiftMode::OpenSetup() {
+    auto* PC=GetWorld()->GetFirstPlayerController();
+    if(!PC || !PC->GetPawn()) return;
+    if(bCCTV) ToggleCCTV();
+    ResetIncident();
+    ClearCustomer();
+    Rules=FShiftRules{};
+    Phase=EShiftPhase::Arriving;
+    RewindTime=-1;
+    UpdateClock();
+    CCTVUses=ScanUses=0;
+    CCTVSeconds=0;
+    PC->GetPawn()->SetActorLocation(PlayerStart,false,nullptr,ETeleportType::TeleportPhysics);
+    PC->GetPawn()->SetActorRotation(FRotator(0,180,0));
+    PC->SetControlRotation(FRotator(0,180,0));
+    PC->ResetIgnoreMoveInput();
+    PC->ResetIgnoreLookInput();
+    PC->SetIgnoreMoveInput(true);
+    PC->SetIgnoreLookInput(true);
+    PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+    PC->bShowMouseCursor=true;
+    PC->bEnableClickEvents=true;
+    bMenu=true;
+    bReading=false;
+    bStartingShift=true;
+    MenuView=GetWorld()->SpawnActor<ACameraActor>(FVector(209,-88,157),FRotator(-5,196,0));
+    if(MenuView) {
+        MenuView->GetCameraComponent()->SetFieldOfView(71);
+        MenuView->GetCameraComponent()->bConstrainAspectRatio=true;
+        // The soft fill belongs to the menu camera and disappears with it.
+        auto* Fill=NewObject<UPointLightComponent>(MenuView);
+        Fill->SetMobility(EComponentMobility::Movable);
+        Fill->SetCastShadows(false);
+        Fill->SetIntensity(510.f);
+        Fill->SetSourceRadius(42.f);
+        Fill->SetAttenuationRadius(265.f);
+        Fill->SetWorldLocation(FVector(201,-100,197));
+        Fill->RegisterComponent();
+        PC->SetViewTarget(MenuView);
+    }
+    PreviewFirst();
+}
+
+void ANightShiftMode::PreviewFirst() {
+    if(PreviewCustomer) PreviewCustomer->Destroy();
+    PreviewCustomer=GetWorld()->SpawnActor<ANightShiftHuman>();
+    PreviewTime=0;
+    if(PreviewCustomer && !PreviewCustomer->Init(FShiftRules::CustomerProfile(ShiftSetup.First))) {
+        PreviewCustomer->Destroy();
+        PreviewCustomer=nullptr;
+    }
+    PosePreview(.15f);
+}
+
+void ANightShiftMode::PosePreview(float DT) {
+    if(!PreviewCustomer || !MenuView) return;
+    PreviewTime+=DT;
+    const int32 Model=FShiftRules::CustomerProfile(ShiftSetup.First);
+    PreviewCustomer->PoseHands(FVector(103,-165,0),31,0,false,false,{},false,{},false,
+        PreviewTime,Model,0,true,MenuView->GetActorLocation(),false,DT,false,false);
+}
+
 EShiftAnomaly ANightShiftMode::SelectAnomaly() {
-    const EVisit Choice=Profile==3?SecondVisit:Profile==0?ThirdVisit:Visit;
+    const EVisit Choice=ShiftSetup.Versions[ShiftSetup.RowFor(Rules.Hour)];
     if(!NightEncounter::IsThreat(Choice,Profile,Choice==EVisit::Random && Random.FRand()<.5f))
         return EShiftAnomaly::None;
     return Profile==3?EShiftAnomaly::Rewind:Profile==0?EShiftAnomaly::CCTV:EShiftAnomaly::Watcher;
@@ -106,7 +159,12 @@ void ANightShiftMode::SpawnCustomer() {
     ClearCustomer();
     if(Rules.Hour==0) RewindTime=-1;
     UpdateClock();
-    Profile=FShiftRules::CustomerProfile(Rules.Hour);
+    if(Rules.Won()) {
+        Phase=EShiftPhase::Won;
+        Status=TEXT("06:00. You survived. Press T to play again.");
+        return;
+    }
+    Profile=FShiftRules::CustomerProfile(ShiftSetup.RowFor(Rules.Hour));
     Required=FShiftRules::BasketSize(Profile); Scanned=0; PhaseTime=0; bPassedEntrance=false; bLeavingStore=false;
     Grasp=Extension=Crouch=0;
     Anomaly=SelectAnomaly();
@@ -186,7 +244,8 @@ void ANightShiftMode::EnterCheckout() {
 }
 void ANightShiftMode::Tick(float DT) {
     Super::Tick(DT);
-    if(bMenu || bReading) return;
+    if(bMenu) { PosePreview(DT); return; }
+    if(bReading) return;
     PhaseTime+=DT; if(bCCTV) CCTVSeconds+=DT;
     TickDialogue(DT);
     TickBreathing();
@@ -219,9 +278,7 @@ void ANightShiftMode::Tick(float DT) {
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
             // Refused customers leave their groceries behind until the loop resets.
             if(!bTakingGoods && !bCorrect) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
-            ClearCustomer();
-            if(Rules.Won()) { Phase=EShiftPhase::Won; Status=TEXT("06:00. You survived. Press T to play again."); }
-            else SpawnCustomer();
+            SpawnCustomer();
         } break;
     case EShiftPhase::Resetting: if(PhaseTime>2.2f) SpawnCustomer(); break;
     default: break;

@@ -138,8 +138,10 @@ void ANightShiftMode::TickRoutine(float DT) {
             if(RoutineTime==0) Say(ECustomerLine::Clock);
             Status=TEXT("The customer is looking at the wall clock.");
             if(Anomaly==EShiftAnomaly::Rewind) {
-                if(RoutineTime+DT>=NightClock::Start && RewindTime<0)
+                if(RoutineTime+DT>=NightClock::Start && RewindTime<0) {
+                    RewindHour=GetHour();
                     RewindTime=RoutineTime+DT-NightClock::Start;
+                }
                 if(Human) Human->SetBlackTears(NightClock::Tears(RewindTime));
                 Pause(NightClock::LongStop);
             } else Pause(NightClock::NormalStop);

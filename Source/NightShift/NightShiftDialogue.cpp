@@ -18,14 +18,33 @@ bool ANightShiftMode::CanRead() const {
 void ANightShiftMode::MenuKey(FKey Key) {
     auto* Player=GetWorld()->GetFirstPlayerController();
     if(!Player || !Player->GetPawn()) return;
+    if(Key==EKeys::BackSpace && !bMenu) {
+        if(NightMusicAudio) NightMusicAudio->SetPaused(true);
+        if(Breathing) Breathing->SetPaused(true);
+        OpenSetup();
+        return;
+    }
     if(bMenu) {
-        if(Key==EKeys::V) Visit=static_cast<EVisit>((static_cast<int>(Visit)+1)%3);
-        if(Key==EKeys::B) SecondVisit=static_cast<EVisit>((static_cast<int>(SecondVisit)+1)%3);
-        if(Key==EKeys::M) ThirdVisit=static_cast<EVisit>((static_cast<int>(ThirdVisit)+1)%3);
+        const int32 Before=ShiftSetup.First;
+        if(Key==EKeys::One) ShiftSetup.First=0;
+        if(Key==EKeys::Two) ShiftSetup.First=1;
+        if(Key==EKeys::Three) ShiftSetup.First=2;
+        if(Key==EKeys::Down) ShiftSetup.First=ShiftSetup.RowFor(1);
+        if(Key==EKeys::Up) ShiftSetup.First=ShiftSetup.RowFor(FShiftSetup::Count-1);
+        if(Before!=ShiftSetup.First) PreviewFirst();
+        if(Key==EKeys::V) ShiftSetup.Cycle(0);
+        if(Key==EKeys::B) ShiftSetup.Cycle(1);
+        if(Key==EKeys::M) ShiftSetup.Cycle(2);
+        if(Key==EKeys::SpaceBar) ShiftSetup.Cycle(ShiftSetup.First);
         if(Key==EKeys::Left || Key==EKeys::Right)
             SubtitleLanguage=(SubtitleLanguage+ShiftDialogue::Choices+(Key==EKeys::Left?-1:1))%ShiftDialogue::Choices;
         if(Key!=EKeys::Enter) return;
+        Player->bShowMouseCursor=false;
+        Player->bEnableClickEvents=false;
+        Player->SetInputMode(FInputModeGameOnly());
         Player->SetViewTarget(Player->GetPawn());
+        if(PreviewCustomer) PreviewCustomer->Destroy();
+        PreviewCustomer=nullptr;
         if(MenuView) MenuView->Destroy();
         bMenu=false;
         bReading=true;
@@ -38,8 +57,10 @@ void ANightShiftMode::MenuKey(FKey Key) {
         if(Breathing) Breathing->SetPaused(false);
         Player->SetIgnoreMoveInput(false);
         Player->SetIgnoreLookInput(false);
-        if(!NightMusic) {
-            StartNightMusic();
+        if(bStartingShift) {
+            bStartingShift=false;
+            if(NightMusicAudio) NightMusicAudio->SetPaused(false);
+            else StartNightMusic();
             SpawnCustomer();
         }
     } else if(Key==EKeys::N && CanRead()) {

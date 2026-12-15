@@ -26,6 +26,11 @@ constexpr FTextSet RulesPage[]={
 };
 }
 
+void ANightShiftHUD::NotifyHitBoxClick(FName BoxName) {
+    auto* Shift=GetWorld()->GetAuthGameMode<ANightShiftMode>();
+    if(Shift && Shift->InMenu()) Shift->MenuKey(FKey(BoxName));
+}
+
 void ANightShiftHUD::DrawHUD() {
     Super::DrawHUD();
     if(!Canvas || !GEngine) return;
@@ -56,31 +61,72 @@ void ANightShiftHUD::DrawHUD() {
         return FTextSet{English,Italian,Spanish,French}.In(Lang);
     };
     if(Shift->InMenu()) {
-        DrawRect(FLinearColor(0,.01f,.01f,.26f),0,0,Width,Height);
-        Box(74,79,496,562,FLinearColor(.004f,.024f,.021f,.95f));
-        Box(74,79,496,9,Red);
-        Box(74,93,496,3,Cream);
-        Print(TEXT("MILE 17    /    FOOD MART"),117,137,24,Mint,385);
-        Print(TEXT("NIGHT SHIFT"),110,184,85,Cream,425);
-        Print(TEXT("00:00     -     06:00     /     24 HRS"),117,282,22,Cream,395);
-        Box(118,341,408,1,FLinearColor(.24f,.38f,.29f));
-        Print(Local(TEXT("SUBTITLES"),TEXT("SOTTOTITOLI"),TEXT("SUBTÍTULOS"),TEXT("SOUS-TITRES")),118,366,21,Mint,390);
-        const TCHAR* Choices[]={TEXT("Italiano"),TEXT("English"),TEXT("Español"),TEXT("Français"),TEXT("Off")};
-        Box(118,401,408,58,Pine);
-        Print(TEXT("<"),145,412,32,Cream,32);
-        Print(Choices[Lang],322,411,34,Cream,300,true);
-        Print(TEXT(">"),482,412,32,Cream,32);
-        Print(Local(TEXT("Voices in English"),TEXT("Voci in inglese"),TEXT("Voces en inglés"),TEXT("Voix en anglais")),118,465,19,Mint,390);
-        auto Option=[&](EVisit Mode) {
-            return Mode==EVisit::Strange?Local(TEXT("Anomaly"),TEXT("Anomalia"),TEXT("Anomalía"),TEXT("Anomalie")):
-                Mode==EVisit::Random?Local(TEXT("Random"),TEXT("Casuale"),TEXT("Aleatorio"),TEXT("Aléatoire")):
-                Local(TEXT("Normal"),TEXT("Normale"),TEXT("Normal"),TEXT("Normal"));
+        const auto& Setup=Shift->Setup();
+        const FLinearColor Panel(.004f,.024f,.021f,.975f),Line(.12f,.25f,.19f),Active(.95f,.84f,.58f);
+        const FLinearColor Warm(1.f,.46f,.28f),LightPine(.032f,.13f,.106f);
+        auto Button=[&](FKey Key,float X,float Y,float W,float H,FLinearColor Normal,FLinearColor Hot) {
+            AddHitBox({Left+X*Scale,Top+Y*Scale},{W*Scale,H*Scale},Key.GetFName(),true);
+            Box(X,Y,W,H,Hover==Key.GetFName()?Hot:Normal);
         };
-        Print(FString::Printf(TEXT("[V]    00:00    /    %s"),Option(Shift->VisitMode())),118,492,22,Mint,408);
-        Print(FString::Printf(TEXT("[B]    02:00    /    %s"),Option(Shift->SecondVisitMode())),118,518,22,Mint,408);
-        Print(FString::Printf(TEXT("[M]    04:00    /    %s"),Option(Shift->ThirdVisitMode())),118,544,22,Mint,408);
-        Box(118,574,408,51,Cream);
-        Print(Local(TEXT("[ENTER]    Start shift"),TEXT("[INVIO]    Inizia il turno"),TEXT("[INTRO]    Iniciar turno"),TEXT("[ENTRÉE]    Commencer")),322,584,29,Pine,370,true);
+        const TCHAR* Customers[]={
+            Local(TEXT("Businessman"),TEXT("Uomo d’affari"),TEXT("Empresario"),TEXT("Homme d’affaires")),
+            Local(TEXT("Elderly woman"),TEXT("Signora anziana"),TEXT("Señora mayor"),TEXT("Dame âgée")),
+            Local(TEXT("Frightened man"),TEXT("Ragazzo spaventato"),TEXT("Joven asustado"),TEXT("Jeune homme effrayé"))
+        };
+        const TCHAR* Anomalies[]={
+            Local(TEXT("The stare"),TEXT("Lo sguardo"),TEXT("La mirada"),TEXT("Le regard")),
+            Local(TEXT("Backwards clock"),TEXT("Orologio al contrario"),TEXT("Reloj al revés"),TEXT("Horloge inversée")),
+            Local(TEXT("Still on camera"),TEXT("Immobile in video"),TEXT("Inmóvil en vídeo"),TEXT("Immobile à l’écran"))
+        };
+        auto Option=[&](EVisit Version) {
+            if(Version==EVisit::Strange) return Local(TEXT("Anomaly"),TEXT("Anomalia"),TEXT("Anomalía"),TEXT("Anomalie"));
+            if(Version==EVisit::Random) return Local(TEXT("Random"),TEXT("Casuale"),TEXT("Aleatorio"),TEXT("Aléatoire"));
+            return Local(TEXT("Normal"),TEXT("Normale"),TEXT("Normal"),TEXT("Normal"));
+        };
+        DrawRect(FLinearColor(0,.01f,.01f,.13f),0,0,Width,Height);
+        Box(55,43,614,634,Panel);
+        Box(55,43,614,8,Red);
+        Box(55,56,614,3,Cream);
+        Print(TEXT("MILE 17    /    FOOD MART"),94,84,21,Mint,310);
+        Print(TEXT("00:00   -   06:00"),484,84,21,Mint,150);
+        Print(TEXT("NIGHT SHIFT"),89,115,82,Cream,536);
+        Box(94,213,536,1,Line);
+        Print(Local(TEXT("FIRST CUSTOMER"),TEXT("PRIMO CLIENTE"),TEXT("PRIMER CLIENTE"),TEXT("PREMIER CLIENT")),94,232,20,Mint,290);
+        Print(Local(TEXT("VERSION"),TEXT("VERSIONE"),TEXT("VERSIÓN"),TEXT("VERSION")),421,232,20,Mint,180);
+        const FKey Pick[]={EKeys::One,EKeys::Two,EKeys::Three};
+        const FKey Toggle[]={EKeys::V,EKeys::B,EKeys::M};
+        for(int32 I=0;I<FShiftSetup::Count;++I) {
+            const float Y=265+I*63;
+            const bool Selected=Setup.First==I;
+            Button(Pick[I],94,Y,320,55,Selected?Active:Pine,Selected?Cream:LightPine);
+            if(Selected) Box(94,Y,6,55,Red);
+            Box(110,Y+13,29,29,Selected?Pine:Panel);
+            Print(FString::FromInt(I+1),125,Y+16,22,Selected?Cream:Mint,24,true);
+            Print(Customers[I],154,Y+13,28,Selected?Pine:Cream,247);
+            Button(Toggle[I],421,Y,209,55,Pine,LightPine);
+            Box(434,Y+13,29,29,Panel);
+            Print(Toggle[I].GetFName().ToString(),449,Y+16,22,Mint,24,true);
+            Print(Option(Setup.Versions[I]),477,Y+14,26,Setup.Versions[I]==EVisit::Strange?Warm:Cream,121);
+            Print(TEXT(">"),604,Y+15,23,Mint,20);
+        }
+        Box(94,474,536,1,Line);
+        Print(Local(TEXT("SUBTITLES"),TEXT("SOTTOTITOLI"),TEXT("SUBTÍTULOS"),TEXT("SOUS-TITRES")),94,504,20,Mint,195);
+        const TCHAR* Languages[]={TEXT("Italiano"),TEXT("English"),TEXT("Español"),TEXT("Français"),TEXT("Off")};
+        Button(EKeys::Left,318,487,48,51,Pine,LightPine);
+        Button(EKeys::Right,582,487,48,51,Pine,LightPine);
+        Print(TEXT("<"),342,499,26,Cream,22,true);
+        Print(Languages[Lang],474,498,28,Cream,196,true);
+        Print(TEXT(">"),606,499,26,Cream,22,true);
+        Button(EKeys::Enter,94,560,536,58,Cream,Active);
+        Print(Local(TEXT("[ENTER]    Start shift"),TEXT("[INVIO]    Inizia il turno"),TEXT("[INTRO]    Iniciar turno"),TEXT("[ENTRÉE]    Commencer")),362,573,31,Pine,480,true);
+        Print(Local(TEXT("Backspace opens this menu and resets the shift"),TEXT("Backspace riapre il menu e azzera il turno"),TEXT("Retroceso abre el menú y reinicia el turno"),TEXT("Retour arrière ouvre le menu et réinitialise le service")),362,635,18,Mint,534,true);
+        const EVisit Selected=Setup.Versions[Setup.First];
+        const FString Summary=Selected==EVisit::Strange?
+            FString::Printf(TEXT("%s   /   %s"),Option(Selected),Anomalies[Setup.First]):FString(Option(Selected));
+        Box(736,557,478,103,Glass);
+        Box(736,557,6,103,Red);
+        Print(FString::Printf(TEXT("00:00    /    %s"),Customers[Setup.First]),765,574,34,Cream,424);
+        Print(Summary,766,619,23,Selected==EVisit::Strange?Warm:Mint,421);
         return;
     }
     if(Shift->IsReading()) {

@@ -7,6 +7,35 @@
 #include "ShiftDialogue.h"
 #include "Misc/FileHelper.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSetupTest,"NightShift.Menu.StartingCustomer",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSetupTest::RunTest(const FString& Parameters) {
+    FShiftSetup Setup;
+    for(int32 Row=0;Row<FShiftSetup::Count;++Row) {
+        Setup.First=Row;
+        FShiftRules Shift;
+        TSet<int32> Seen;
+        for(int32 Round=0;Round<FShiftRules::TargetHours;++Round) {
+            const int32 Current=Setup.RowFor(Shift.Hour);
+            if(Round==0) TestEqual(TEXT("Selected opener at midnight"),Current,Row);
+            Seen.Add(FShiftRules::CustomerProfile(Current));
+            TestTrue(TEXT("Version belongs to customer"),Setup.Versions[Current]==
+                (Current==2?EVisit::Strange:EVisit::Ordinary));
+            Shift.Resolve(false,EShiftAnomaly::None);
+        }
+        TestTrue(TEXT("Everyone visits exactly once"),Shift.Won() && Seen.Num()==3);
+        Shift.Fail();
+        TestEqual(TEXT("Midnight keeps the opener"),Setup.RowFor(Shift.Hour),Row);
+        const EVisit Initial=Setup.Versions[Row];
+        TSet<EVisit> Modes;
+        for(int32 Step=0;Step<3;++Step) {
+            Setup.Cycle(Row);
+            Modes.Add(Setup.Versions[Row]);
+        }
+        TestTrue(TEXT("All versions cycle independently"),Modes.Num()==3 && Setup.Versions[Row]==Initial);
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWatcherTest,"NightShift.Incidents.FirstVisit",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FWatcherTest::RunTest(const FString& Parameters) {
     using namespace NightEncounter;
@@ -75,12 +104,15 @@ bool FRewindTest::RunTest(const FString& Parameters) {
     TestTrue(TEXT("The longer pause contains the tears"),LongStop>NormalStop && LongStop>Start+Duration);
     TestTrue(TEXT("Tears fade before shopping"),Tears(0)==0 && Tears(1.7f)==1 && Tears(Duration)==0);
     TestTrue(TEXT("Wait, smile, recover"),Smile(2.f)==0 && Smile(4.f)==1 && Smile(Goodbye)==0);
-    TestEqual(TEXT("Normal clock at four"),WallMinutes(4,-1),240.f);
-    TestEqual(TEXT("Starts at two"),WallMinutes(2,0),120.f);
-    TestTrue(TEXT("Clock continues through the next customer"),WallMinutes(4,51)<WallMinutes(2,50));
-    TestTrue(TEXT("Reverse across midnight"),WallMinutes(4,77)>1438.f && WallMinutes(4,77)<1440.f);
-    TestEqual(TEXT("Reset at midnight"),WallMinutes(0,40),0.f);
-    TestEqual(TEXT("Clock restored at shift end"),WallMinutes(6,40),360.f);
+    TestEqual(TEXT("Normal clock at four"),WallMinutes(4,-1,2),240.f);
+    TestEqual(TEXT("Starts at two"),WallMinutes(2,0,2),120.f);
+    TestTrue(TEXT("Clock continues through the next customer"),WallMinutes(4,51,2)<WallMinutes(2,50,2));
+    TestTrue(TEXT("Reverse across midnight"),WallMinutes(4,77,2)>1438.f && WallMinutes(4,77,2)<1440.f);
+    TestEqual(TEXT("Reset at midnight"),WallMinutes(0,-1,0),0.f);
+    TestTrue(TEXT("Midnight opener rewinds through midnight"),FMath::IsNearlyEqual(WallMinutes(0,1,0),WallMinutes(2,1,2)+1320.f,.001f));
+    TestTrue(TEXT("Midnight rewind continues at two"),WallMinutes(2,51,0)<WallMinutes(0,50,0));
+    TestEqual(TEXT("Last visit rewind begins at four"),WallMinutes(4,0,4),240.f);
+    TestEqual(TEXT("Clock restored at shift end"),WallMinutes(6,40,2),360.f);
     FShiftRules Shift;
     Shift.Hour=1;
     TestTrue(TEXT("Refusal advances to four"),Shift.Resolve(true,EShiftAnomaly::Rewind) && Shift.Hour==2);
