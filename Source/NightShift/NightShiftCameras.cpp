@@ -1,6 +1,7 @@
 #include "NightShiftMode.h"
 #include "NightShiftHuman.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -37,6 +38,7 @@ void ANightShiftMode::InstallCameras() {
         Source->bCaptureOnMovement=false;
         Source->bAlwaysPersistRenderingState=true;
         Source->FOVAngle=Mount.Field;
+        if(Cameras.Num()==2) CheckoutAngle=Angle;
         Source->CaptureSource=ESceneCaptureSource::SCS_FinalColorLDR;
         Source->ShowFlags.SetMotionBlur(false);
         Source->ShowFlags.SetBloom(false);
@@ -55,6 +57,10 @@ void ANightShiftMode::InstallCameras() {
 void ANightShiftMode::TickCameras(float DT) {
     VideoDelay-=DT;
     if(VideoDelay>0) return;
+    if(Incident==EIncident::Feed && Elapsed>=NightFeed::Solo) {
+        Cameras[2]->GetCaptureComponent2D()->CaptureScene();
+        return;
+    }
     VideoDelay=1.f/12.f;
     for(auto& Camera:Cameras) Camera->GetCaptureComponent2D()->CaptureScene();
 }
@@ -75,6 +81,7 @@ void CaptureVisibility(AActor* Actor,bool CaptureOnly,bool HideInCapture) {
 
 void ANightShiftMode::BeginStillCapture() {
     if(!Human || StillCustomer) return;
+    StillSpot=CustomerPos;
     StillCustomer=GetWorld()->SpawnActor<ANightShiftHuman>(CustomerPos,FRotator::ZeroRotator);
     if(!StillCustomer || !StillCustomer->Init(Profile)) {
         EndStillCapture();
@@ -107,4 +114,73 @@ void ANightShiftMode::EndStillCapture() {
     StillWatch=nullptr;
     StillWatchFace=nullptr;
     VideoDelay=0;
+}
+
+void ANightShiftMode::ResetFeed() {
+    if(Cameras.IsValidIndex(2)) {
+        auto* Camera=Cameras[2]->GetCaptureComponent2D();
+        Camera->FOVAngle=34;
+        Camera->SetWorldRotation(CheckoutAngle);
+    }
+    EndStillCapture();
+}
+
+void ANightShiftMode::TickFeedAttack(float DT) {
+    using namespace NightFeed;
+    if(Elapsed-DT<Speak && Elapsed>=Speak) {
+        PlayIncidentSound(EIncident::Feed);
+    }
+    if(Elapsed-DT<Shout && Elapsed>=Shout) {
+        PlayIncidentSound(EIncident::Soul);
+    }
+    if(!StillCustomer || Cameras.Num()!=4) return;
+    auto* Camera=Cameras[2]->GetCaptureComponent2D();
+    const FVector Lens=Camera->GetComponentLocation();
+    const FVector Direction=(Lens-StillSpot).GetSafeNormal2D();
+    const FVector Right=FVector::UpVector^Direction;
+    auto Ease=[this](float A,float B){return FMath::SmoothStep(A,B,Elapsed);};
+    const float Turn=Ease(.46f,1.18f);
+    const float Reveal=Ease(2.69f,3.8f);
+    const float FlightTime=NightFeed::Flight(Elapsed);
+    const float Load=Ease(3.43f,Launch)*(1-Ease(Launch,Launch+.15f));
+    const float Throw=Ease(Launch-.13f,Launch+.43f);
+    const float Yaw=Direction.Rotation().Yaw*Ease(.79f,3.43f);
+    const float Talk=Ease(Speak,Speak+.12f)*(1-Ease(Speak+1.35f,Speak+1.68f));
+    Camera->FOVAngle=34-8*Ease(Solo,Launch)+31*FlightTime;
+    StillCustomer->SetPossession(Reveal);
+    StillCustomer->SetExpression(Talk*(.41f+.37f*FMath::Sin(Elapsed*25)),0,0);
+    StillCustomer->SetDread(Turn,Ease(Shout,Shout+.68f),.31f*Reveal,
+        Turn*(.17f-.49f*Reveal+.51f*Throw));
+    StillCustomer->SetVault(Load,.54f*Throw);
+    auto Hand=[&](double Side) {
+        return StillSpot+Direction*(8+92*Throw)+Right*(Side*(32-6*Throw))+
+            FVector(0,0,85+55*Throw+Side*9*Throw);
+    };
+    StillCustomer->PoseHands(StillSpot,Yaw,0,false,Throw>0,Hand(-1),Throw>0,Hand(1),false,
+        0,0,0,true,Lens,false,DT,false,false);
+    if(FlightTime>0) {
+        // Clear the counter on the way up. Keep the final head position relative
+        // to the actual surveillance lens, even when the pose pitches forward.
+        const FVector Head=StillCustomer->HeadWorld();
+        const FVector End=Lens+CheckoutAngle.Vector()*51-FVector(0,0,8);
+        const double U=FlightTime*(1.55-.55*FlightTime);
+        const FVector Arc=FVector::UpVector*(4.*U*(1.-U)*45.);
+        const FVector Offset=(End-Head)*U+Arc;
+        StillCustomer->AddActorWorldOffset(Offset);
+        const auto Aim=(Head+Offset+FVector(0,0,8)-Lens).Rotation();
+        Camera->SetWorldRotation(FQuat::Slerp(CheckoutAngle.Quaternion(),Aim.Quaternion(),FMath::Min(1.,U*5.)));
+        // A short-range illuminator belongs to the apparition and disappears with it.
+        if(!StillCustomer->FindComponentByClass<UPointLightComponent>()) {
+            auto* Light=NewObject<UPointLightComponent>(StillCustomer);
+            Light->SetMobility(EComponentMobility::Movable);
+            Light->SetWorldLocation(Lens+Right*13+FVector(0,0,18));
+            Light->SetCastShadows(false);
+            Light->SetIntensity(240.f);
+            Light->SetLightColor(FLinearColor(.73f,1.f,.82f));
+            Light->SetSourceRadius(13.f);
+            Light->SetAttenuationRadius(255.f);
+            Light->RegisterComponent();
+        }
+    }
+    FitWatch(StillCustomer,StillWatch,StillWatchFace);
 }

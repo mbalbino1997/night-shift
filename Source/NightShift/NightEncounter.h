@@ -17,7 +17,7 @@ struct FShiftSetup {
 
 enum class EIncident : uint8 {
     None, Aisle, Interference, Lunge, Grin, Exit, Window, Ring, Call, Deadline,
-    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick
+    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick, Feed, Soul
 };
 
 namespace NightEncounter {
@@ -70,5 +70,20 @@ namespace NightClock {
     }
     inline float Smile(float Time) {
         return FMath::SmoothStep(2.45f,3.37f,Time)*(1.f-FMath::SmoothStep(4.17f,4.84f,Time));
+    }
+}
+
+namespace NightFeed {
+    constexpr float Speak=1.05f, Solo=2.54f, Shout=3.54f, Launch=3.98f, Hit=4.74f, Cut=5.07f;
+    inline float Flight(float Seconds) {
+        return FMath::Clamp((Seconds-Launch)/(Hit-Launch),0.f,1.f);
+    }
+    inline float Tremor(float Time) {
+        // Short, uneven shivers separated by several steady breaths.
+        const float T=FMath::Fmod(Time,12.8f);
+        auto Burst=[T](float Start,float End) {
+            return FMath::SmoothStep(Start,Start+.10f,T)*(1-FMath::SmoothStep(End-.22f,End,T));
+        };
+        return Burst(.17f,.99f)+.72f*Burst(3.96f,4.52f)+Burst(8.13f,9.23f)+.54f*Burst(9.42f,9.94f);
     }
 }

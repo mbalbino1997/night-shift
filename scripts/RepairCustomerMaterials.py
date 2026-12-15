@@ -129,6 +129,26 @@ for row in manifest:
                 raise RuntimeError("Could not connect the regular's tear animation")
             if not (mel.connect_material_expressions(node,"RGB",tint,"Diffuse") and mel.connect_material_expressions(uv,"",tint,"AtlasUV") and mel.connect_material_property(tint,"",unreal.MaterialProperty.MP_BASE_COLOR)):
                 raise RuntimeError("Could not connect the regular's skin and hair shader")
+        elif i==0 and k in ("head","eye") and p.stem.lower().startswith("m006_head"):
+            effect=mel.create_material_expression(mat,unreal.MaterialExpressionCustom,-190,10)
+            uv=mel.create_material_expression(mat,unreal.MaterialExpressionTextureCoordinate,-520,-180)
+            amount=mel.create_material_expression(mat,unreal.MaterialExpressionScalarParameter,-520,-320)
+            amount.set_editor_property("parameter_name","Possession")
+            inputs=[("Skin",node,"RGB"),("Atlas",uv,""),("Amount",amount,"")]
+            pins=[]
+            for pin_name,_,_ in inputs:
+                pin=unreal.CustomInput()
+                pin.set_editor_property("input_name",pin_name)
+                pins.append(pin)
+            effect.set_editor_property("inputs",pins)
+            effect.set_editor_property("output_type",unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+            effect.set_editor_property("code",(root/"scripts"/"Feed.usf").read_text(encoding="utf-8"))
+            for pin_name,source_node,output in inputs:
+                if not mel.connect_material_expressions(source_node,output,effect,pin_name):
+                    raise RuntimeError("Cannot connect feed material "+pin_name)
+            if not mel.connect_material_property(effect,"",unreal.MaterialProperty.MP_BASE_COLOR):
+                raise RuntimeError("Cannot attach feed material")
+            unreal.log("NightShift: installed CCTV effect on "+name)
         elif not mel.connect_material_property(node,"RGB",unreal.MaterialProperty.MP_BASE_COLOR):mel.connect_material_property(node,"",unreal.MaterialProperty.MP_BASE_COLOR)
         rough=mel.create_material_expression(mat,unreal.MaterialExpressionConstant,-500,200)
         rough.set_editor_property("r",.79 if k=="body" else .66 if k=="head" else .45 if k=="hair" else .24)
@@ -164,4 +184,4 @@ for row in manifest:
     lib.save_loaded_asset(mesh,False)
     done+=1
 if done!=3: raise RuntimeError(f"Repaired {done}/3 active customers")
-(root/"Saved"/"customer-materials-v12.txt").write_text("ok",encoding="utf-8")
+(root/"Saved"/"customer-materials-v13.txt").write_text("ok",encoding="utf-8")

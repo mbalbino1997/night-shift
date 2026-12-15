@@ -45,7 +45,10 @@ If you refuse him, watch the front window under OPEN 24 HOURS. Press E by the ti
 
 The older woman normally studies the clock for 4.5 seconds. On her anomalous visit she stops for seven seconds and sheds black tears. The tears vanish before she shops. Both hands and the readout below the clock run backward from her arrival hour for the rest of the shift, even after she leaves. The HUD still shows the scheduled hour. Refuse her to see her stare, smile and walk away. Taking payment ends the shift and returns you to midnight.
 
-The hurried customer is frightened on every visit. After he sets down both items, compare his movements with camera 03 (C). During a normal visit the feeds match the person in front of you. During an anomalous visit he stands absolutely still on every feed while the store stays live. This difference lasts until you decide, even if you close and reopen the monitor. Serve the ordinary customer and refuse the anomaly. Either mistake currently goes straight to the death screen and resets the shift to midnight.
+The hurried customer glances over his shoulder, fidgets and occasionally trembles on every visit. After he sets down both items, compare his movements with camera 03 (C). The normal feeds show him as he is. In the anomaly, only the customer stands still on camera. You can close and reopen the monitor safely until you decide.
+
+* Serve the ordinary customer and he grabs his groceries and runs. Refuse him and he runs off empty-handed. Ronny calls to demand an explanation. Answer with E at the till or wait ten seconds for speakerphone. The shift resets to midnight when he hangs up.
+* Refuse the anomaly to continue the shift. Take his payment and he leaves both items on the counter and bolts. The store stays quiet indefinitely until you open CCTV. He is still there. After his first line, camera 03 takes over the screen. The attack ends at midnight.
 
 The lines and translations live in `Source/NightShift/ShiftDialogue.h` and `NightShiftDialogue.cpp`. The timing rules live in `ShiftRules.h` and `NightEncounter.h`.
 
@@ -57,7 +60,7 @@ The four cameras point toward the entrance, aisles, till and refrigerated cases.
 New storefront with automatic sliding doors, roadside parking and trees, product packages and labels, refrigerated cases, wall clock and a synthesized entrance bell. Run with the same script. Primitive meshes remain placeholders for production assets.
 
 ## 0.3 — Product art and physical shopping
-BuildAndRun generates original PNG wrap artwork on Windows and imports materials through the UE editor Python commandlet on first run. Use -RegenerateArt to rebuild. No external asset purchases or downloads. 28 food and drink SKUs, varied custom UV-mapped mesh profiles, refrigerated dairy, deli and beverages. The same shelf actor is taken, carried and deposited on the counter; interrupted turns restore stock. Customer limbs are still procedural placeholder geometry, with visible reach, grip and transfer motion. Local verification of editor import and animation is required.
+BuildAndRun generates original PNG wrap artwork on Windows and imports materials through the UE editor Python commandlet on first run. Use -RegenerateArt to rebuild. No external asset purchases or downloads. 28 food and drink SKUs, varied custom UV-mapped mesh profiles, refrigerated dairy, deli and beverages. The same shelf actor is taken, carried and deposited on the counter; interrupted turns restore stock. The first-person phone and key interactions use a skinned hand and sleeve from the existing Rocketbox rig, with separate grips for each prop.
 
 ## 0.4 — Checkout set dressing
 Silent alarm recessed under the counter; register, monitor, drawer, receipt printer, card terminal, candy rack, bags and store notices. Physical double-sided window sign and mounted price boards. No floating ALARM label. R remains the reject action.

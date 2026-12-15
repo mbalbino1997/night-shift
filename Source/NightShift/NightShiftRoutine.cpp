@@ -17,7 +17,7 @@ bool ANightShiftMode::WalkTo(FVector Target,float DT,float Speed) {
     CustomerYaw=Offset.Rotation().Yaw;
     const float Turn=FMath::Abs(FMath::FindDeltaAngleDegrees(VisualYaw,CustomerYaw));
     const float Facing=1.f-FMath::SmoothStep(20.f,85.f,Turn);
-    const float Acceleration=Incident==EIncident::Rush?1250.f:250.f;
+    const float Acceleration=Incident==EIncident::Rush?1250.f:Speed>=390.f?890.f:250.f;
     const float Desired=FMath::Min(Speed*Uneven*Facing,static_cast<float>(FMath::Sqrt(2.0*Acceleration*Distance)));
     MoveSpeed=FMath::FInterpConstantTo(MoveSpeed,Desired,DT,Acceleration);
     const double Step=FMath::Min(Distance,static_cast<double>(MoveSpeed)*DT);

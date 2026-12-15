@@ -66,8 +66,8 @@ void ANightShiftMode::StartPlay() {
 void ANightShiftMode::OpenSetup() {
     auto* PC=GetWorld()->GetFirstPlayerController();
     if(!PC || !PC->GetPawn()) return;
-    if(bCCTV) ToggleCCTV();
     ResetIncident();
+    if(bCCTV) ToggleCCTV();
     ClearCustomer();
     Rules=FShiftRules{};
     Phase=EShiftPhase::Arriving;
@@ -254,7 +254,8 @@ void ANightShiftMode::Tick(float DT) {
     TickNightMusic();
     const FVector PreviousPosition=CustomerPos;
     if(Incident!=EIncident::None) TickIncident(DT);
-    else switch(Phase) {
+    // If the player opens CCTV immediately the real runner still finishes his exit.
+    if(Incident==EIncident::None || Incident==EIncident::Feed) switch(Phase) {
     case EShiftPhase::Arriving:
         if(!bPassedEntrance) {
             const double OldX=CustomerPos.X;
@@ -270,12 +271,24 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Collecting: TickCollecting(DT); break;
     case EShiftPhase::Departing:
         if(!bLeavingStore) {
-            WalkAislesTo(DoorInside,DT,Profile==3?68.f:Profile==0?175.f:102.f);
+            WalkAislesTo(DoorInside,DT,Profile==3?68.f:Profile==0?399.f:102.f);
             if(FVector::DistSquared(CustomerPos,DoorInside)<4.f) { bLeavingStore=true; ClearRoute(); }
             break;
         }
-        WalkTo(Entrance,DT,Profile==3?68.f:Profile==0?175.f:102.f);
+        WalkTo(Entrance,DT,Profile==3?68.f:Profile==0?415.f:102.f);
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
+            if(Profile==0 && !bCorrect) {
+                if(Human) Human->SetActorHiddenInGame(true);
+                if(PersonalWatch) PersonalWatch->SetActorHiddenInGame(true);
+                if(PersonalWatchFace) PersonalWatchFace->SetActorHiddenInGame(true);
+                if(Anomaly==EShiftAnomaly::CCTV) {
+                    Phase=EShiftPhase::WaitingForMonitor;
+                } else {
+                    Phase=EShiftPhase::Incident;
+                    ChangeIncident(EIncident::Ring);
+                }
+                break;
+            }
             // Refused customers leave their groceries behind until the loop resets.
             if(!bTakingGoods && !bCorrect) { Phase=EShiftPhase::Resetting; PhaseTime=0; Status=TEXT("The refused customer left. The shift will restart."); break; }
             SpawnCustomer();
@@ -283,7 +296,7 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Resetting: if(PhaseTime>2.2f) SpawnCustomer(); break;
     default: break;
     }
-    if(!CustomerParts.IsEmpty()) PoseCustomer(DT,FVector::DistSquared2D(PreviousPosition,CustomerPos)>0.01);
+    if(!CustomerParts.IsEmpty() && !(Profile==0 && (Phase==EShiftPhase::WaitingForMonitor || Phase==EShiftPhase::Incident))) PoseCustomer(DT,FVector::DistSquared2D(PreviousPosition,CustomerPos)>0.01);
     if(bCCTV) TickCameras(DT);
 }
 bool ANightShiftMode::AtCounter(APawn* P) const {
@@ -308,15 +321,17 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
         else ChangeIncident(bReject?EIncident::Grin:EIncident::Interference);
         return;
     }
-    EndStillCapture();
     if(Profile==0 && !Rules.IsCorrect(bReject,Anomaly)) {
-        // Use the shared death screen until this visit has its own ending.
+        // Both wrong calls leave the basket untouched. Resolve only after the
+        // phone conversation or when the player opens the monitor.
         StopVoice();
-        Phase=EShiftPhase::Incident;
+        bCorrect=bTakingGoods=bFarewell=bLookAtTarget=bReaching=bGripActive=false;
+        Phase=EShiftPhase::Departing;
         PhaseTime=0;
-        ChangeIncident(EIncident::Blackout);
+        ClearRoute();
         return;
     }
+    EndStillCapture();
     bCorrect=Rules.Resolve(bReject,Anomaly);
     UpdateClock();
     PhaseTime=0;
@@ -329,19 +344,23 @@ void ANightShiftMode::Decide(APawn* P,bool bReject) {
     else { Status=TEXT("Customer refused. Groceries remain on the counter."); Phase=EShiftPhase::Departing; }
 }
 void ANightShiftMode::ToggleCCTV() {
-    if(bMenu || bReading || (Incident!=EIncident::None && Incident!=EIncident::Aisle && !bCCTV)) return;
+    if(bMenu || bReading || Incident==EIncident::Feed || (Incident!=EIncident::None && Incident!=EIncident::Aisle && !bCCTV)) return;
     if(auto* PC=GetWorld()->GetFirstPlayerController()) {
         if(Feeds.Num()!=4 || !PC->GetPawn()) return;
         bCCTV=!bCCTV;
         PC->SetIgnoreMoveInput(bCCTV);
         PC->SetIgnoreLookInput(bCCTV);
-        if(bCCTV) { ++CCTVUses; VideoDelay=0; }
+        if(bCCTV) {
+            ++CCTVUses;
+            VideoDelay=0;
+            if(FShiftRules::MonitorTrap(Phase,Anomaly,bCorrect)) ChangeIncident(EIncident::Feed);
+        }
     }
 }
 void ANightShiftMode::RestartShift() {
     if(bMenu || bReading) return;
-    if(bCCTV) ToggleCCTV();
     ResetIncident();
+    if(bCCTV) ToggleCCTV();
     Rules=FShiftRules{}; UpdateClock(); CCTVUses=0; ScanUses=0; CCTVSeconds=0; SpawnCustomer();
 }
 FString ANightShiftMode::GetStatus() const { return Status; }

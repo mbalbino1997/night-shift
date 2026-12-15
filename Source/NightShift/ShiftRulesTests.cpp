@@ -94,6 +94,30 @@ bool FStillTest::RunTest(const FString& Parameters) {
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFeedTest,"NightShift.Incidents.MonitorTrap",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FFeedTest::RunTest(const FString& Parameters) {
+    using namespace NightFeed;
+    const auto Still=EShiftAnomaly::CCTV;
+    TestFalse(TEXT("Safe to inspect before deciding"),FShiftRules::MonitorTrap(EShiftPhase::Checkout,Still,false));
+    for(auto Phase:{EShiftPhase::Departing,EShiftPhase::WaitingForMonitor}) {
+        TestTrue(TEXT("Taking payment arms the monitor"),FShiftRules::MonitorTrap(Phase,Still,false));
+        TestFalse(TEXT("No attack on refusal"),FShiftRules::MonitorTrap(Phase,Still,true));
+        TestFalse(TEXT("Ordinary refusal only gets a call"),FShiftRules::MonitorTrap(Phase,EShiftAnomaly::None,false));
+    }
+    TestTrue(TEXT("Intermittent shivers"),Tremor(.52f)>.9f && Tremor(2.f)==0 && Tremor(4.2f)>.5f);
+    TestTrue(TEXT("Notice in the grid, shout on CAM 03"),Speak<Solo && Solo<Shout && Shout<Launch);
+    TestTrue(TEXT("Impact before signal loss"),Flight(Launch)==0 && Flight(Hit)==1 && Hit<Cut);
+    for(const TCHAR* File:{TEXT("Noticed"),TEXT("Soul"),TEXT("Broke"),TEXT("Ronny")}) {
+        TArray<uint8> Samples;
+        const FString Path=FPaths::ProjectContentDir()/TEXT("Voices")/(FString(File)+TEXT(".pcm"));
+        TestTrue(File,FFileHelper::LoadFileToArray(Samples,*Path) && Samples.Num()>24000 && Samples.Num()%2==0);
+        const float Duration=Samples.Num()/48000.f;
+        if(FCString::Strcmp(File,TEXT("Soul"))==0) TestTrue(TEXT("Full shout before blackout"),Duration<=Cut-Shout);
+        if(FCString::Strcmp(File,TEXT("Noticed"))==0) TestTrue(TEXT("No overlapping dialogue"),Duration<=Shout-Speak);
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRewindTest,"NightShift.Incidents.SecondVisit",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRewindTest::RunTest(const FString& Parameters) {
     using namespace NightClock;

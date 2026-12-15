@@ -21,6 +21,9 @@ public:
     }
     void SetVault(float Load,float Air) { VaultLoad=Load; VaultAir=Air; }
     void SetBlackTears(float Amount);
+    void SetPossession(float Amount);
+    FVector HeadWorld() const;
+    void DrawClerkArm(UProceduralMeshComponent* Mesh,FVector Start,FVector Wrist,FRotator Facing,float Grip,bool Key);
     void SetGrasp(float Reach,float Bend,int32 Side,float Grip) {
         Extension=Reach;
         Crouch=Bend;

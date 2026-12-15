@@ -201,11 +201,32 @@ void ANightShiftMode::TickDialogue(float DT) {
 }
 
 FString ANightShiftMode::Subtitle() const {
-    if(Incident==EIncident::Call && SubtitleLanguage!=ShiftDialogue::Off && Elapsed>=.85f && Elapsed<.85f+CallDuration)
-        return ShiftDialogue::FTextSet{TEXT("Ronny  /  It's Ronny. Listen to me. Lock the front door. Right now!"),
+    if(SubtitleLanguage==ShiftDialogue::Off) return {};
+    if(Incident==EIncident::Feed) {
+        if(Elapsed>=NightFeed::Shout)
+            return ShiftDialogue::FTextSet{TEXT("I’LL TAKE YOUR SOUL!"),TEXT("MI PRENDERÒ LA TUA ANIMA!"),
+                TEXT("¡ME LLEVARÉ TU ALMA!"),TEXT("JE PRENDRAI TON ÂME !")}.In(SubtitleLanguage);
+        if(Elapsed>=NightFeed::Speak && Elapsed<2.94f)
+            return ShiftDialogue::FTextSet{TEXT("You finally noticed."),TEXT("Finalmente te ne sei accorto."),
+                TEXT("Por fin te has dado cuenta."),TEXT("Tu as enfin remarqué.")}.In(SubtitleLanguage);
+    }
+    if(Incident==EIncident::Call && Elapsed>=.85f && Elapsed<.85f+CallDuration) {
+        if(Profile==0) {
+            if(Elapsed<3.63f) return ShiftDialogue::FTextSet{
+                TEXT("Ronny  /  Kid, it’s Ronny. I run a store, not a charity!"),
+                TEXT("Ronny  /  Ragazzo, sono Ronny. Qui mica facciamo beneficenza!"),
+                TEXT("Ronny  /  Soy Ronny, chico. ¡Esto no es una ONG!"),
+                TEXT("Ronny  /  C’est Ronny, petit. Ici, on ne fait pas la charité !")}.In(SubtitleLanguage);
+            return ShiftDialogue::FTextSet{TEXT("Keep turning people away and you’ll bankrupt me!"),
+                TEXT("Ti rendi conto che se mandi via i clienti mi mandi in bancarotta?"),
+                TEXT("¡Si sigues echando a la gente me vas a arruinar!"),
+                TEXT("À force de faire fuir les clients, tu vas me ruiner !")}.In(SubtitleLanguage);
+        }
+        return ShiftDialogue::FTextSet{TEXT("Ronny  /  Hey, it’s Ronny. Listen to me. Lock that front door. Right now!"),
             TEXT("Ronny  /  Sono Ronny. Ascoltami. Chiudi a chiave l’ingresso. Subito!"),
             TEXT("Ronny  /  Soy Ronny. Escúchame. ¡Cierra la entrada con llave ya!"),
             TEXT("Ronny  /  C’est Ronny. Écoute. Ferme l’entrée à clé. Tout de suite !")}.In(SubtitleLanguage);
-    if(SubtitleLanguage==ShiftDialogue::Off || Line==ECustomerLine::None || VoiceGain<=.05f) return {};
+    }
+    if(Line==ECustomerLine::None || VoiceGain<=.05f) return {};
     return ShiftDialogue::Lines[RecordingIndex].Caption.In(SubtitleLanguage);
 }

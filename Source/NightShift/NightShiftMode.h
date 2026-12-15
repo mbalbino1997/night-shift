@@ -90,6 +90,11 @@ private:
     UPROPERTY() TObjectPtr<AStaticMeshActor> StillWatch;
     UPROPERTY() TObjectPtr<AStaticMeshActor> StillWatchFace;
     void BeginStillCapture();
+    void TickFeedAttack(float DT);
+    void ResetFeed();
+    FRotator CheckoutAngle=FRotator::ZeroRotator;
+    FVector StillSpot=FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<ANightShiftHuman> ClerkRig;
     void EndStillCapture();
     void CreateWatch(TObjectPtr<AStaticMeshActor>& Watch,TObjectPtr<AStaticMeshActor>& Face);
     void FitWatch(ANightShiftHuman* Wearer,AStaticMeshActor* Watch,AStaticMeshActor* Face);

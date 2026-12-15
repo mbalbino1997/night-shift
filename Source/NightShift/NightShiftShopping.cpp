@@ -58,6 +58,8 @@ FVector ANightShiftMode::CarryPosition(int32 Index) const {
     const double Side=HandFor(Index)==1?1.0:-1.0;
     const double Swing=FMath::Sin(WalkCycle)*GaitBlend*Side;
     const double Tuck=(bReaching && HandFor(Index)!=ActiveHand)?Crouch:0.;
+    if(Profile==0 && Phase==EShiftPhase::Departing)
+        return CustomerPos+Rotated(VisualYaw,FVector(24+Swing*6.,Side*(21.+1.8*Swing),107+Swing*5.));
     return CustomerPos+Rotated(VisualYaw,FVector(30+Swing*2.7-10*Tuck,Side*(24+Swing*.8+6*Tuck),(Profile==3?99:106)+Swing*1.25-17*Tuck));
 }
 void ANightShiftMode::TickShopping(float DT) {
@@ -206,8 +208,9 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     LastPoseLocation=CustomerPos;
     const float Speed=DT>0?static_cast<float>(Distance/DT):0.f;
     GaitBlend=FMath::FInterpTo(GaitBlend,FMath::Clamp(Speed/(Profile==3?62.f:85.f),0.f,1.f),DT,6.f);
-    if(Distance>0.01) WalkCycle=FMath::Fmod(WalkCycle+static_cast<float>(Distance/(Profile==3?2*FRegularGait::StepLength:Profile==0?122.0:110.0)*2.0*PI),2.f*PI);
-    VisualYaw=FMath::FixedTurn(VisualYaw,CustomerYaw,DT*(Incident==EIncident::Rush?480.f:Profile==0?260.f:Profile==3?96.f:150.f));
+    const bool Fleeing=Profile==0 && Phase==EShiftPhase::Departing;
+    if(Distance>0.01) WalkCycle=FMath::Fmod(WalkCycle+static_cast<float>(Distance/(Profile==3?2*FRegularGait::StepLength:Fleeing?223.0:Profile==0?122.0:110.0)*2.0*PI),2.f*PI);
+    VisualYaw=FMath::FixedTurn(VisualYaw,CustomerYaw,DT*((Incident==EIncident::Rush || Fleeing)?480.f:Profile==0?260.f:Profile==3?96.f:150.f));
     HumanIdleTime+=DT;
     auto Holding=[&](int32 I) {
         return Products.IsValidIndex(I) && (Phase==EShiftPhase::Shopping ||
@@ -248,7 +251,21 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
                     99+49*Reach-32*FlightProgress+(Side?4:-4));
             }
         } else Human->SetVault(0,0);
-        const bool Sprint=Incident==EIncident::Rush;
+        if(Profile==0 && IsCheckout()) {
+            // His fingers occasionally start towards the counter, then recoil.
+            const float Beat=FMath::Fmod(PhaseTime,7.4f);
+            const float Fidget=FMath::SmoothStep(.19f,.81f,Beat)*(1-FMath::SmoothStep(1.67f,2.4f,Beat))+
+                FMath::SmoothStep(4.05f,4.52f,Beat)*(1-FMath::SmoothStep(5.33f,5.94f,Beat));
+            const double Shake=NightFeed::Tremor(PhaseTime);
+            for(int Side=0;Side<2;++Side) {
+                Used[Side]=true;
+                const double Lift=Side?Fidget:.38*Fidget;
+                Targets[Side]=Stance+FVector(13+18*Lift+1.5*Shake*FMath::Sin(HumanIdleTime*41.),
+                    (Side?1.:-1.)*(25.-6*Lift)+1.2*Shake*FMath::Sin(HumanIdleTime*46.),
+                    94+32*Lift+2*FMath::Sin(HumanIdleTime*3.5+Side)+Shake*1.6*FMath::Cos(HumanIdleTime*38.));
+            }
+        }
+        const bool Sprint=Incident==EIncident::Rush || (Fleeing && Speed>115.f);
         Human->PoseHands(Stance,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,Sprint,DT,(Profile==2 && Phase==EShiftPhase::Routine && RoutineStep==5),IsCheckout());
     }
     if(Human) { UpdateHeldProducts(); UpdatePhone(); FitWatch(Human,PersonalWatch,PersonalWatchFace); return; }

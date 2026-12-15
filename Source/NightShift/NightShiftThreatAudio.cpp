@@ -40,9 +40,12 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
     TArray<uint8> Bytes;
     FVector Source=CustomerPos+FVector(0,0,158);
     bool Spatial=true;
-    if(Cue==EIncident::Call) {
+    if(Cue==EIncident::Feed) {
+        if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Voices/Noticed.pcm")))) return;
+        Spatial=false;
+    } else if(Cue==EIncident::Call) {
         CallDuration=3.44f;
-        if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Voices/Ronny.pcm"))) || Bytes.IsEmpty()) return;
+        if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/(Profile==0?TEXT("Voices/Broke.pcm"):TEXT("Voices/Ronny.pcm")))) || Bytes.IsEmpty()) return;
         CallDuration=Bytes.Num()/double(Hz*2);
         Spatial=false;
     } else {
@@ -52,6 +55,7 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         case EIncident::Interference: Source=NightEncounter::TV;Length=NightEncounter::SignalCut;break;
         case EIncident::Ring: Source=NightEncounter::PhoneBase;Length=1.4;break;
         case EIncident::TurnKey: Source=NightEncounter::Lock;Length=.42;break;
+        case EIncident::Soul: Length=NightFeed::Cut-NightFeed::Shout;Spatial=false;break;
         case EIncident::Lunge: Length=NightEncounter::FatalCut;Spatial=false;break;
         case EIncident::LastTick: Length=2.4;Spatial=false;break;
         case EIncident::Rush: Length=5.8;Spatial=false;break;
@@ -62,6 +66,9 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         Buffer.SetNumUninitialized(FMath::RoundToInt(Length*Hz));
         double Low=0.,Mid=0.;
         FScream Scream;
+        TArray<uint8> Shout;
+        if(Cue==EIncident::Soul)
+            FFileHelper::LoadFileToArray(Shout,*(FPaths::ProjectContentDir()/TEXT("Voices/Soul.pcm")));
         auto Sin=[](double P){return FMath::Sin(2.*PI*P);};
         for(int32 I=0;I<Buffer.Num();++I) {
             const double T=double(I)/Hz;
@@ -100,6 +107,14 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
                 Y=FMath::Min(1.,.24+T*.26)*(.25*Mid+.38*Sin(71*T+3*T*T)+.17*Sin(118*T))*
                     (.16+.84*FMath::Exp(-FMath::Fmod(T,.164)*19.));
                 break;
+            case EIncident::Soul: {
+                const double Spoken=I*2+1<Shout.Num()?int16(Shout[I*2]|(Shout[I*2+1]<<8))/32768.:0.;
+                const double Hit=FMath::Max(0.,T+NightFeed::Shout-NightFeed::Hit);
+                const double Cry=Scream.Sample(T,White,Mid)*FMath::SmoothStep(.42,.93,T);
+                Y=FMath::Tanh(Spoken*1.38+Cry*1.13+.14*Low+.13*Sin(T*42))*FMath::Exp(-6*Hit);
+                if(Hit>0.) Y+=FMath::Exp(-16*Hit)*(.47*White+.42*Sin(85*Hit));
+                break;
+            }
             case EIncident::Lunge: {
                 const double Hit=FMath::Max(0.,T-NightEncounter::Impact);
                 Y=Scream.Sample(T,White,Mid)*FMath::Exp(-19*Hit);

@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 
 // Pure rules kept separate from rendering and NPC movement.
-enum class EShiftPhase : uint8 { Arriving, Routine, Shopping, Unloading, Checkout, Collecting, Departing, Resetting, Won, Incident };
+enum class EShiftPhase : uint8 { Arriving, Routine, Shopping, Unloading, Checkout, Collecting, Departing, Resetting, Won, Incident, WaitingForMonitor };
 enum class EShiftAnomaly : uint8 { None, Head, Hand, Product, CCTV, Light, Duplicate, Watcher, Rewind };
 
 struct FShiftRules {
@@ -12,8 +12,12 @@ struct FShiftRules {
     static bool StillOnCamera(int32 Profile, EShiftPhase Phase, EShiftAnomaly Anomaly) {
         return Profile==0 && Phase==EShiftPhase::Checkout && Anomaly==EShiftAnomaly::CCTV;
     }
+    static bool MonitorTrap(EShiftPhase Phase, EShiftAnomaly Anomaly,bool Correct) {
+        return !Correct && Anomaly==EShiftAnomaly::CCTV &&
+            (Phase==EShiftPhase::Departing || Phase==EShiftPhase::WaitingForMonitor);
+    }
     static double BreathingPhase(float Time,int32 Profile) {
-        return Time*(Profile==3?1.52:Profile==0?2.92:1.42)+.18*FMath::Sin(Time*.71);
+        return Time*(Profile==3?1.52:Profile==0?3.43:1.42)+.18*FMath::Sin(Time*.71);
     }
     static int32 Impatience(int32 Profile,EShiftPhase Phase,float Wait) {
         if(Profile!=0 || Phase!=EShiftPhase::Checkout) return 0;

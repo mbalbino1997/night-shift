@@ -161,6 +161,30 @@ void ANightShiftHUD::DrawHUD() {
             Local(TEXT("TILL"),TEXT("CASSA"),TEXT("CAJA"),TEXT("CAISSE")),
             Local(TEXT("COOLERS"),TEXT("FRIGORIFERI"),TEXT("NEVERAS"),TEXT("FRIGOS"))
         };
+        const bool Attack=Shift->IncidentState()==EIncident::Feed;
+        const float Time=Shift->IncidentSeconds();
+        if(Attack && Time>=NightFeed::Solo) {
+            const float Hit=FMath::SmoothStep(NightFeed::Hit-.05f,NightFeed::Hit+.04f,Time);
+            if(auto* Feed=Shift->Monitor(2)) {
+                DrawTexture(Feed,Left,Top,1280*Scale,720*Scale,0,0,1,1,
+                    FLinearColor(.88f,1.f,.94f),BLEND_Opaque);
+                for(int Row=0;Row<720;Row+=4) Box(0,Row,1280,1,FLinearColor(0,0,0,.12f));
+                if(Hit>0) for(int Row=0;Row<720;Row+=26) {
+                    const float Jump=Hit*FMath::Sin(Time*162+Row*.41f);
+                    DrawTexture(Feed,Left,Top+Row*Scale,1280*Scale,20*Scale,.012f*Jump,Row/720.f,1,20/720.f,
+                        FLinearColor(1.f,.94f,.94f,.66f),BLEND_Translucent);
+                }
+            }
+            Box(32,34,270,42,Glass);
+            Box(49,48,13,13,Red);
+            Print(FString::Printf(TEXT("CAM 03   /   %s"),Zones[2]),78,42,25,Cream,213);
+            const auto Words=Shift->Subtitle();
+            if(!Words.IsEmpty()) {
+                Box(241,620,798,58,Glass);
+                Print(Words,640,633,31,Cream,752,true);
+            }
+            return;
+        }
         for(int32 Index=0;Index<4;++Index) {
             const float Across=30+(Index%2)*612, Down=40+(Index/2)*342;
             if(auto* Feed=Shift->Monitor(Index))
@@ -172,7 +196,7 @@ void ANightShiftHUD::DrawHUD() {
             Print(FString::Printf(TEXT("CAM 0%d   /   %s"),Index+1,Zones[Index]),Across+40,Down+15,19,Mint,193);
         }
         Print(FString::Printf(TEXT("MILE 17    /    CCTV      %02d:00"),Shift->GetHour()),30,8,21,Cream,410);
-        Print(Local(TEXT("[C]   Close"),TEXT("[C]   Chiudi"),TEXT("[C]   Cerrar"),TEXT("[C]   Fermer")),1116,8,21,Cream,134);
+        if(!Attack) Print(Local(TEXT("[C]   Close"),TEXT("[C]   Chiudi"),TEXT("[C]   Cerrar"),TEXT("[C]   Fermer")),1116,8,21,Cream,134);
         const auto Speech=Shift->Subtitle();
         if(!Speech.IsEmpty()) {
             Box(240,328,800,48,Glass);

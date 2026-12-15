@@ -1,0 +1,18 @@
+// Only the figure inside the live capture drives this parameter.
+if (Amount < .001) return Skin;
+float a = saturate(Amount);
+float2 p = float2(abs(Atlas.x-.5),Atlas.y);
+float eye = length((p-float2(.070,.284))/float2(.043,.023));
+float iris = length((Atlas-float2(.264,.932))/float2(.056,.05));
+float sockets = max(1-smoothstep(.78,1.52,eye),step(.815,p.y)*step(.193,Atlas.x));
+float2 lips = (p-float2(0,.405))/float2(.056+.019*a,.018+.022*a);
+lips.y += lips.x*lips.x*.39;
+float jaw = length(lips);
+float dark = max(sockets,1-smoothstep(.79,1.12,jaw));
+float inside = step(.58,p.y)*step(Atlas.x,.19);
+float3 ash = dot(Skin,float3(.27,.65,.08))*float3(.84,.9,.82);
+float3 tone = lerp(Skin,ash,a*.84);
+tone *= 1-a*.57*(1-smoothstep(.92,2.38,eye));
+tone = lerp(tone,float3(.0006,.0001,.0003),a*max(dark,inside*.94));
+float rim = 1-smoothstep(.04,.13,iris);
+return tone+a*rim*float3(.27,.24,.18);

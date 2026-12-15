@@ -1,5 +1,6 @@
 #include "NightShiftHuman.h"
 #include "ShiftRules.h"
+#include "NightEncounter.h"
 #include "StoreLayout.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -342,6 +343,9 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     // The nervous routine runs in person on every visit. Eyes lead the shoulders
     // towards the entrance, then he briefly checks the window on the other side.
     const bool Nervous=WaitingAtTill && Profile==0;
+    const double Nerves=Profile==0 && Fixation==0 && IdleTime>0 && !Running?
+        NightFeed::Tremor(Nervous?TillTime:IdleTime)*(Nervous?1.:Reaching?.18:.56):0.;
+    const double Shiver=Nerves*(.72*FMath::Sin(IdleTime*39.)+.28*FMath::Sin(IdleTime*53.));
     const float Beat=FMath::Fmod(TillTime,9.85f);
     auto Glance=[Beat](float Start,float End) {
         return FMath::SmoothStep(Start,Start+.32f,Beat)*(1-FMath::SmoothStep(End,End+.48f,Beat));
@@ -412,12 +416,14 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             if(Profile==3) Lean+=.022*FMath::Sin(TillTime*1.6);
         }
         double Twist=NativeWalk?0.0:(Profile==2?.045:Profile==3?.055:.10)*FMath::Sin(Cycle)*Gait;
-        Twist+=.64*Check;
+        Twist+=.69*Check+.025*Shiver;
+        Lean+=.013*Nerves+.012*Shiver;
         Lean+=.16*Extension+.23*Crouch+.011*Breath;
         Lean+=.31*VaultLoad;
         if(CheckingPhone) Lean+=.06*ReachBlend;
         Twist+=(GripSide==0?1.:-1.)*(.105*Extension+.09*Crouch);
         FTransform T=Component[Spine];
+        T.AddToTranslation((FVector::UpVector*(Nerves+.46*Shiver)+Right*(.58*Shiver))*Cm(1.));
         if(Nervous) T.AddToTranslation(Right*Cm(2.4*Check+1.6*FMath::Sin(TillTime*2.7))+
             FVector::UpVector*Cm(.64*Breath+1.1));
         T.AddToTranslation(FVector::UpVector*Cm(.48*Breath)+Forward*Cm(.24*Breath));
@@ -458,6 +464,13 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         }
         // Use the source locomotion/idle arm tracks as-is unless this
         // hand actually has to interact with a prop.
+        if(Running && Profile==0 && !Use[S]) {
+            const FVector Shoulder=Component[Arm[S]].GetLocation();
+            const double Pump=FMath::Sin(Cycle+S*PI);
+            const FVector Target=Shoulder+Cm(1.)*(Forward*(13+25*Pump)+Right*(Side*10)-FVector::UpVector*(30-12*Pump));
+            Solve(Arm[S],Elbow[S],Hand[S],Target,-Forward-FVector::UpVector*.75+Right*Side*.2);
+            continue;
+        }
         if(!Use[S] && HandBlend[S]<.025f && ((NativeWalk && Gait>.05f)||NativeIdle)) continue;
         HandBlend[S]=FMath::FInterpTo(HandBlend[S],Use[S]?1.f:0.f,DeltaTime,10.f);
         const bool Phone=Elegant && CheckingPhone && S==1;
@@ -497,7 +510,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             PosePhoneGrip(FMath::SmoothStep(0.f,.90f,HandBlend[S]),IdleTime);
             continue;
         }
-        const double Grip=VaultLoad>0 || VaultAir>0?.16+.45*VaultAir*VaultAir:GripSide==S?GripAmount:1.;
+        const double Grip=Profile==0 && Fixation>0?.18:VaultLoad>0 || VaultAir>0?.16+.45*VaultAir*VaultAir:GripSide==S?GripAmount:1.;
         for(int32 Digit=0;Digit<5;++Digit) for(int32 Joint=0;Joint<3;++Joint) {
             const int32 Bone=Digits[S][Digit][Joint];
             const FVector Axis=DigitFlexAxis[S][Digit][Joint];
@@ -526,8 +539,12 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
         Tilt+=Speaking*(Profile==0?.055:.025);
         SmoothedLook=FMath::FInterpTo(SmoothedLook,static_cast<float>(Look),DeltaTime,Nervous?10.f:5.f);
         SmoothedTilt=FMath::FInterpTo(SmoothedTilt,static_cast<float>(Tilt),DeltaTime,5.f);
-        const double Cock=Profile==3?.082*FMath::Sin(IdleTime*.97)+.045:0.;
-        const FQuat Q=FQuat(FVector::UpVector,SmoothedLook)*FQuat(Forward,Cock);
+        const double Cock=Profile==3?.082*FMath::Sin(IdleTime*.97)+.045:.023*Shiver;
+        if(Nervous) {
+            OffsetBone(Arm[0],FVector::UpVector*Cm(1.8+1.4*Breath+.8*Shiver));
+            OffsetBone(Arm[1],FVector::UpVector*Cm(1.6+1.1*Breath-.55*Shiver));
+        }
+        const FQuat Q=FQuat(FVector::UpVector,SmoothedLook-.016*Shiver)*FQuat(Forward,Cock);
         // Keep a level gaze when walking, and lower the chin to inspect objects.
         // Use the reference orientation for this profile instead of adding
         // pitch to a potentially upward-looking imported motion clip.
@@ -634,9 +651,14 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     RawBlink*=1.f-Fixation;
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
-    const double Fear=Profile==0 && WaitingAtTill?.72+.28*Stress:0.;
+    const double Fear=Profile==0 && WaitingAtTill?.88+.22*Stress:0.;
+    if(Profile==0 && Fixation>0) {
+        OffsetBone(Jaw,-Up*(3.28*Gape/Scale));
+        OffsetBone(LowerLip,-Up*(1.15*Gape/Scale));
+        OffsetBone(UpperLip,Up*(.32*Gape/Scale));
+    }
     if(Fear>0) {
-        const double Open=Fear*(.18+.08*FMath::Sin(FShiftRules::BreathingPhase(Time,Profile)));
+        const double Open=Fear*(.31+.115*FMath::Sin(FShiftRules::BreathingPhase(Time,Profile)));
         OffsetBone(Jaw,-Up*(Open/Scale));
         OffsetBone(LowerLip,-Up*(.6*Open/Scale));
     }
@@ -656,7 +678,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
         const double Mouth=Profile==2?(WaitingAtTill?.085:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
         if(!bRawSourceReady) {
             const double Smile=Profile==3?.12*Squint*(1-Fixation)+.09*Speaking+1.06*Grin:-.16*Fear+.02*Squint;
-            const FVector Sideways=HeadDelta.RotateVector(Right)*(S==0?-.63:.63)*Grin;
+            const FVector Sideways=HeadDelta.RotateVector(Right)*(S==0?-.63:.63)*(Grin+(Profile==0?Gape:0));
             OffsetBone(MouthCorner[S],(Up*(Mouth+Smile+.02*FMath::Sin(Time*.9+S))+Sideways)/Scale);
             OffsetBone(Cheek[S],Up*((.45*Smile+.05*Speaking)/Scale));
         }
@@ -840,4 +862,12 @@ void ANightShiftHuman::PosePhoneGrip(float Weight,float Time) {
         Local[I].SetRotation(FQuat::Slerp(Rest[I].GetRotation(),Closed,Weight).GetNormalized());
     }
     Rebuild();
+}
+
+FVector ANightShiftHuman::HeadWorld() const {
+    return GetActorTransform().TransformPosition(Component[Head].GetLocation());
+}
+
+void ANightShiftHuman::SetPossession(float Amount) {
+    Body->SetScalarParameterValueOnMaterials(TEXT("Possession"),Amount);
 }

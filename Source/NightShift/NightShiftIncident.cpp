@@ -65,7 +65,8 @@ void ANightShiftMode::ChangeIncident(EIncident Next) {
     Incident=Next;
     Waypoint=0;
     Elapsed=SoundDelay=0;
-    if(Next!=EIncident::Aisle && bCCTV) ToggleCCTV();
+    if(Next!=EIncident::Aisle && Next!=EIncident::Feed && bCCTV) ToggleCCTV();
+    if(Next==EIncident::Blackout) ResetFeed();
     if(Next==EIncident::Call || Next==EIncident::TurnKey || Next==EIncident::Interference || Next==EIncident::LastTick)
         SetActionView(Next!=EIncident::Call || !bOnSpeaker);
     if(Next==EIncident::TurnKey) {
@@ -90,6 +91,7 @@ void ANightShiftMode::ResetIncident() {
     if(IsValid(IncidentAudio.Get())) IncidentAudio->DestroyComponent();
     IncidentAudio=nullptr;
     if(Incident==EIncident::None) return;
+    if(Incident==EIncident::Feed) ResetFeed();
     SetActionView(false);
     SetShopLights(1);
     ActionArm->SetVisibility(false);
@@ -133,6 +135,10 @@ void ANightShiftMode::TickIncident(float DT) {
     const FVector TillEye=CustomerPos+FVector(213,0,163);
     const FVector FaceCenter=CustomerPos+FVector(0,0,158);
     switch(Incident) {
+    case EIncident::Feed:
+        if(Elapsed>=NightFeed::Cut) ChangeIncident(EIncident::Blackout);
+        else TickFeedAttack(DT);
+        break;
     case EIncident::Aisle: {
         GazeTarget=Lens;
         const float A=Reveal(Elapsed);
@@ -241,6 +247,14 @@ void ANightShiftMode::TickIncident(float DT) {
                 SetActionView(false);
                 SetReceiver(PhoneBase+FVector(-8,0,10),FRotator::ZeroRotator);
                 ActionArm->SetVisibility(false);
+                if(Profile==0) {
+                    Rules.Fail();
+                    ResetIncident();
+                    Player->SetActorLocation({525,-100,100},false,nullptr,ETeleportType::TeleportPhysics);
+                    PC->SetControlRotation(FRotator(0,180,0));
+                    SpawnCustomer();
+                    return;
+                }
                 ChangeIncident(EIncident::Deadline);
             }
         } else if(Incident==EIncident::Deadline && Elapsed>=Seconds) ChangeIncident(EIncident::Rush);
