@@ -265,7 +265,7 @@ void ANightShiftMode::TickIncident(float DT) {
                 LockIndicator->SetActorHiddenInGame(false);
                 SoundDelay=10.f;
             }
-            if(Elapsed>=1.35f && DoorOpen<=.001f) {
+            if(Elapsed>=1.65f && DoorOpen<=.001f) {
                 SetActionView(false);
                 ActionArm->SetVisibility(false);
                 DoorKey->SetActorHiddenInGame(true);

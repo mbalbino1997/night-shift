@@ -10,6 +10,31 @@
 namespace {
 using namespace NightEncounter;
 const FLinearColor Bakelite(.038f,.032f,.029f),Trim(.31f,.29f,.22f),Gold(.61f,.39f,.13f);
+// The right thumb is on the -Y side in hand space. A negative roll about
+// the prop's X axis turns it upwards on the way to the right ear.
+struct FClerkGrip {
+    FQuat Prop,Hand;
+    FVector Contact;
+    FVector Wrist(FVector Pivot) const { return Pivot-Hand.RotateVector(Contact); }
+    FVector Elbow(FVector Joint,FVector Guide) const {
+        // Let the forearm follow the palm instead of folding at the wrist.
+        const FVector Axis=Hand.GetForwardVector();
+        const FVector Toward=(Joint-Guide).GetSafeNormal();
+        const double Bend=FMath::Acos(FMath::Clamp(Axis|Toward,-1.,1.));
+        const double Follow=FMath::Min(1.,FMath::DegreesToRadians(24.)/FMath::Max(Bend,.001));
+        const FQuat Swing=FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenNormals(Axis,Toward),Follow);
+        return Joint-Swing.RotateVector(Axis)*29.;
+    }
+    static FClerkGrip Phone(float Lift) {
+        const double Roll=FMath::SmoothStep(.08f,.96f,Lift);
+        const FQuat R=FRotator(-16*Lift,0,-90*Roll).Quaternion();
+        return {R,R*FRotator(0,180,0).Quaternion(),{6.62,0,-3.78}};
+    }
+    static FClerkGrip Key(float Turn) {
+        const FQuat R=FRotator(0,0,-90*Turn).Quaternion();
+        return {R,R*FRotator(-10,165,5).Quaternion(),{9.92,-3.04,-4.32}};
+    }
+};
 struct FRing { FVector Center; double Width; double Depth; };
 struct FSurface {
     TArray<FVector> P,N;
@@ -61,7 +86,8 @@ void ANightShiftMode::BuildIncidentProps() {
     Block(PhoneBase+FVector(3,10,5.8),{11,3.6,.6},Trim);
     Sign(PhoneBase+FVector(3,10,6.17),FRotator(90,0,0),TEXT("LINE 1"),1.5,FColor(18,18,16));
     const FVector Cradle=PhoneBase+FVector(-8,0,10);
-    Receiver=Block(Cradle,{4.6,22,3.6},Bakelite);
+    Receiver=Cylinder(Cradle,{.041,.032,.22},Bakelite);
+    Receiver->SetActorRotation(FRotator(0,0,90));
     auto Child=[](AStaticMeshActor* Parent,AStaticMeshActor* Part) {
         Part->AttachToActor(Parent,FAttachmentTransformRules::KeepWorldTransform);
     };
@@ -109,7 +135,8 @@ void ANightShiftMode::BuildIncidentProps() {
 }
 
 void ANightShiftMode::SetReceiver(FVector Center,FRotator Angle) {
-    Receiver->SetActorLocationAndRotation(Center,Angle);
+    // The mesh runs along Z. The handset and cord use the cradle's Y axis.
+    Receiver->SetActorLocationAndRotation(Center,Angle.Quaternion()*FRotator(0,0,90).Quaternion());
     const FVector A=PhoneBase+FVector(8.,-14.,3.);
     const FVector B=Center+Angle.RotateVector({0,-13,0});
     const FVector Axis=(B-A).GetSafeNormal();
@@ -160,28 +187,53 @@ void ANightShiftMode::AnimateIncident() {
         const FVector Eye=PhoneBase+FVector(48,22,59);
         View(Eye,PhoneBase+FVector(-4,0,7+Lift*42),Focus);
         const FVector Center=PhoneBase+FMath::Lerp(FVector(-8,0,10),FVector(40,-8,56),Lift)+FVector(0,0,10*FMath::Sin(PI*Lift));
-        const FRotator R(0,0,90*Lift);
-        SetReceiver(Center,R);
+        const auto Pose=FClerkGrip::Phone(Lift);
+        SetReceiver(Center,Pose.Prop.Rotator());
         const float Reach=Ease(.12f,.43f)*(1-Ease(Finish+.41f,Finish+.71f));
         if(Reach<=.001f || Focus<.72f) { ParkArm(); return; }
-        // Rotate the palm around the handle, then lift them as a unit.
-        const FRotator Facing=(R.Quaternion()*FRotator(-10+15*Lift,174,0).Quaternion()).Rotator();
-        const FVector Wrist=Center-Facing.RotateVector({6.91,0,-4.04})
-            +FVector(49,-35,-16)*(1-Reach)+FVector(0,0,9*FMath::Sin(PI*Reach));
-        DrawLimb(Eye+FVector(9,-53,-52+12*Lift),Wrist,Facing,Grip);
+        const FVector Wrist=Pose.Wrist(Center)+FVector(49,-35,-16)*(1-Reach)
+            +FVector(0,0,9*FMath::Sin(PI*Reach));
+        const FVector Guide=Eye+FVector(9+15*Lift,-53+8*Lift,-52+20*Lift);
+        DrawLimb(Pose.Elbow(Wrist,Guide),Wrist,Pose.Hand.Rotator(),Grip);
     } else if(Incident==EIncident::TurnKey) {
-        const float Focus=Ease(0,.22f)*(1-Ease(1.16f,1.35f));
-        const float Reach=Ease(.21f,.54f)*(1-Ease(.92f,1.16f));
-        const float Turn=Ease(.54f,.84f);
+        const float Focus=Ease(0,.22f)*(1-Ease(1.45f,1.65f));
+        const float Reach=Ease(.21f,.54f)*(1-Ease(1.13f,1.45f));
+        const float Turn=Ease(.54f,.82f)*(1-Ease(.9f,1.13f));
         View(Lock+FVector(50,22,22),Lock,Focus);
         // Keep the arm out of the wide shot while the player's view turns
         // towards the lock, including when approaching from the side.
         DoorKey->SetActorHiddenInGame(Reach<=.001f);
         if(Reach<=.001f) { ParkArm(); return; }
         const FVector At=Lock+FVector(4,0,0)+FVector(32,-34,-32)*(1-Reach)+FVector(0,0,6*FMath::Sin(PI*Reach));
-        DoorKey->SetActorLocationAndRotation(At,FRotator(0,0,90*Turn));
-        const FRotator Q=(FRotator(0,0,90*Turn).Quaternion()*FRotator(-8,164,29).Quaternion()).Rotator();
-        const FVector Wrist=At+FVector(6.5,0,0)-Q.RotateVector({9.92,-3.04,-4.32});
-        DrawLimb(Lock+FVector(65,-39+7*Turn,-20),Wrist,Q,1.f);
+        const auto Pose=FClerkGrip::Key(Turn);
+        DoorKey->SetActorLocationAndRotation(At,Pose.Prop);
+        const FVector Wrist=Pose.Wrist(At+FVector(6.5,0,0));
+        const FVector Guide=Lock+FVector(65,-34+10*Turn,-14-9*Turn);
+        DrawLimb(Pose.Elbow(Wrist,Guide),Wrist,Pose.Hand.Rotator(),1.f);
     }
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FClerkGripTest,"NightShift.Clerk.RightHand",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FClerkGripTest::RunTest(const FString& Parameters) {
+    const auto Lifted=FClerkGrip::Phone(1.f);
+    TestTrue(TEXT("Cord hangs from the lower end"),Lifted.Prop.GetRightVector().Z>.9);
+    TestTrue(TEXT("Earpiece faces the right ear"),Lifted.Prop.GetUpVector().Y<-.9);
+    TestTrue(TEXT("Thumb faces up on the handset"),Lifted.Hand.GetRightVector().Z<-.85);
+    TestTrue(TEXT("Thumb rotates upwards with the key"),FClerkGrip::Key(1.f).Hand.GetRightVector().Z<-.85);
+    for(int Step=0;Step<=24;++Step) {
+        const float T=Step/24.f;
+        for(const auto& Pose:{FClerkGrip::Phone(T),FClerkGrip::Key(T)}) {
+            const FVector Pivot(4,0,10);
+            const FVector Wrist=Pose.Wrist(Pivot);
+            const FVector Elbow=Pose.Elbow(Wrist,FVector(52,-40,-20));
+            const double Alignment=Pose.Hand.GetForwardVector()|(Wrist-Elbow).GetSafeNormal();
+            TestTrue(TEXT("Wrist follows the forearm"),Alignment>=FMath::Cos(FMath::DegreesToRadians(24.1)));
+            TestTrue(TEXT("Grip stays on the prop"),(Wrist+Pose.Hand.RotateVector(Pose.Contact)).Equals(Pivot,.001));
+        }
+    }
+    return true;
+}
+#endif

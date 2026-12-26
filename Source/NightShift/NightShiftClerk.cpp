@@ -136,11 +136,11 @@ void ANightShiftHuman::DrawClerkArm(UProceduralMeshComponent* Mesh,FVector Start
         for(int J=0;J<3;++J) {
             const int B=Digits[1][D][J];
             const auto Axis=[&](FVector V){return RestComponent[B].GetRotation().UnrotateVector(V);};
-            const double Wrap[][3]={{.86,.68,.78},{.93,.74,.72},{.82,.73,.77},{.58,.65,.66}};
+            const double Wrap[][3]={{.86,.68,.78},{.93,.74,.72},{.82,.73,.77},{.43,.68,.79}};
             const double Pinch[][3]={{.39,.83,.62},{.86,1.12,.74},{.93,1.14,.86},{.92,1.21,.86}};
-            const double ThumbPitch[]={Key?-.26:.52,Key?.05:-.47,Key?.18:-.52};
-            const double ThumbRoll[]={Key?.16:.81,.13,.06};
-            const double ThumbYaw[]={Key?.085:.12,Key?.02:.24,.04};
+            const double ThumbPitch[]={Key?-.26:.57,Key?.05:-.47,Key?.18:-.37};
+            const double ThumbRoll[]={Key?.16:.58,Key?.13:.10,.06};
+            const double ThumbYaw[]={Key?.085:.12,Key?.02:.01,.04};
             FQuat Bend;
             if(D==0) {
                 Bend=FQuat(Axis(X^Side),ThumbYaw[J]*Close)*FQuat(Axis(Z^X),ThumbPitch[J]*Close)
