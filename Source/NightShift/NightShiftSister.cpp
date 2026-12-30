@@ -2,6 +2,7 @@
 #include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -75,4 +76,88 @@ void ANightShiftHuman::OfferMilk(FVector Base,float Reach,float Grip) {
     ShelfArm->MarkRefreshTransformDirty();
     ShelfArm->RefreshBoneTransforms(nullptr);
     ShelfArm->MarkRenderDynamicDataDirty();
+}
+
+// The prisoner's eyes stay just behind the front row. Solve the wrists
+// against the metal lip so her breathing never makes the fingers skate.
+void ANightShiftHuman::PoseCaptive(FVector Face,FVector Shelf,FVector EyePos,float Time,float Speech) {
+    Local=Rest;
+    Rebuild();
+    const float Lift=FMath::SmoothStep(.32f,1.55f,Time);
+    const double Inhale=FMath::Sin(4.4*Time)*.44+FMath::Sin(7*Time)*.14;
+    const float Flinch=FMath::SmoothStep(2.84f,3.16f,Time)*(1-FMath::SmoothStep(3.21f,4.04f,Time));
+    const FVector Origin=Face+FVector(.62*FMath::Sin(1.7*Time)-1.9*Flinch,-28.*(1-Lift)+Inhale-2.2*Flinch,
+                                     -12.*(1-Lift)+.6*Inhale-.94*Flinch);
+    const FQuat Standing=FRotator(0,90-ForwardYaw,0).Quaternion();
+    const FQuat Facing=Standing*FQuat(Right,.85);
+    const FVector Anchor=Component.IsValidIndex(Eye[0]) && Component.IsValidIndex(Eye[1])?
+        (Component[Eye[0]].GetLocation()+Component[Eye[1]].GetLocation())*.5:Component[Head].GetLocation();
+    SetActorLocationAndRotation(Origin-Facing.RotateVector(Anchor)*Scale,Facing);
+    const FVector Dir=Facing.UnrotateVector((EyePos-Origin+FVector(-24.*Flinch,0,6.*Flinch)).GetSafeNormal());
+    const FQuat Look=FRotationMatrix::MakeFromXZ(Dir,Facing.UnrotateVector(FVector::UpVector)).ToQuat()*
+        FRotationMatrix::MakeFromXZ(Forward,FVector::UpVector).ToQuat().Inverse();
+    FTransform H=Component[Head];
+    H.SetRotation((FQuat(Dir,.08*FMath::Sin(Time*2.7))*Look*H.GetRotation()).GetNormalized());
+    Local[Head]=H.GetRelativeTransform(Component[Parents[Head]]);
+    Rebuild();
+    for(int S=0;S<2;++S) {
+        const double Side=S==0?1.:-1.;
+        const float Reach=FMath::SmoothStep(.62f+.17f*S,1.52f+.17f*S,Time);
+        const FVector Wrist=Shelf+FVector(Side*17,1.-47.*(1.-Reach),5.5+3.1*FMath::Sin(PI*Reach));
+        Solve(Arm[S],Elbow[S],Hand[S],GetActorTransform().InverseTransformPosition(Wrist),Facing.UnrotateVector(FVector(Side*.9,-.6,.18)));
+        OrientHand(S,Facing.UnrotateVector(FVector(0,1,-.07)),Facing.UnrotateVector(-FVector::UpVector),1.);
+        for(int D=0;D<5;++D) for(int J=0;J<3;++J) {
+            const int Bone=Digits[S][D][J];
+            if(!Rest.IsValidIndex(Bone) || DigitFlexAxis[S][D][J].IsNearlyZero()) continue;
+            const double Curl=D==0?.21:J==0?.26:J==1?.91:.43;
+            const double Close=.2+.8*FMath::SmoothStep(.78f,1.f,Reach)+.055*FMath::Sin(Time*4+D*.48);
+            Local[Bone].SetRotation(Rest[Bone].GetRotation()*FQuat(DigitFlexAxis[S][D][J],Curl*Close));
+        }
+    }
+    Rebuild();
+    SetExpression(Speech,0,0);
+    SetAnxiety(0,.82f+Flinch*.5f);
+    SetDread(0,0,-.45f,0);
+    PoseFace(Time,3,false,false);
+    Body->BoneSpaceTransforms=Local;
+    Body->MarkRefreshTransformDirty();
+    Body->RefreshBoneTransforms(nullptr);
+    Body->MarkRenderDynamicDataDirty();
+}
+
+// Both the opaque nape and the masked strands are weighted to the shoulders.
+// Render the two F018 head sections in skull space during the half turn,
+// preserving the facial bones without rotating the coat or the arms.
+void ANightShiftHuman::FollowReversedHead() {
+    if(Reversal<=0) {
+        if(TurnHair) {
+            TurnHair->DestroyComponent();
+            TurnHair=nullptr;
+            Body->ShowAllMaterialSections(0);
+        }
+        return;
+    }
+    if(!TurnHair) {
+        TurnHair=NewObject<UPoseableMeshComponent>(this);
+        TurnHair->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        TurnHair->SetSkinnedAssetAndUpdate(Model.Get(),true);
+        TurnHair->SetForcedLOD(1);
+        TurnHair->RegisterComponent();
+        const auto& Sections=Model->GetResourceForRendering()->LODRenderData[0].RenderSections;
+        for(int I=0;I<Sections.Num();++I) {
+            const int Slot=Sections[I].MaterialIndex;
+            const bool HeadSection=Slot==1 || Slot==2;
+            TurnHair->ShowMaterialSection(Slot,I,HeadSection,0);
+            if(HeadSection) Body->ShowMaterialSection(Slot,I,false,0);
+        }
+    }
+    const FTransform Delta=RestComponent[Head].Inverse()*Component[Head];
+    TurnHair->SetWorldTransform(Delta*GetActorTransform());
+    auto& Bones=TurnHair->BoneSpaceTransforms;
+    const auto& Ref=Model->GetRefSkeleton();
+    for(int I=Head+1;I<Bones.Num();++I)
+        if(Ref.BoneIsChildOf(I,Head)) Bones[I]=Local[I];
+    TurnHair->MarkRefreshTransformDirty();
+    TurnHair->RefreshBoneTransforms(nullptr);
+    TurnHair->MarkRenderDynamicDataDirty();
 }

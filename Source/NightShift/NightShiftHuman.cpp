@@ -544,7 +544,19 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
             const FQuat Base=FQuat::Slerp(Reference,(NeckDelta*Reference).GetNormalized(),.25);
             T.SetRotation((FQuat(Right,SmoothedTilt)*Q*Base).GetNormalized());
         } else T.SetRotation((FQuat(Right,SmoothedTilt)*Q*T.GetRotation()).GetNormalized());
-        if(Fixation>0 && LookAt) {
+        if(Reversal>0) {
+            // Prescribe the turn axis. Interpolating directly to a half-turn can
+            // flip directions as breathing moves the target past 180 degrees.
+            const FQuat Twist(FVector::UpVector,PI*Reversal);
+            const FQuat Baseline=FQuat::Slerp(T.GetRotation(),RestComponent[Head].GetRotation(),Reversal);
+            T.SetRotation((Twist*FQuat(Forward,HeadRoll)*Baseline).GetNormalized());
+            if(Component.IsValidIndex(Neck)) {
+                FTransform N=Component[Neck];
+                N.SetRotation(FQuat(FVector::UpVector,1.05*Reversal)*N.GetRotation());
+                Local[Neck]=N.GetRelativeTransform(Component[Parents[Neck]]);
+                Rebuild();
+            }
+        } else if(Fixation>0 && LookAt) {
             const FVector Direction=(GetActorTransform().InverseTransformPosition(LookTarget)-T.GetLocation()).GetSafeNormal();
             const FQuat Face=FRotationMatrix::MakeFromXZ(Direction,FVector::UpVector).ToQuat()*
                 FRotationMatrix::MakeFromXZ(Forward,FVector::UpVector).ToQuat().Inverse();
@@ -555,6 +567,7 @@ void ANightShiftHuman::PoseHands(FVector Ground,float Yaw,float Cycle,bool Walki
     }
     Rebuild();
     PoseFace(IdleTime,Profile,CheckingPhone,WaitingAtTill);
+    if(Reversal>0 || TurnHair) FollowReversedHead();
     if(bRawSourceReady) { UpdateRawSource(); return; }
     Body->BoneSpaceTransforms=Local;
     Body->MarkRefreshTransformDirty();
@@ -639,7 +652,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
     const FQuat HeadDelta=(Component[Head].GetRotation()*RestComponent[Head].GetRotation().Inverse()).GetNormalized();
     const FVector Up=HeadDelta.RotateVector(FVector::UpVector);
     const double Fear=Anxious?(WaitingAtTill?.92+.22*Stress:.7)+.21*Pleading:0.;
-    if(Profile==0 && Fixation>0) {
+    if((Profile==0 || Profile==3) && Fixation>0 && Gape>0) {
         OffsetBone(Jaw,-Up*(3.28*Gape/Scale));
         OffsetBone(LowerLip,-Up*(1.15*Gape/Scale));
         OffsetBone(UpperLip,Up*(.32*Gape/Scale));
@@ -665,7 +678,7 @@ void ANightShiftHuman::PoseFace(float Time,int32 Profile,bool CheckingPhone,bool
         const double Mouth=Profile==2?(WaitingAtTill?.085:.012):Profile==3?(WaitingAtTill?.07:.025):-.035;
         if(!bRawSourceReady) {
             const double Smile=Profile==3?.12*Squint*(1-Fixation)+.09*Speaking+1.06*Grin:-.16*Fear+.02*Squint;
-            const FVector Sideways=HeadDelta.RotateVector(Right)*(S==0?-.63:.63)*(Grin+(Profile==0?Gape:0));
+            const FVector Sideways=HeadDelta.RotateVector(Right)*(S==0?-.63:.63)*(Grin+Gape);
             OffsetBone(MouthCorner[S],(Up*(Mouth+Smile+.02*FMath::Sin(Time*.9+S))+Sideways)/Scale);
             OffsetBone(Cheek[S],Up*((.45*Smile+.05*Speaking)/Scale));
         }

@@ -105,8 +105,13 @@ void ShelfHardware(UWorld* World) {
             const int Case=FMath::RoundToInt((X+560.)/180.);
             const int Level=FMath::RoundToInt((Z-29.)/44.);
             const int Slots=StoreLayout::ColdSlots(Case,Level);
-            for(int K=0;K<=Slots;++K)
-                Part(Chrome,{X-70.+K*140./Slots,-448,Z+2.06},{.44,53,.54});
+            for(int K=0;K<=Slots;++K) {
+                const double Rail=X-70.+K*140./Slots;
+                const bool Short=StoreLayout::ColdTypes[Case][Level]==16 && Level==1 &&
+                    FMath::Abs(Rail-X-70./Slots)<34.5;
+                const double Length=Short?9.5:53.;
+                Part(Chrome,{Rail,-421.5-Length*.5,Z+2.06},{.44,Length,.54});
+            }
         }
     }
     for(double X:{-585.,-190.,205.,600.}) for(double Y:{-225.,225.}) {

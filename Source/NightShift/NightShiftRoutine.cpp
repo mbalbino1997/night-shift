@@ -53,35 +53,71 @@ bool SegmentClear(FVector A,FVector B) {
     }
     return true;
 }
+bool FindRoute(FVector Start,FVector Target,TArray<FVector>& Route) {
+    // Visibility graph, shortest path between clearance-expanded corners.
+    TArray<FVector> Nodes={Start,Target};
+    for(const auto& O:Obstacles) {
+        Nodes.Add(FVector(O.X0-4,O.Y0-4,0)); Nodes.Add(FVector(O.X0-4,O.Y1+4,0));
+        Nodes.Add(FVector(O.X1+4,O.Y0-4,0)); Nodes.Add(FVector(O.X1+4,O.Y1+4,0));
+    }
+    TArray<double> Cost; Cost.Init(1.e20,Nodes.Num());
+    TArray<int32> Prev; Prev.Init(INDEX_NONE,Nodes.Num());
+    TArray<bool> Done; Done.Init(false,Nodes.Num()); Cost[0]=0;
+    for(int32 Iter=0;Iter<Nodes.Num();++Iter) {
+        int32 U=INDEX_NONE;
+        for(int32 I=0;I<Nodes.Num();++I) if(!Done[I] && (U==INDEX_NONE || Cost[I]<Cost[U])) U=I;
+        if(U==INDEX_NONE || Cost[U]>=1.e19 || U==1) break;
+        Done[U]=true;
+        for(int32 V=0;V<Nodes.Num();++V) {
+            if(V==U || Done[V] || !SegmentClear(Nodes[U],Nodes[V])) continue;
+            const double C=Cost[U]+FVector::Dist2D(Nodes[U],Nodes[V]);
+            if(C<Cost[V]){Cost[V]=C;Prev[V]=U;}
+        }
+    }
+    if(Prev[1]==INDEX_NONE) {
+        UE_LOG(LogTemp,Warning,TEXT("NightShift: no safe route from %s to %s"),*Start.ToString(),*Target.ToString());
+        return false;
+    }
+    for(int32 N=1;N!=0 && N!=INDEX_NONE;N=Prev[N]) Route.Insert(Nodes[N],0);
+    return true;
+}
+}
+
+bool NightSister::PlanPath(FVector Start,FVector End,TArray<FVector>& Path) {
+    Start.Z=End.Z=0;
+    Path.Reset();
+    Path.Add(Start);
+    // A player's capsule can brush the wider clearance margins at the ends of racks.
+    FVector Safe=Start;
+    for(const auto& O:Obstacles) {
+        if(Safe.X<O.X0 || Safe.X>O.X1 || Safe.Y<O.Y0 || Safe.Y>O.Y1) continue;
+        const double Near=FMath::Min(FMath::Min(Safe.X-O.X0,O.X1-Safe.X),FMath::Min(Safe.Y-O.Y0,O.Y1-Safe.Y));
+        if(Near==Safe.X-O.X0) Safe.X=O.X0-4;
+        else if(Near==O.X1-Safe.X) Safe.X=O.X1+4;
+        else if(Near==Safe.Y-O.Y0) Safe.Y=O.Y0-4;
+        else Safe.Y=O.Y1+4;
+    }
+    if(!Start.Equals(Safe)) Path.Add(Safe);
+    TArray<FVector> Tail;
+    if(!FindRoute(Safe,End,Tail)) return false;
+    Path.Append(Tail);
+    return true;
+}
+
+FVector NightSister::Along(const TArray<FVector>& Path,double Distance) {
+    if(Path.IsEmpty()) return FVector::ZeroVector;
+    for(int32 I=1;I<Path.Num();++I) {
+        const double Length=FVector::Dist2D(Path[I],Path[I-1]);
+        if(Length>.001 && Distance<=Length)
+            return FMath::Lerp(Path[I-1],Path[I],FMath::Max(0.,Distance)/Length);
+        Distance-=Length;
+    }
+    return Path.Last();
 }
 bool ANightShiftMode::WalkAislesTo(FVector Target,float DT,float Speed) {
     if(!bRouteActive || !RouteGoal.Equals(Target,1.0)) {
         Route.Reset(); RouteGoal=Target; bRouteActive=true;
-        // Visibility graph, shortest path between clearance-expanded corners.
-        TArray<FVector> Nodes={CustomerPos,Target};
-        for(const auto& O:Obstacles) {
-            Nodes.Add(FVector(O.X0-4,O.Y0-4,0)); Nodes.Add(FVector(O.X0-4,O.Y1+4,0));
-            Nodes.Add(FVector(O.X1+4,O.Y0-4,0)); Nodes.Add(FVector(O.X1+4,O.Y1+4,0));
-        }
-        TArray<double> Cost; Cost.Init(1.e20,Nodes.Num());
-        TArray<int32> Prev; Prev.Init(INDEX_NONE,Nodes.Num());
-        TArray<bool> Done; Done.Init(false,Nodes.Num()); Cost[0]=0;
-        for(int32 Iter=0;Iter<Nodes.Num();++Iter) {
-            int32 U=INDEX_NONE;
-            for(int32 I=0;I<Nodes.Num();++I) if(!Done[I] && (U==INDEX_NONE || Cost[I]<Cost[U])) U=I;
-            if(U==INDEX_NONE || Cost[U]>=1.e19 || U==1) break;
-            Done[U]=true;
-            for(int32 V=0;V<Nodes.Num();++V) {
-                if(V==U || Done[V] || !SegmentClear(Nodes[U],Nodes[V])) continue;
-                const double C=Cost[U]+FVector::Dist2D(Nodes[U],Nodes[V]);
-                if(C<Cost[V]){Cost[V]=C;Prev[V]=U;}
-            }
-        }
-        if(Prev[1]==INDEX_NONE) {
-            UE_LOG(LogTemp,Warning,TEXT("NightShift: no safe route from %s to %s"),*CustomerPos.ToString(),*Target.ToString());
-            MoveSpeed=0; return false;
-        }
-        for(int32 N=1;N!=0 && N!=INDEX_NONE;N=Prev[N]) Route.Insert(Nodes[N],0);
+        if(!FindRoute(CustomerPos,Target,Route)) { ClearRoute(); MoveSpeed=0; return false; }
     }
     if(Route.IsEmpty()) return CustomerPos.Equals(Target,2.0);
     const FVector Next=Route[0];

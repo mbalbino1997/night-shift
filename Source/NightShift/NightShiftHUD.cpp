@@ -216,6 +216,17 @@ void ANightShiftHUD::DrawHUD() {
             Print(Local(TEXT("YOU DIED"),TEXT("SEI MORTO"),TEXT("HAS MUERTO"),TEXT("VOUS ÊTES MORT")),640,333,48,Red,710,true);
         return;
     }
+    if(NightSister::Guided(Scene)) {
+        if(Scene==EIncident::TurnBack)
+            DrawRect(FLinearColor(0,0,0,NightSister::Fade(Shift->IncidentSeconds())),0,0,Width,Height);
+        const FString Words=Shift->Subtitle();
+        if(!Words.IsEmpty()) {
+            const float Y=Scene==EIncident::Captive?30.f:585.f;
+            Box(202,Y,876,58,Glass);
+            Print(Words,640,Y+13,30,FLinearColor::White,846,true);
+        }
+        return;
+    }
     if(NightEncounter::HasSnow(Scene) || Scene==EIncident::Grin || Scene==EIncident::QuietSmile || Scene==EIncident::LastTick) return;
     DrawRect(FLinearColor(1,1,1,.65f),Width/2-2,Height/2-2,4,4);
     Box(27,26,252,45,Glass);

@@ -22,7 +22,7 @@ struct FShiftSetup {
 
 enum class EIncident : uint8 {
     None, Aisle, Interference, Lunge, Grin, Exit, Window, Ring, Call, Deadline,
-    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick, Feed, Soul, Sister, Footsteps
+    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick, Feed, Soul, Sister, Guide, Captive, TurnBack, Ambush
 };
 
 namespace NightEncounter {
@@ -71,7 +71,31 @@ namespace NightSister {
     inline FVector Offer(float T) {
         return FVector(0,11*FMath::SmoothStep(1.06f,1.48f,T),3*FMath::SmoothStep(.98f,1.33f,T));
     }
-    constexpr float Steps=2.65f;
+    constexpr float Knock=.7f, Help=2.04f, Free=5.f, Warning=2.24f, LastWords=4.4f;
+    constexpr float TurnStart=3.12f, TurnEnd=5.56f, Darkness=6.16f, Reveal=Darkness+.5f;
+    inline const FVector Door(-681,-330,0);
+    inline bool Guided(EIncident Scene) {
+        return Scene==EIncident::Guide || Scene==EIncident::Captive || Scene==EIncident::TurnBack || Scene==EIncident::Ambush;
+    }
+    inline bool TakeControl(float Time,double Distance,FVector Player) {
+        const bool AtExit=Player.X<-715 && FMath::Abs(Player.Y-Door.Y)<123;
+        return Time>=Help+Free || (Time>=Help && Distance<136.) || AtExit;
+    }
+    inline float Twist(float T) {
+        return FMath::SmoothStep(TurnStart,TurnEnd,T);
+    }
+    inline float Fade(float T) {
+        return FMath::SmoothStep(Darkness-.06f,Darkness,T)*(1-FMath::SmoothStep(Reveal,Reveal+.03f,T));
+    }
+    struct FScene {
+        FVector Milk=FVector::ZeroVector,Stand=FVector::ZeroVector;
+        TArray<FVector> Path;
+        double Distance=0,Travel=0;
+        float Step=0,ControlAt=0;
+        bool AtDoor=false;
+    };
+    bool PlanPath(FVector Start,FVector End,TArray<FVector>& Path);
+    FVector Along(const TArray<FVector>& Path,double Distance);
 }
 
 namespace NightClock {

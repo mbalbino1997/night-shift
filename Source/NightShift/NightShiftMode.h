@@ -52,6 +52,15 @@ public:
     float IncidentSeconds() const { return Elapsed; }
     FString IncidentHint() const;
 private:
+    NightSister::FScene SisterScene;
+    UPROPERTY() TObjectPtr<ANightShiftHuman> Captive;
+    UPROPERTY() TArray<TObjectPtr<ANightShiftProduct>> Spilled;
+    void BeginSister();
+    void TickSister(float DT,APawn* Player);
+    void ResetSister();
+    void RevealCaptive(float Time,FVector Eye);
+    void SisterStep(float Strength);
+    UPROPERTY() TObjectPtr<UAudioComponent> GuideStep;
     FShiftSetup ShiftSetup;
     UPROPERTY() TObjectPtr<ANightShiftHuman> PreviewCustomer;
     float PreviewTime=0;

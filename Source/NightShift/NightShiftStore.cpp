@@ -264,12 +264,23 @@ void ANightShiftMode::BuildStore() {
         for(int Side : {-1,1}) B(FVector(X+Side*83,-445,111),FVector(.09,.86,2.02),Steel);
         for(int L=0;L<4;++L) {
             const int Z=29+L*44;
-            B(FVector(X,-445,Z),FVector(1.55,.76,.035),White);
             const int Type=StoreLayout::ColdTypes[I][L];
             DecorFinish(B(FVector(X,-405,Z),FVector(1.54,.02,.068),Steel,false),TEXT("brushed"));
             Label(FVector(X,-403,Z),1,Type);
             const int Count=StoreLayout::ColdSlots(I,L);
             const double Gap=140.0/Count;
+            if(Type==16 && L==1) {
+                // A short central tray leaves an open return behind the two milk rows.
+                const double Mid=X+Gap*.5;
+                const FLinearColor Return(.0003f,.0006f,.0008f);
+                B(FVector(Mid,-475,Z+22),FVector(.69,.01,.405),Return,false);
+                B(FVector(Mid,-453,Z-5),FVector(.69,.44,.01),Return,false);
+                B(FVector(X,-419,Z),FVector(1.55,.24,.035),White);
+                for(int Side : {-1,1}) {
+                    const double Width=77.5-34.5-Side*Gap*.5;
+                    B(FVector(Mid+Side*(34.5+Width*.5),-457,Z),FVector(Width*.01,.52,.035),White);
+                }
+            } else B(FVector(X,-445,Z),FVector(1.55,.76,.035),White);
             for(int J=0;J<Count;++J) {
                 const bool Selected=J==Count/2;
                 // Keep the pickup lanes open for the real hand and the sleeve in the dairy case.
@@ -277,6 +288,8 @@ void ANightShiftMode::BuildStore() {
                 const double StockX=X-70+Gap*(J+.5);
                 const FVector Base(StockX,Selected?-414.:Packing.FRandRange(-427.f,-418.f),Z+1.75);
                 AddStock(Type,Base,Selected?90.f:Packing.FRandRange(85.f,95.f),FVector(Base.X,-360,0),Selected);
+                if(Milk && Selected)
+                    AddStock(Type,{StockX,-425.,Z+1.75},90.f,{},false);
                 if((!Milk || FMath::Abs(J-Count/2)>1) && Packing.FRand()>.17f)
                     AddStock(Type,{StockX,-443.,Z+1.75},Packing.FRandRange(83.f,97.f),{},false);
             }

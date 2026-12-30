@@ -203,7 +203,7 @@ void ANightShiftMode::UpdateHeldProducts() {
         const bool Held=Phase==EShiftPhase::Shopping ||
             (Phase==EShiftPhase::Unloading && (Index>PlaceIndex || (Index==PlaceIndex && bGripActive))) ||
             (Phase==EShiftPhase::Collecting && (Index<PlaceIndex || (Index==PlaceIndex && bGripActive))) ||
-            ((Phase==EShiftPhase::Departing || Incident==EIncident::Sister || Incident==EIncident::Footsteps) && bTakingGoods);
+            ((Phase==EShiftPhase::Departing || Incident==EIncident::Sister || NightSister::Guided(Incident)) && bTakingGoods);
         if(Held) Hold(Products[Index].Get(),Index);
     }
     if(Phase==EShiftPhase::Shopping && bGripActive && ShoppingList.IsValidIndex(ShoppingIndex))
@@ -223,7 +223,7 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
         return Products.IsValidIndex(I) && (Phase==EShiftPhase::Shopping ||
             (Phase==EShiftPhase::Unloading && I>=PlaceIndex) ||
             (Phase==EShiftPhase::Collecting && I<PlaceIndex) ||
-            ((Phase==EShiftPhase::Departing || Incident==EIncident::Sister || Incident==EIncident::Footsteps) && bTakingGoods));
+            ((Phase==EShiftPhase::Departing || Incident==EIncident::Sister || NightSister::Guided(Incident)) && bTakingGoods));
     };
     FVector Targets[2]={CarryPosition(1),CarryPosition(0)};
     bool Used[2]={Holding(1),Holding(0)};
@@ -243,8 +243,15 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
     }
     if(Human) {
         Human->SetGrasp(Extension,Crouch,bReaching?ActiveHand:INDEX_NONE,Grasp);
-        Human->SetExpression(Speech,IsCheckout()?PhaseTime:0,IsCheckout()?Complaints/3.f:0.f);
+        Human->SetExpression(ShiftDialogue::FromCase(Line)?0.f:Speech,IsCheckout()?PhaseTime:0,IsCheckout()?Complaints/3.f:0.f);
         FVector Stance=CustomerPos+Rotated(VisualYaw,FVector(ReachCorrection*Extension,0,0));
+        if(Incident==EIncident::Ambush) {
+            // The displacement occurs in darkness. Keep the screaming face
+            // framed from the actual eye bones as the player recoils.
+            VisualYaw=0;
+            Stance=SisterScene.Stand+FVector(-43,0,9);
+            Used[0]=Used[1]=false;
+        }
         if(Incident==EIncident::Lunge) {
             const float FlightProgress=NightEncounter::Flight(Elapsed);
             const float Load=FMath::SmoothStep(0.f,.17f,Elapsed)*(1-FMath::SmoothStep(.17f,NightEncounter::Takeoff,Elapsed));
@@ -283,6 +290,12 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
         }
         const bool Sprint=Incident==EIncident::Rush || (Fleeing && Speed>115.f);
         Human->PoseHands(Stance,VisualYaw,WalkCycle,GaitBlend>.02f,Used[0],Targets[0],Used[1],Targets[1],bReaching,HumanIdleTime,Profile,GaitBlend,bLookAtTarget,GazeTarget,Sprint,DT,(Profile==2 && Phase==EShiftPhase::Routine && RoutineStep==5),IsCheckout());
+    }
+    if(Human && Incident==EIncident::Ambush) {
+        const double Impact=FMath::SmoothStep(0.f,.26f,Elapsed);
+        const double Recoil=FMath::SmoothStep(.18f,.59f,Elapsed);
+        const FVector Center=SisterScene.Stand+FVector(-51.+21.*Impact+7.*Recoil,0,155.-5.*Recoil);
+        Human->AddActorWorldOffset(Center-Human->HeadWorld());
     }
     if(Human) { UpdateHeldProducts(); UpdatePhone(); FitWatch(Human,PersonalWatch,PersonalWatchFace); return; }
     const float Swing=bWalking?FMath::Sin(WalkCycle)*18.f:0.f;

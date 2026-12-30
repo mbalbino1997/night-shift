@@ -139,11 +139,37 @@ bool FSisterTest::RunTest(const FString& Parameters) {
     TestTrue(TEXT("Both hands meet at pickup"),Reach(1.48f)==1 && Grip(1.48f)==1 && Offer(1.48f).Equals(Offer(1.72f)));
     TestTrue(TEXT("Release before arm withdraws"),Grip(1.82f)==0 && Reach(1.82f)>.8f);
     TArray<uint8> Samples;
-    TestTrue(TEXT("Her warning has English audio"),FFileHelper::LoadFileToArray(Samples,*ShiftDialogue::Path(ShiftDialogue::Sister))
+    for(const auto& Clip:ShiftDialogue::Fridge) TestTrue(Clip.File,FFileHelper::LoadFileToArray(Samples,*ShiftDialogue::Path(Clip))
         && Samples.Num()>ShiftDialogue::SampleRate && Samples.Num()%2==0);
     FShiftRules Shift;
     TestTrue(TEXT("Refusal advances"),Shift.Resolve(true,EShiftAnomaly::Sister) && Shift.Hour==1);
     TestTrue(TEXT("Fatal sale resets"),!Shift.Resolve(false,EShiftAnomaly::Sister) && Shift.Hour==0);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FColdCaseTest,"NightShift.Incidents.ColdCase",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FColdCaseTest::RunTest(const FString& Parameters) {
+    using namespace NightSister;
+    TestFalse(TEXT("The player can keep walking for five seconds"),TakeControl(Help+4.99f,700.,{525,-100,0}));
+    TestTrue(TEXT("No interaction required"),TakeControl(Help+Free,700.,{525,-100,0}));
+    TestTrue(TEXT("Volunteer near the case"),TakeControl(Help+.1f,90.,{-191,-334,0}));
+    TestTrue(TEXT("Intercept flight before the doorway"),TakeControl(.5f,550.,{-720,-330,0}));
+    const FVector End(-191.25,-320,0);
+    for(const FVector Start:{FVector(525,-100,160),FVector(-740,-320,160),FVector(-135,210,160),
+        FVector(-300,408,160),FVector(194,310,160),FVector(-460,120,160),End}) {
+        TArray<FVector> Path;
+        TestTrue(TEXT("Reach the fridge"),PlanPath(Start,End,Path));
+        TestTrue(TEXT("No camera cut"),FVector::Dist2D(Along(Path,0),Start)<.01);
+        TestTrue(TEXT("Stop at the same mark"),Along(Path,5000.).Equals(End));
+        for(int D=0;D<2200;D+=5) {
+            const FVector V=Along(Path,D);
+            const bool Till=V.X>320 && V.X<430 && V.Y<32 && V.Y>-230;
+            const bool Gondola=V.X>-430 && V.X<140 && (FMath::Abs(V.Y-StoreLayout::FrontRack)<40 || FMath::Abs(V.Y-StoreLayout::RearRack)<40);
+            if(Till || Gondola) { AddError(TEXT("Camera path crosses a fixture")); break; }
+        }
+    }
+    TestTrue(TEXT("Full turn precedes the cut"),Twist(TurnStart)==0 && Twist(Darkness)==1);
+    TestTrue(TEXT("Half second of darkness"),Fade(Darkness)==1 && Fade(Darkness+.49f)==1 && Fade(Reveal+.04f)==0);
     return true;
 }
 

@@ -20,6 +20,8 @@ public:
         Fixation=Stare; Gape=Scream; Grin=Smile; HeadRoll=Twist;
     }
     void SetVault(float Load,float Air) { VaultLoad=Load; VaultAir=Air; }
+    void PoseCaptive(FVector Face,FVector Shelf,FVector Eye,float Time,float Speech);
+    void ReverseHead(float Progress) { Reversal=Progress; }
     void OfferMilk(FVector Base,float Reach,float Grip);
     void SetBlackTears(float Amount);
     void SetPossession(float Amount);
@@ -53,7 +55,7 @@ public:
 private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> FaceMaterial;
     float Fixation=0,Gape=0,Grin=0,HeadRoll=0;
-    float TearAmount=0;
+    float TearAmount=0,Reversal=0;
     float VaultLoad=0,VaultAir=0;
     float Extension=0,Crouch=0,GripAmount=0;
     int32 GripSide=INDEX_NONE;
@@ -115,6 +117,8 @@ private:
     void OffsetBone(int32 Bone,FVector Delta);
     int32 Spine=INDEX_NONE, Pelvis=INDEX_NONE;
     int32 Finger[2]={INDEX_NONE,INDEX_NONE};
+    UPROPERTY() TObjectPtr<UPoseableMeshComponent> TurnHair;
+    void FollowReversedHead();
     UPROPERTY() TObjectPtr<UPoseableMeshComponent> ShelfArm;
     void AddWeddingBand(UPoseableMeshComponent* Wearer);
     UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;

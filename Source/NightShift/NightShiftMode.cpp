@@ -138,6 +138,7 @@ EShiftAnomaly ANightShiftMode::SelectAnomaly() {
     return Profile==3?EShiftAnomaly::Rewind:Profile==0?EShiftAnomaly::CCTV:EShiftAnomaly::Watcher;
 }
 void ANightShiftMode::ClearCustomer() {
+    ResetSister();
     EndStillCapture();
     StopVoice();
     Complaints=0;
@@ -284,11 +285,8 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Unloading: TickUnloading(DT); break;
     case EShiftPhase::Collecting: TickCollecting(DT); break;
     case EShiftPhase::Departing:
-        if(Anomaly==EShiftAnomaly::Sister && bTakingGoods && CustomerPos.X<=60) {
-            ClearRoute();
-            MoveSpeed=0;
-            Phase=EShiftPhase::Incident;
-            ChangeIncident(EIncident::Sister);
+        if(Anomaly==EShiftAnomaly::Sister && bTakingGoods) {
+            BeginSister();
             break;
         }
         if(!bLeavingStore) {
@@ -297,6 +295,10 @@ void ANightShiftMode::Tick(float DT) {
             break;
         }
         WalkTo(Entrance,DT,Profile==3?68.f:Profile==0?415.f:102.f);
+        if(Anomaly==EShiftAnomaly::Sister && !bRevealed && CustomerPos.X<-811) {
+            bRevealed=true;
+            Say(ECustomerLine::QuietThanks);
+        }
         if(FVector::DistSquared(CustomerPos,Entrance)<4.f) {
             if(Profile==0 && !bCorrect) {
                 if(Human) Human->SetActorHiddenInGame(true);
@@ -331,8 +333,10 @@ void ANightShiftMode::Scan(APawn* P) {
 void ANightShiftMode::Decide(APawn* P,bool bReject) {
     if(bMenu || bReading || Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
     if(!bReject && Scanned<Required) { Status=TEXT("Scan all products before accepting payment."); return; }
+    if(Anomaly==EShiftAnomaly::Sister)
+        SisterScene.Milk=Stock[ShoppingList[0]]->ShelfTransform.GetLocation();
     if(Anomaly==EShiftAnomaly::Sister && !bReject) {
-        StopVoice();
+        Say(ECustomerLine::MilkThanks);
         bCorrect=bFarewell=false;
         bTakingGoods=true;
         Phase=EShiftPhase::Collecting;

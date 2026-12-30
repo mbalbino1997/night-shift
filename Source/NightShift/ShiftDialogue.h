@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 
 enum class ECustomerLine : uint8 {
-    Meeting, Receipt, Briefcase, Clock, Cat, Tuesday, Followed, Hurry, Pay, Late, Thanks, Coffee, Milk, Snack, Entry, None, Sister
+    Meeting, Receipt, Briefcase, Clock, Cat, Tuesday, Followed, Hurry, Pay, Late, Thanks, Coffee, Milk, Snack, Entry, None, MilkThanks, HelpMe, NotMe, DontTurn, QuietThanks
 };
 
 namespace ShiftDialogue {
@@ -21,9 +21,18 @@ namespace ShiftDialogue {
         const TCHAR* File;
         FTextSet Caption;
     };
-    inline constexpr FRecording Sister={TEXT("Sister.pcm"),{
-        TEXT("You forgot to serve my sister."),TEXT("Hai dimenticato di servire mia sorella."),
-        TEXT("Olvidaste atender a mi hermana."),TEXT("Tu as oublié de servir ma sœur.")}};
+    inline constexpr FRecording Fridge[]={
+        {TEXT("MilkThanks.pcm"),{TEXT("Thank you, dear."),TEXT("Grazie, caro."),TEXT("Gracias, cariño."),TEXT("Merci, mon cher.")}},
+        {TEXT("HelpMe.pcm"),{TEXT("Please... help me."),TEXT("Ti prego... aiutami."),TEXT("Por favor... ayúdame."),TEXT("Pitié... aide-moi.")}},
+        {TEXT("NotMe.pcm"),{TEXT("That's not me."),TEXT("Quella non sono io."),TEXT("Esa no soy yo."),TEXT("Ce n’est pas moi.")}},
+        {TEXT("DontTurn.pcm"),{TEXT("Don't turn around."),TEXT("Non voltarti."),TEXT("No te des la vuelta."),TEXT("Ne te retourne pas.")}},
+        {TEXT("QuietThanks.pcm"),{TEXT("Thank you."),TEXT("Grazie."),TEXT("Gracias."),TEXT("Merci.")}}
+    };
+    inline bool FromCase(ECustomerLine Cue) { return Cue>=ECustomerLine::HelpMe; }
+    inline const FRecording& FridgeLine(ECustomerLine Cue) {
+        return Fridge[static_cast<int>(Cue)-static_cast<int>(ECustomerLine::MilkThanks)];
+    }
+    static_assert(UE_ARRAY_COUNT(Fridge)==int(ECustomerLine::QuietThanks)-int(ECustomerLine::MilkThanks)+1);
     constexpr int32 Variations=4;
     inline constexpr FRecording Lines[]={
         {TEXT("Meeting.pcm"),{TEXT("They moved the board meeting to seven. Again."),

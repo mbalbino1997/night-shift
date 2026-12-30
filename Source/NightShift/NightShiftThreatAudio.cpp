@@ -57,7 +57,9 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         case EIncident::TurnKey: Source=NightEncounter::Lock;Length=.42;break;
         case EIncident::Soul: Length=NightFeed::Cut-NightFeed::Shout;Spatial=false;break;
         case EIncident::Lunge: Length=NightEncounter::FatalCut;Spatial=false;break;
-        case EIncident::Footsteps: Length=NightSister::Steps;Source=FVector(-180,12,0);break;
+        case EIncident::Sister: Length=1.42;Source=SisterScene.Milk+FVector(0,0,22);break;
+        case EIncident::Captive: Length=1.65;Source=SisterScene.Milk+FVector(0,20,20);break;
+        case EIncident::Ambush: Length=1.02;Spatial=false;break;
         case EIncident::LastTick: Length=2.4;Spatial=false;break;
         case EIncident::Rush: Length=5.8;Spatial=false;break;
         case EIncident::Blackout: Length=1.22;Spatial=false;break;
@@ -93,16 +95,27 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
                 Y=FMath::Exp(-36*Hit)*(.52*White+.33*Sin(634*Hit)+.34*Sin(164*Hit));
                 break;
             }
-            case EIncident::Footsteps: {
-                // A heel strike followed by the sole, with a shorter interval at each step.
-                const double Beat=1.5*T+.85*T*T;
-                const double Age=(Beat-FMath::FloorToDouble(Beat))/(1.5+1.7*T);
-                const double Heel=FMath::Exp(-28*Age);
-                const double Sole=Age>.067?FMath::Exp(-39*(Age-.067)):0.;
-                Y=(.32+.65*T/NightSister::Steps)*(Heel*(.42*Mid+.48*Sin(108*Age-160*Age*Age))
-                    +Sole*(.77*Low+.27*Mid+.29*Sin(73*Age))+.12*White*FMath::Exp(-79*Age));
+            case EIncident::Sister: {
+                // Three impacts excite the same hollow steel panel.
+                for(double Hit:{0.,.37,.86}) {
+                    const double Age=T-Hit;
+                    if(Age<0.) continue;
+                    const double Force=Hit==0?.79:Hit<.4?.62:.94;
+                    Y+=Force*(.41*Mid*FMath::Exp(-67*Age)+.32*Sin(186*Age)*FMath::Exp(-16*Age)
+                        +.19*Sin(414*Age)*FMath::Exp(-12*Age)+.16*Sin(913*Age)*FMath::Exp(-10*Age));
+                }
                 break;
             }
+            case EIncident::Captive: {
+                for(double Hit:{.07,.23,.45,.82,1.,1.22}) {
+                    const double Age=T-Hit;
+                    if(Age>=0.) Y+=FMath::Exp(-32*Age)*(.35*Mid+.18*Sin((Hit<.5?202:93)*Age)+.08*White);
+                }
+                break;
+            }
+            case EIncident::Ambush:
+                Y=FMath::Tanh(1.38*Scream.Sample(T,White,Mid)+.23*Low+.19*Sin(61*T-18*T*T))*FMath::Exp(-3*FMath::Max(0.,T-.68));
+                break;
             case EIncident::LastTick: {
                 // Reversed clock ticks accelerate as the room goes dark.
                 const double Beat=2*T+1.4*T*T;
@@ -153,4 +166,23 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         Attenuation->Attenuation.FalloffDistance=1900;
         IncidentAudio=UGameplayStatics::SpawnSoundAtLocation(this,Wave,Source,FRotator::ZeroRotator,.87f,1,0,Attenuation,nullptr,false);
     } else IncidentAudio=UGameplayStatics::SpawnSound2D(this,Wave,.82f,1,0,nullptr,false,false);
+}
+
+void ANightShiftMode::SisterStep(float Strength) {
+    if(IsValid(GuideStep.Get())) GuideStep->DestroyComponent();
+    constexpr int Rate=24000;
+    FRandomStream Noise(801+int32(SisterScene.Step));
+    TArray<int16> Foot;
+    for(int I=0;I<Rate/4;++I) {
+        const double T=double(I)/Rate;
+        const double Shoe=.41*FMath::Sin(2*PI*(95*T-52*T*T))+.21*Noise.FRandRange(-1,1);
+        const double Rubber=.14*Noise.FRandRange(-1,1)*FMath::Exp(-38*FMath::Abs(T-.075));
+        Foot.Add(int16(24000*(Shoe*FMath::Exp(-35*T)+Rubber)*FMath::Min(1.,T*400)));
+    }
+    auto* Wave=NewObject<USoundWaveProcedural>(this);
+    Wave->SetSampleRate(Rate);
+    Wave->NumChannels=1;
+    Wave->Duration=.25f;
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(Foot.GetData()),Foot.Num()*2);
+    GuideStep=UGameplayStatics::SpawnSound2D(this,Wave,.37f*Strength,1.f,0.f,nullptr,false,false);
 }

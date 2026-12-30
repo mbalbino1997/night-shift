@@ -9,6 +9,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Sound/SoundWaveProcedural.h"
+#include "Sound/SoundAttenuation.h"
 
 bool ANightShiftMode::CanRead() const {
     auto* Player=GetWorld()->GetFirstPlayerController();
@@ -92,7 +93,7 @@ void ANightShiftMode::PlaceNote() {
 }
 
 void ANightShiftMode::StopVoice() {
-    if(Voice) Voice->Stop();
+    if(IsValid(Voice.Get())) Voice->DestroyComponent();
     Voice=nullptr;
     Line=ECustomerLine::None;
     Samples.Reset();
@@ -104,8 +105,8 @@ void ANightShiftMode::StopVoice() {
 void ANightShiftMode::Say(ECustomerLine Cue) {
     StopVoice();
     Line=Cue;
-    if(Cue==ECustomerLine::Sister) {
-        PlayRecording(ShiftDialogue::Sister);
+    if(Cue>ECustomerLine::None) {
+        PlayRecording(ShiftDialogue::FridgeLine(Cue));
         return;
     }
     const int32 Slot=static_cast<int32>(Cue);
@@ -135,13 +136,20 @@ void ANightShiftMode::PlayRecording(const ShiftDialogue::FRecording& Recording) 
     Wave->Duration=INDEFINITELY_LOOPING_DURATION;
     Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
     Wave->QueueAudio(Samples.GetData(),Samples.Num());
-    Voice=UGameplayStatics::SpawnSound2D(this,Wave,.001f);
+    if(ShiftDialogue::FromCase(Line)) {
+        auto* Falloff=NewObject<USoundAttenuation>(Wave);
+        Falloff->Attenuation.bSpatialize=true;
+        Falloff->Attenuation.AttenuationShapeExtents=FVector(220,0,0);
+        Falloff->Attenuation.FalloffDistance=2300;
+        Voice=UGameplayStatics::SpawnSoundAtLocation(this,Wave,SisterScene.Milk+FVector(0,0,20),
+            FRotator::ZeroRotator,.001f,1,0,Falloff,nullptr,false);
+    } else Voice=UGameplayStatics::SpawnSound2D(this,Wave,.001f);
 }
 
 void ANightShiftMode::TickBreathing() {
     auto* Player=GetWorld()->GetFirstPlayerController();
     float Gain=0.f;
-    if(Human && Player && Player->GetPawn() && !bCCTV) {
+    if(Human && Player && Player->GetPawn() && !bCCTV && !NightSister::Guided(Incident)) {
         const auto Listener=Player->GetPawn()->GetPawnViewLocation();
         const double Distance=FVector::Dist(Listener,CustomerPos+FVector(0,0,Profile==3?144:159));
         const double Airflow=FMath::Cos(FShiftRules::BreathingPhase(HumanIdleTime,Profile));
@@ -192,6 +200,7 @@ void ANightShiftMode::TickDialogue(float DT) {
             const FVector Listener=Player->GetPawn()->GetActorLocation();
             const double Distance=FVector::Dist2D(Listener,CustomerPos);
             VoiceGain=StoreLayout::RadioGain(Listener,DoorOpen)*static_cast<float>(1.-.84*FMath::SmoothStep(225.,1480.,Distance));
+            if(ShiftDialogue::FromCase(Line)) VoiceGain=Line==ECustomerLine::QuietThanks?.22f:.84f;
             if(Voice) Voice->SetVolumeMultiplier(VoiceGain*.87f);
         }
         const int32 Start=FMath::Max(0,FMath::RoundToInt((LineTime-.045f)*ShiftDialogue::SampleRate));
@@ -235,6 +244,6 @@ FString ANightShiftMode::Subtitle() const {
             TEXT("Ronny  /  C’est Ronny. Écoute. Ferme l’entrée à clé. Tout de suite !")}.In(SubtitleLanguage);
     }
     if(Line==ECustomerLine::None || VoiceGain<=.05f) return {};
-    if(Line==ECustomerLine::Sister) return ShiftDialogue::Sister.Caption.In(SubtitleLanguage);
+    if(Line>ECustomerLine::None) return ShiftDialogue::FridgeLine(Line).Caption.In(SubtitleLanguage);
     return ShiftDialogue::Lines[RecordingIndex].Caption.In(SubtitleLanguage);
 }
