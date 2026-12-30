@@ -101,12 +101,19 @@ void ANightShiftMode::TickShopping(float DT) {
     const float Contact=1.48f;
     const float Lift=1.72f;
     const FVector Offset=GripOffset(P,ShoppingIndex,Face);
-    const FVector Goal=Base+Offset;
+    const bool Sister=Human && Anomaly==EShiftAnomaly::Sister && P->Type==16;
     const FVector Rest=CarryPosition(ShoppingIndex);
-    const FVector Approach=Goal+Rotated(Face,FVector(-16,Side*2,2));
+
     const float Previous=GestureTime;
     GestureTime+=DT*Tempo;
     if(Previous<Contact && GestureTime>=Contact) GestureTime=Contact;
+    const FVector Offered=Sister?Base+NightSister::Offer(GestureTime):Base;
+    if(Sister) {
+        if(!bGripActive) P->SetActorLocation(Offered);
+        if(Previous<2.14f) Human->OfferMilk(Offered,NightSister::Reach(GestureTime),NightSister::Grip(GestureTime));
+    }
+    const FVector Goal=Offered+Offset;
+    const FVector Approach=Base+Offset+Rotated(Face,FVector(-16,Side*2,2));
     const float Reach=FMath::SmoothStep(.25f,1.22f,GestureTime);
     const float Close=FMath::SmoothStep(1.05f,Contact,GestureTime);
     const float Raise=FMath::SmoothStep(Lift,Lift+.27f,GestureTime);
@@ -196,7 +203,7 @@ void ANightShiftMode::UpdateHeldProducts() {
         const bool Held=Phase==EShiftPhase::Shopping ||
             (Phase==EShiftPhase::Unloading && (Index>PlaceIndex || (Index==PlaceIndex && bGripActive))) ||
             (Phase==EShiftPhase::Collecting && (Index<PlaceIndex || (Index==PlaceIndex && bGripActive))) ||
-            (Phase==EShiftPhase::Departing && bTakingGoods);
+            ((Phase==EShiftPhase::Departing || Incident==EIncident::Sister || Incident==EIncident::Footsteps) && bTakingGoods);
         if(Held) Hold(Products[Index].Get(),Index);
     }
     if(Phase==EShiftPhase::Shopping && bGripActive && ShoppingList.IsValidIndex(ShoppingIndex))
@@ -216,7 +223,7 @@ void ANightShiftMode::PoseCustomer(float DT,bool bWalking) {
         return Products.IsValidIndex(I) && (Phase==EShiftPhase::Shopping ||
             (Phase==EShiftPhase::Unloading && I>=PlaceIndex) ||
             (Phase==EShiftPhase::Collecting && I<PlaceIndex) ||
-            (Phase==EShiftPhase::Departing && bTakingGoods));
+            ((Phase==EShiftPhase::Departing || Incident==EIncident::Sister || Incident==EIncident::Footsteps) && bTakingGoods));
     };
     FVector Targets[2]={CarryPosition(1),CarryPosition(0)};
     bool Used[2]={Holding(1),Holding(0)};

@@ -1,4 +1,4 @@
-param([string]$UE = $env:UE_ROOT, [switch]$BuildOnly, [switch]$Editor, [switch]$RegenerateArt, [switch]$SkipCustomerAssets)
+param([string]$UE = $env:UE_ROOT, [switch]$BuildOnly, [switch]$Editor, [switch]$RegenerateArt, [switch]$SkipCustomerAssets, [switch]$ShelfHand)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Project = Join-Path $Root 'NightShift.uproject'
@@ -51,6 +51,21 @@ if (!$BuildOnly) {
         $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
         if($Proc.ExitCode -ne 0 -or !(Test-Path $DecorStamp)){throw 'Decor asset import failed.'}
         $DecorHash | Set-Content $DecorVersion
+    }
+    $FinishStamp=Join-Path $Root 'Saved\finishes.sha'
+    $FinishReady=Join-Path $Root 'Saved\finishes.ready'
+    $FinishHash=(@('ImportFinishes.py','StoreFinish.usf') | ForEach-Object { (Get-FileHash (Join-Path $PSScriptRoot $_)).Hash }) -join ':'
+    $MissingFinish=@('tile','plaster','dado','ceiling','brushed','laminate','louver') | Where-Object {
+        !(Test-Path (Join-Path $Root ('Content\GeneratedDecor\M_'+$_+'.uasset')))
+    }
+    if ($RegenerateArt -or $MissingFinish -or !(Test-Path $FinishStamp) -or !(Test-Path $FinishReady) -or (Get-Content $FinishStamp -Raw).Trim() -ne $FinishHash) {
+        Remove-Item -LiteralPath $FinishReady -ErrorAction SilentlyContinue
+        $Cmd=Join-Path $UE 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+        $Py=Join-Path $PSScriptRoot 'ImportFinishes.py'
+        $Args='"'+$Project+'" -run=pythonscript -script="'+$Py+'" -unattended -nullrhi -nosound -nop4 -nosplash -stdout'
+        $Proc=Start-Process -FilePath $Cmd -ArgumentList $Args -Wait -PassThru -NoNewWindow
+        if($Proc.ExitCode -ne 0 -or !(Test-Path $FinishReady)){throw 'Store material setup failed. See Saved\Logs\NightShift.log.'}
+        $FinishHash | Set-Content $FinishStamp
     }
     if (!$SkipCustomerAssets) {
         $CustomerDir=Join-Path $Root 'Content\GeneratedCustomers'
@@ -149,5 +164,9 @@ if (!$BuildOnly) {
         }
     }
     if ($Editor) { & $Exe $Project '/Engine/Maps/Entry' -log }
-    else { & $Exe $Project '/Engine/Maps/Entry' -game -windowed -ResX=1280 -ResY=720 -log }
+    else {
+        $Options=@('-game','-windowed','-ResX=1280','-ResY=720','-log')
+        if($ShelfHand) { $Options+='-ShelfHand' }
+        & $Exe $Project '/Engine/Maps/Entry' @Options
+    }
 }

@@ -185,6 +185,28 @@ void ANightShiftMode::TickIncident(float DT) {
         if(Elapsed>=FatalCut) ChangeIncident(EIncident::Blackout);
         break;
     }
+    case EIncident::Sister: {
+        CustomerYaw=(Eye-CustomerPos).Rotation().Yaw;
+        if(Elapsed>=1.55f && Elapsed-DT<1.55f) {
+            Say(ECustomerLine::Sister);
+        }
+        Face(1,0,.33f*FMath::SmoothStep(1.4f,2.4f,Elapsed),-.12f);
+        if(Elapsed>1.92f && Line==ECustomerLine::None) {
+            ChangeIncident(EIncident::Footsteps);
+            PlayIncidentSound(Incident);
+        }
+        break;
+    }
+    case EIncident::Footsteps: {
+        const float Travel=FMath::Clamp(Elapsed/NightSister::Steps,0.f,1.f);
+        const FVector Behind=Position-Rotation.Vector().GetSafeNormal2D()*22;
+        const FVector Feet=FMath::Lerp(FVector(-180,12,0),FVector(Behind.X,Behind.Y,0),double(Travel*Travel));
+        if(IsValid(IncidentAudio.Get())) IncidentAudio->SetWorldLocation(Feet);
+        GazeTarget=Feet+FVector(0,0,151);
+        SetShopLights(1-FMath::SmoothStep(.79f,1.f,Travel));
+        if(Travel>=1.f) ChangeIncident(EIncident::Blackout);
+        break;
+    }
     case EIncident::QuietSmile: {
         const float Smile=NightClock::Smile(Elapsed);
         const float Stare=FMath::SmoothStep(0.f,.42f,Elapsed)*(1-FMath::SmoothStep(4.4f,5.f,Elapsed));

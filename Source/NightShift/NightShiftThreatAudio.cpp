@@ -57,6 +57,7 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
         case EIncident::TurnKey: Source=NightEncounter::Lock;Length=.42;break;
         case EIncident::Soul: Length=NightFeed::Cut-NightFeed::Shout;Spatial=false;break;
         case EIncident::Lunge: Length=NightEncounter::FatalCut;Spatial=false;break;
+        case EIncident::Footsteps: Length=NightSister::Steps;Source=FVector(-180,12,0);break;
         case EIncident::LastTick: Length=2.4;Spatial=false;break;
         case EIncident::Rush: Length=5.8;Spatial=false;break;
         case EIncident::Blackout: Length=1.22;Spatial=false;break;
@@ -90,6 +91,16 @@ void ANightShiftMode::PlayIncidentSound(EIncident Cue) {
             case EIncident::TurnKey: {
                 const double Hit=T<.13?T:T-.13;
                 Y=FMath::Exp(-36*Hit)*(.52*White+.33*Sin(634*Hit)+.34*Sin(164*Hit));
+                break;
+            }
+            case EIncident::Footsteps: {
+                // A heel strike followed by the sole, with a shorter interval at each step.
+                const double Beat=1.5*T+.85*T*T;
+                const double Age=(Beat-FMath::FloorToDouble(Beat))/(1.5+1.7*T);
+                const double Heel=FMath::Exp(-28*Age);
+                const double Sole=Age>.067?FMath::Exp(-39*(Age-.067)):0.;
+                Y=(.32+.65*T/NightSister::Steps)*(Heel*(.42*Mid+.48*Sin(108*Age-160*Age*Age))
+                    +Sole*(.77*Low+.27*Mid+.29*Sin(73*Age))+.12*White*FMath::Exp(-79*Age));
                 break;
             }
             case EIncident::LastTick: {

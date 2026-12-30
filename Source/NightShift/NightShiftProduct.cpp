@@ -73,9 +73,9 @@ void ANightShiftProduct::BuildMesh() {
     case EPackShape::Pillow:
         R(0,.25,.95,.45); R(.08,.72,1,.55); R(.40,1,.97,.65); R(.72,.93,.98,.65); R(.92,.66,1,.55); R(1,.22,.95,.45); break;
     case EPackShape::Can:
-        R(0,.84,.84,1); R(.025,.93,.93,1); R(.07,1,1,1); R(.91,1,1,1); R(.96,.87,.87,1); R(.99,.88,.88,1); R(1,.82,.82,1); break;
+        R(0,.84,.84,1); R(.025,.93,.93,1); R(.07,1,1,1); R(.91,1,1,1); R(.96,.87,.87,1); R(.974,.91,.91,1); R(.996,.91,.91,1); R(1,.85,.85,1); R(.982,.79,.79,1); break;
     case EPackShape::Bottle:
-        R(0,.82,.82,1); R(.04,.97,.97,1); R(.12,1,1,1); R(.18,.95,.95,1); R(.55,.95,.95,1); R(.70,1,1,1); R(.82,.72,.72,1); R(.89,.38,.38,1); R(.92,.36,.36,1); R(.93,.47,.47,1); R(1,.47,.47,1); break;
+        R(0,.82,.82,1); R(.04,.97,.97,1); R(.12,1,1,1); R(.18,.95,.95,1); R(.55,.95,.95,1); R(.70,1,1,1); R(.82,.72,.72,1); R(.89,.38,.38,1); R(.91,.42,.42,1); R(.92,.37,.37,1); R(.927,.47,.47,1); R(.936,.47,.47,1); R(.942,.43,.43,1); R(.951,.47,.47,1); R(.992,.47,.47,1); R(1,.42,.42,1); break;
     case EPackShape::Cup:
         R(0,.65,.65,1); R(.06,.68,.68,1); R(.88,.95,.95,1); R(.91,1,1,1); R(.98,1,1,1); R(1,.95,.95,1); break;
     case EPackShape::Carton:
@@ -85,7 +85,9 @@ void ANightShiftProduct::BuildMesh() {
     default:
         R(0,.91,.93,.16); R(.025,1,1,.13); R(.975,1,1,.13); R(1,.91,.93,.16); break;
     }
-    const int N=32;
+    const bool Foil=P.Shape==EPackShape::Bag || P.Shape==EPackShape::Pillow;
+    const int N=Foil || P.Shape==EPackShape::Bottle?48:32;
+    const double Seed=FMath::Fmod(ShelfTransform.GetLocation().X*.73+ShelfTransform.GetLocation().Y*.11,2*PI);
     TArray<FVector> V,Normals;
     TArray<FVector2D> UV,EmptyUV;
     TArray<int32> Tri;
@@ -104,7 +106,21 @@ void ANightShiftProduct::BuildMesh() {
             const double Cosine=FMath::Cos(A), Sine=FMath::Sin(A);
             const double X=Q.X*PowSigned(FMath::Abs(Cosine)<1.e-6?0.0:Cosine,Q.Exponent);
             const double Y=Q.Y*PowSigned(FMath::Abs(Sine)<1.e-6?0.0:Sine,Q.Exponent);
-            V.Add(FVector(X,Y,Q.Z));
+            const double Height=Q.Z/P.Height;
+            FVector Vertex(X,Y,Q.Z);
+            if(Foil) {
+                // Heat seals stay pinched. Wrinkles widen towards the crimp.
+                const double Ripple=FMath::Sin(9*A+Height*3+Seed)+.52*FMath::Sin(16*A-Height*6);
+                const double Fold=.035+.076*FMath::Square(2*Height-1.);
+                Vertex.X*=1.+Ripple*Fold;
+                Vertex.Y+=.21*FMath::Sin(Height*4.+Seed);
+                if(K==Rings.Num()-1 && (I%2)) Vertex.Z-=.11;
+            }
+            if(P.Shape==EPackShape::Bottle && K>=Rings.Num()-3 && I%2) {
+                Vertex.X*=.958;
+                Vertex.Y*=.958;
+            }
+            V.Add(Vertex);
             // Smooth curved sides; flatter face normals on cartons and boxes.
             const double C=FMath::Cos(A), S=FMath::Sin(A);
             FVector Normal(PowSigned(C,2.0-Q.Exponent)/FMath::Max(Q.X,.01),PowSigned(S,2.0-Q.Exponent)/FMath::Max(Q.Y,.01),0);
@@ -119,8 +135,25 @@ void ANightShiftProduct::BuildMesh() {
                     else Wrap=(U<.5?1.0:0.0)+Horizontal*.178;
                 } else Wrap=Sine<0?.75-Depth*.072:.25+Depth*.072;
             }
-            UV.Add(FVector2D(Wrap,1.0-Q.Z/P.Height)); Colors.Add(FLinearColor::White);
+            UV.Add(FVector2D(Wrap,1.-Height));
+            const float Contact=.57f+.43f*FMath::SmoothStep(0.f,.099f,float(Height));
+            const float Seam=Foil && (Height<.06 || Height>.94)?.81f:1.f;
+            const float Shade=Contact*Seam;
+            Colors.Add(FLinearColor(Shade,Shade,Shade));
             Tangents.Add(FProcMeshTangent(Normal.Y,-Normal.X,0));
+        }
+    }
+    // Tilt the normals with the bottle shoulder, carton folds and irregular film.
+    for(int K=0;K<Rings.Num();++K) for(int I=0;I<=N;++I) {
+        const int J=K*(N+1)+I;
+        const FVector Rise=V[FMath::Min(K+1,Rings.Num()-1)*(N+1)+I]-V[FMath::Max(0,K-1)*(N+1)+I];
+        FVector Around=FVector::UpVector^Normals[J];
+        if(Foil || P.Shape==EPackShape::Bottle)
+            Around=(V[K*(N+1)+(I+1)%N]-V[K*(N+1)+(I+N-1)%N]).GetSafeNormal();
+        const FVector Tilt=(Around^Rise).GetSafeNormal();
+        if(!Tilt.IsNearlyZero()) {
+            Normals[J]=Tilt;
+            Tangents[J]=FProcMeshTangent(-Around,false);
         }
     }
     for(int K=0;K<Rings.Num()-1;++K) for(int I=0;I<N;++I) {

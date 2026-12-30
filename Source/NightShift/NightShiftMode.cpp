@@ -47,6 +47,10 @@ AStaticMeshActor* ANightShiftMode::Shape(FVector P,FVector S,FLinearColor Color,
 void ANightShiftMode::StartPlay() {
     Super::StartPlay();
     Random.GenerateNewSeed();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ShelfHand"))) {
+        ShiftSetup.First=1;
+        ShiftSetup.Versions[1]=EVisit::Sister;
+    }
     // Let Unreal prepare the new face material during the menu and first visit.
     LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/SK_Customer_3.SK_Customer_3"));
     LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/GeneratedCustomers/SK_Customer_0.SK_Customer_0"));
@@ -129,6 +133,8 @@ EShiftAnomaly ANightShiftMode::SelectAnomaly() {
     const EVisit Choice=ShiftSetup.Versions[ShiftSetup.RowFor(Rules.Hour)];
     if(!NightEncounter::IsThreat(Choice,Profile,Choice==EVisit::Random && Random.FRand()<.5f))
         return EShiftAnomaly::None;
+    if(Profile==3 && (Choice==EVisit::Sister || (Choice==EVisit::Random && Random.RandRange(0,1))))
+        return EShiftAnomaly::Sister;
     return Profile==3?EShiftAnomaly::Rewind:Profile==0?EShiftAnomaly::CCTV:EShiftAnomaly::Watcher;
 }
 void ANightShiftMode::ClearCustomer() {
@@ -213,6 +219,11 @@ void ANightShiftMode::SpawnCustomer() {
         }
         UE_LOG(LogTemp,Warning,TEXT("NightShift: customer asset unavailable; using existing prototype body."));
     }
+    // Never ask the player to spot an invisible hand on an incomplete install.
+    if(Anomaly==EShiftAnomaly::Sister && (!Human || ShoppingList.IsEmpty() || Stock[ShoppingList[0]]->Type!=16)) {
+        UE_LOG(LogTemp,Warning,TEXT("Missing sister rig or milk, using the ordinary visit."));
+        Anomaly=EShiftAnomaly::None;
+    }
     if(Human && (Profile==2 || Profile==0)) CreateWatch(PersonalWatch,PersonalWatchFace);
     Phase=EShiftPhase::Arriving;
     PoseCustomer(0.f,false); Status=TEXT("A customer is approaching the store.");
@@ -273,6 +284,13 @@ void ANightShiftMode::Tick(float DT) {
     case EShiftPhase::Unloading: TickUnloading(DT); break;
     case EShiftPhase::Collecting: TickCollecting(DT); break;
     case EShiftPhase::Departing:
+        if(Anomaly==EShiftAnomaly::Sister && bTakingGoods && CustomerPos.X<=60) {
+            ClearRoute();
+            MoveSpeed=0;
+            Phase=EShiftPhase::Incident;
+            ChangeIncident(EIncident::Sister);
+            break;
+        }
         if(!bLeavingStore) {
             WalkAislesTo(DoorInside,DT,Profile==3?68.f:Profile==0?399.f:102.f);
             if(FVector::DistSquared(CustomerPos,DoorInside)<4.f) { bLeavingStore=true; ClearRoute(); }
@@ -313,13 +331,22 @@ void ANightShiftMode::Scan(APawn* P) {
 void ANightShiftMode::Decide(APawn* P,bool bReject) {
     if(bMenu || bReading || Phase!=EShiftPhase::Checkout || !AtCounter(P)) return;
     if(!bReject && Scanned<Required) { Status=TEXT("Scan all products before accepting payment."); return; }
-    if(Anomaly==EShiftAnomaly::Watcher || Anomaly==EShiftAnomaly::Rewind) {
+    if(Anomaly==EShiftAnomaly::Sister && !bReject) {
+        StopVoice();
+        bCorrect=bFarewell=false;
+        bTakingGoods=true;
+        Phase=EShiftPhase::Collecting;
+        PhaseTime=GestureTime=0;
+        PlaceIndex=0;
+        return;
+    }
+    if(Anomaly==EShiftAnomaly::Watcher || Anomaly==EShiftAnomaly::Rewind || Anomaly==EShiftAnomaly::Sister) {
         StopVoice();
         Phase=EShiftPhase::Incident;
         PhaseTime=0;
         bTakingGoods=bFarewell=false;
         ClearRoute();
-        if(Anomaly==EShiftAnomaly::Rewind)
+        if(Profile==3)
             ChangeIncident(bReject?EIncident::QuietSmile:EIncident::LastTick);
         else ChangeIncident(bReject?EIncident::Grin:EIncident::Interference);
         return;

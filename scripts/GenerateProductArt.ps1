@@ -64,6 +64,8 @@ foreach($P in $Catalog) {
     $G.FillRectangle($Ink,380,386,264,44)
     Label $G $P.weight 24 '#FFFFFF' 384 389 256 38
     Label $G 'QUALITY  /  USA' 15 '#FFFFFF' 352 442 320 27 $false
+    $PanelState=$G.Save()
+    if($P.shape -eq 'carton'){ $G.TranslateTransform(0,63); $G.ScaleTransform(1,.86) }
     # Nutrition panel, ingredient lines, UPC, lot/best-before, side printing.
     $G.FillRectangle($White,38,64,207,345)
     Label $G 'Nutrition Facts' 26 '#171717' 44 66 195 37
@@ -74,6 +76,7 @@ foreach($P in $Catalog) {
     $Lines=@('Total Fat  7g','Sodium  180mg','Total Carb.  21g','Total Sugars  8g','Protein  3g','Vitamin D  0mcg')
     for($I=0;$I -lt $Lines.Length;$I++){ Label $G $Lines[$I] 15 '#171717' 48 (198+$I*24) 188 23 $false; $G.FillRectangle($Ink,48,(221+$I*24),188,1) }
     Label $G 'Percent Daily Values vary.' 11 '#171717' 46 350 190 33 $false
+    $G.Restore($PanelState)
     $G.FillRectangle($White,762,296,200,119)
     $X=779; while($X -lt 943){ $Bar=$Rng.Next(1,5); $G.FillRectangle($Ink,$X,309,$Bar,72); $X+=$Bar+$Rng.Next(1,4) }
     Label $G ('0  1709  '+$Rng.Next(10000,99999)+'  4') 13 '#161616' 768 384 188 27 $false
@@ -85,6 +88,76 @@ foreach($P in $Catalog) {
     if($P.shape -in @('can','cup')) { $Silver=Brush '#B9BDBD'; $G.FillRectangle($Silver,0,0,1024,17); $G.FillRectangle($Silver,0,493,1024,19); $Silver.Dispose() }
     if($P.shape -eq 'bottle'){ $G.FillRectangle($A,0,0,1024,52); $G.FillRectangle($Cream,0,55,1024,42) }
     if($P.shape -in @('bag','pillow','bar')) { for($I=0;$I -lt 1024;$I+=9){ $G.FillRectangle($Ink,$I,3,1,13); $G.FillRectangle($Ink,$I,496,1,13) } }
+    # Keep the branding below folded roofs and bottle shoulders.
+    if($P.shape -eq 'carton'){
+        $G.FillRectangle($A,0,0,1024,106)
+        $G.FillRectangle($Cream,0,25,1024,4)
+        $G.FillRectangle($Ink,0,94,1024,4)
+        Label $G 'OPEN HERE   <' 16 '#FFFFFF' 365 37 294 38
+        Label $G 'KEEP REFRIGERATED' 15 '#FFFFFF' 728 46 246 34
+        $G.FillRectangle($White,326,106,372,382)
+        Label $G $P.brand 40 $P.accent 350 112 324 53 $true 'Georgia'
+        $G.FillRectangle($A,329,171,366,81)
+        Label $G $P.name 46 '#FFFFFF' 343 174 338 73 $true 'Arial Black'
+        Label $G $P.flavor 20 '#25454A' 366 253 292 33
+        $Sky=Brush '#AED5DC';$Hill=Brush '#547C64';$Sun=Brush '#F3B345';$Barn=Brush '#AC4132'
+        $G.FillRectangle($Sky,331,293,362,132)
+        $G.FillEllipse($Sun,551,302,61,61)
+        $G.FillPolygon($Hill,[System.Drawing.Point[]]@('331,348','435,316','555,355','693,333','693,423','331,423'))
+        $G.FillRectangle($Barn,419,338,82,45)
+        $G.FillPolygon($Ink,[System.Drawing.Point[]]@('410,339','435,318','488,318','510,339'))
+        $G.FillRectangle($Cream,435,352,21,30)
+        for($K=0;$K -lt 6;$K++){ $G.FillRectangle($Cream,(516+$K*27),352,4,36) }
+        $G.FillRectangle($Cream,511,362,166,4)
+        $G.FillRectangle($A,330,388,364,101)
+        Label $G $P.weight 30 '#FFFFFF' 349 398 327 46
+        $Grade=if($P.id -eq 'milk'){'PASTEURIZED    /    GRADE A'}else{'100% ORANGE JUICE'}
+        Label $G $Grade 15 '#FFFFFF' 352 448 320 22
+        $G.FillRectangle($White,700,110,321,168)
+        Label $G $P.brand 23 '#223D49' 720 117 278 46
+        Label $G 'SERVE CHILLED' 19 '#223D49' 718 172 280 32
+        Label $G 'BEST BY   07 17 27     04:10' 16 '#223D49' 719 219 281 27
+        $Sky.Dispose();$Hill.Dispose();$Sun.Dispose();$Barn.Dispose()
+    } elseif($P.shape -eq 'bottle'){
+        $G.FillRectangle($A,0,41,1024,7)
+        $G.FillRectangle($Ink,0,47,1024,7)
+        $G.FillRectangle($A,0,96,1024,9)
+        $G.FillRectangle($Ink,327,105,371,344)
+        $G.FillRectangle($A,335,115,355,324)
+        $G.FillRectangle($Ink,340,122,345,310)
+        $G.FillEllipse($A,456,137,112,63)
+        if($P.id -eq 'coffee'){ $G.FillEllipse($Ink,480,132,90,57) }
+        Label $G $P.brand 51 $P.accent 349 197 325 63 $true 'Georgia'
+        Label $G $P.name 33 '#FFFFFF' 355 261 314 48
+        Label $G $P.flavor 22 $P.accent 357 314 310 41 $false
+        $G.FillRectangle($A,405,360,214,3)
+        Label $G $P.weight 22 '#FFFFFF' 374 371 276 40
+    } elseif($P.id -in @('cola','diet','energy','lemon')){
+        $BrandFill=Brush $P.bg
+        $G.FillRectangle($BrandFill,325,42,374,418)
+        for($J=0;$J -lt 4;$J++){
+            $Y=315+15*$J
+            $G.FillPolygon($A,[System.Drawing.Point[]]@("331,$Y","694,$($Y-77)","694,$($Y-71)","331,$($Y+6)"))
+        }
+        Label $G $P.brand 72 $P.accent 341 95 342 83 $true 'Georgia'
+        Label $G $P.name 36 '#FFFFFF' 345 174 335 62 $true 'Arial Black'
+        Label $G $P.weight 23 '#FFFFFF' 345 377 332 46
+        $BrandFill.Dispose()
+    } elseif($P.id -in @('jerky','chips','pretzel','crackers','cookies','gummies')){
+        $G.FillRectangle($Ink,350,55,324,49)
+        $G.FillRectangle($A,360,104,304,91)
+        Label $G $P.brand 37 '#FFF6E0' 353 56 318 47 $true 'Georgia'
+        Label $G $P.name 42 '#291C15' 364 107 296 59 $true 'Arial Black'
+        Label $G $P.flavor 21 '#442618' 364 162 297 32
+        if($P.id -eq 'jerky'){
+            $Red=Brush '#8E2D17'
+            $G.FillRectangle($Red,365,209,294,158)
+            $G.FillEllipse($Cream,482,228,62,47)
+            $G.FillPolygon($Ink,[System.Drawing.Point[]]@('365,293','421,255','488,308','550,271','571,287','603,251','659,290','659,367','365,367'))
+            Label $G 'SMOKEHOUSE' 23 '#F2D299' 381 313 262 40 $true 'Georgia'
+            $Red.Dispose()
+        }
+    }
     $Bmp.Save((Join-Path $Out ($P.id+'.png')),[System.Drawing.Imaging.ImageFormat]::Png)
     $A.Dispose(); $Cream.Dispose(); $Ink.Dispose(); $White.Dispose(); $G.Dispose(); $Bmp.Dispose()
 }

@@ -152,6 +152,7 @@ private:
     int32 Complaints=0;
     bool bFarewell=false;
     void Say(ECustomerLine Cue);
+    void PlayRecording(const ShiftDialogue::FRecording& Recording);
     void StopVoice();
     void TickDialogue(float DT);
     void PlaceNote();

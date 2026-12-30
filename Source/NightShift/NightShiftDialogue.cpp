@@ -104,6 +104,10 @@ void ANightShiftMode::StopVoice() {
 void ANightShiftMode::Say(ECustomerLine Cue) {
     StopVoice();
     Line=Cue;
+    if(Cue==ECustomerLine::Sister) {
+        PlayRecording(ShiftDialogue::Sister);
+        return;
+    }
     const int32 Slot=static_cast<int32>(Cue);
     const FString History=FPaths::ProjectSavedDir()/TEXT("DialogueTakes.bin");
     if(LastTakes.IsEmpty()) {
@@ -114,7 +118,10 @@ void ANightShiftMode::Say(ECustomerLine Cue) {
     LastTakes[Slot]=ShiftDialogue::NextTake(Previous,Random.RandRange(0,11));
     FFileHelper::SaveArrayToFile(LastTakes,*History);
     RecordingIndex=Slot*ShiftDialogue::Variations+LastTakes[Slot];
-    const auto& Recording=ShiftDialogue::Lines[RecordingIndex];
+    PlayRecording(ShiftDialogue::Lines[RecordingIndex]);
+}
+
+void ANightShiftMode::PlayRecording(const ShiftDialogue::FRecording& Recording) {
     if(!FFileHelper::LoadFileToArray(Samples,*ShiftDialogue::Path(Recording)) || Samples.IsEmpty() || Samples.Num()%2) {
         UE_LOG(LogTemp,Warning,TEXT("Missing or invalid voice: %s"),Recording.File);
         Samples.Reset();
@@ -228,5 +235,6 @@ FString ANightShiftMode::Subtitle() const {
             TEXT("Ronny  /  C’est Ronny. Écoute. Ferme l’entrée à clé. Tout de suite !")}.In(SubtitleLanguage);
     }
     if(Line==ECustomerLine::None || VoiceGain<=.05f) return {};
+    if(Line==ECustomerLine::Sister) return ShiftDialogue::Sister.Caption.In(SubtitleLanguage);
     return ShiftDialogue::Lines[RecordingIndex].Caption.In(SubtitleLanguage);
 }

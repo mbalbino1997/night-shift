@@ -77,20 +77,15 @@ void ANightShiftMode::BuildStore() {
     };
     // Small independent American convenience store, dimensions in centimeters.
     B(FVector(0,0,-12),FVector(16,10,.24),FLinearColor(.34f,.34f,.30f));
-    B(FVector(0,0,315),FVector(16,10,.2),Cream);
-    auto PaintedWall=[&](FVector P,FVector S) {
-        auto* A=B(P,S,Cream);
-        if(A) if(auto* M=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/GeneratedDecor/M_wall.M_wall"))) A->GetStaticMeshComponent()->SetMaterial(0,M);
-    };
-    PaintedWall(FVector(0,500,150),FVector(16,.2,3));
-    PaintedWall(FVector(0,-500,150),FVector(16,.2,3));
-    PaintedWall(FVector(800,0,150),FVector(.2,10,3));
-    for(int Side:{-1,1}) B(FVector(0,Side*488,6),FVector(15.8,.045,.12),Steel,false);
-    B(FVector(788,0,6),FVector(.045,9.8,.12),Steel,false);
-    for(int X=-750;X<=750;X+=100) for(int Y=-450;Y<=450;Y+=100) {
-        const float Shade=((X+Y)/100)%2==0?.48f:.43f;
-        B(FVector(X,Y,.6),FVector(.985,.985,.012),FLinearColor(Shade,Shade*.97f,Shade*.88f),false);
+    DecorFinish(B({0,0,315},{16,10,.2},Cream),TEXT("ceiling"));
+    for(int Side:{-1,1}) {
+        DecorFinish(B({0,Side*500.,150},{16,.2,3},Cream),TEXT("plaster"));
+        DecorFinish(B({0,Side*488.,6},{15.8,.045,.12},Steel,false),TEXT("brushed"));
     }
+    DecorFinish(B({800,0,150},{.2,10,3},Cream),TEXT("plaster"));
+    DecorFinish(B({788,0,6},{.045,9.8,.12},Steel,false),TEXT("brushed"));
+    // One continuous top surface keeps the floor height and removes 159 draw calls.
+    DecorFinish(B({0,0,.6},{16,10,.012},Cream,false),TEXT("tile"));
     // Real storefront opening: door at y=-330, windows in the rest of the front.
     B(FVector(-800,0,278),FVector(.22,10,.45),Cream);
     B(FVector(-800,-462.5,128),FVector(.22,.75,2.55),Cream);
@@ -231,7 +226,7 @@ void ANightShiftMode::BuildStore() {
             const int Z=18+Level*48;
             B(FVector(-145,Y,Z),FVector(5.6,.76,.045),Cream);
             for(int Side : {-1,1}) {
-                B(FVector(-145,Y+Side*38,Z),FVector(5.6,.025,.073),Steel,false);
+                DecorFinish(B(FVector(-145,Y+Side*38,Z),FVector(5.6,.025,.073),Steel,false),TEXT("brushed"));
                 B(FVector(-145,Y+Side*39,Z+3.45),FVector(5.6,.015,.011),Aisle==0?Red:Dark,false);
                 for(int Group=0;Group<7;++Group) {
                     const int Type=ShelfTypes[Aisle][Level][Group];
@@ -263,34 +258,44 @@ void ANightShiftMode::BuildStore() {
     // Open-front refrigerated cases with shelves, rows of cans and bottles.
     for(int I=0;I<6;++I) {
         const int X=-560+I*180;
-        B(FVector(X,-485,108),FVector(1.64,.18,2.16),Dark);
-        B(FVector(X,-445,12),FVector(1.66,.86,.24),Steel);
+        DecorFinish(B(FVector(X,-485,108),FVector(1.64,.18,2.16),Dark),TEXT("louver"));
+        DecorFinish(B(FVector(X,-445,12),FVector(1.66,.86,.24),Steel),TEXT("brushed"));
         B(FVector(X,-445,211),FVector(1.66,.86,.12),Steel);
         for(int Side : {-1,1}) B(FVector(X+Side*83,-445,111),FVector(.09,.86,2.02),Steel);
         for(int L=0;L<4;++L) {
             const int Z=29+L*44;
             B(FVector(X,-445,Z),FVector(1.55,.76,.035),White);
-            const int ColdTypes[6][4]={{12,13,14,25},{15,15,26,26},{16,16,17,17},{18,18,19,19},{20,21,23,19},{27,22,22,17}};
-            const int Type=ColdTypes[I][L];
-            B(FVector(X,-405,Z),FVector(1.54,.02,.068),Steel,false);
+            const int Type=StoreLayout::ColdTypes[I][L];
+            DecorFinish(B(FVector(X,-405,Z),FVector(1.54,.02,.068),Steel,false),TEXT("brushed"));
             Label(FVector(X,-403,Z),1,Type);
-            const int Count=(Type==21?6:Type==20||Type==16||Type==18?8:12);
+            const int Count=StoreLayout::ColdSlots(I,L);
             const double Gap=140.0/Count;
             for(int J=0;J<Count;++J) {
                 const bool Selected=J==Count/2;
-                const FVector Base(X-70+Gap*(J+.5),Selected?-414:-423,Z+2);
-                AddStock(Type,Base,90.f,FVector(Base.X,-360,0),J==Count/2 && L>=0);
+                // Keep the pickup lanes open for the real hand and the sleeve in the dairy case.
+                const bool Milk=Type==16 && L==1;
+                const double StockX=X-70+Gap*(J+.5);
+                const FVector Base(StockX,Selected?-414.:Packing.FRandRange(-427.f,-418.f),Z+1.75);
+                AddStock(Type,Base,Selected?90.f:Packing.FRandRange(85.f,95.f),FVector(Base.X,-360,0),Selected);
+                if((!Milk || FMath::Abs(J-Count/2)>1) && Packing.FRand()>.17f)
+                    AddStock(Type,{StockX,-443.,Z+1.75},Packing.FRandRange(83.f,97.f),{},false);
             }
         }
         DecorFinish(B(FVector(X,-411,204),FVector(1.46,.046,.023),White,false),TEXT("lamp"));
         for(int Slit=0;Slit<4;++Slit) B(FVector(X,-401,6+Slit*4),FVector(1.36,.017,.013),Dark,false);
         Sign(FVector(X,-397,209),FRotator(0,90,0),I<2?TEXT("COLD DRINKS"):I<4?TEXT("DAIRY & JUICE"):TEXT("FRESH & CHILLED"),9,FColor(220,230,222));
-        Lamp(FVector(X,-395,180),700,230,FLinearColor(.82f,.92f,1.f));
+        if(auto* Strip=Lamp(FVector(X,-399,175),585,229,FLinearColor(.77f,.90f,1.f)))
+            if(auto* C=Strip->FindComponentByClass<UPointLightComponent>()) {
+                C->SetCastShadows(false);
+                C->SetSpecularScale(.43f);
+                C->SetSourceRadius(5.f);
+                C->SetSourceLength(104.f);
+            }
     }
     // Checkout: laminate counter, scanner window, card terminal, candy rack and notices.
     B(FVector(375,-100,52),FVector(.95,2.5,1.04),FLinearColor(.46f,.37f,.24f));
-    B(FVector(375,-100,108),FVector(1.05,2.6,.10),FLinearColor(.27f,.28f,.26f));
-    B(FVector(375,-100,105),FVector(1.07,2.61,.045),Steel,false);
+    DecorFinish(B(FVector(375,-100,108),FVector(1.05,2.6,.10),Steel),TEXT("laminate"));
+    DecorFinish(B(FVector(375,-100,105),FVector(1.07,2.61,.045),Steel,false),TEXT("brushed"));
     B(FVector(375,-154,115),FVector(.47,.43,.045),Dark,false);
     B(FVector(375,-154,118),FVector(.37,.33,.014),FLinearColor(.12f,.18f,.17f),false);
     BuildStoreDetails();
@@ -314,7 +319,12 @@ void ANightShiftMode::BuildStore() {
     for(int X : {-585,-190,205,600}) for(int Y : {-225,225}) {
         B(FVector(X,Y,299),FVector(2.5,.38,.085),Steel,false);
         for(int Tube:{-8,8}) DecorFinish(B(FVector(X,Y+Tube,292),FVector(2.35,.10,.045),White,false),TEXT("lamp"));
-        Lamp(FVector(X,Y,258),3900,600,FLinearColor(.97f,.98f,.95f));
+        if(auto* Tube=Lamp(FVector(X,Y,258),4100,600,FLinearColor(.97f,.98f,.95f)))
+            if(auto* C=Tube->FindComponentByClass<UPointLightComponent>()) {
+                C->SetSourceLength(177.f);
+                C->SetSourceRadius(8.f);
+                C->SetSoftSourceRadius(11.f);
+            }
     }
     for(int Center:{-345,45}) {
         B(FVector(Center,411,298),FVector(2.4,.31,.069),Steel,false);
@@ -327,7 +337,7 @@ void ANightShiftMode::BuildStore() {
     auto Fill=[&](FVector P,float Strength,float Radius){
         if(auto* L=Lamp(P,Strength,Radius,FLinearColor(.94f,.96f,1.f)))
             if(auto* C=L->FindComponentByClass<UPointLightComponent>()) {
-                C->SetCastShadows(false); C->SetSourceRadius(45.f);
+                C->SetCastShadows(false); C->SetSourceRadius(45.f); C->SetSpecularScale(.09f);
             }
     };
     Fill(FVector(475,55,205),1050,390);

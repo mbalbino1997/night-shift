@@ -2,6 +2,13 @@
 #include "CoreMinimal.h"
 
 namespace StoreLayout {
+inline constexpr int32 ColdTypes[6][4]={
+    {12,13,14,25},{15,15,26,26},{16,16,17,17},{18,18,19,19},{20,21,23,19},{27,22,22,17}
+};
+inline constexpr int32 ColdSlots(int32 Case,int32 Level) {
+    const int32 Type=ColdTypes[Case][Level];
+    return Type==21?6:Type==20||Type==16||Type==18?8:12;
+}
 inline constexpr int32 FrontRack=122;
 inline constexpr int32 RearRack=315;
 inline constexpr int32 MiddleLane=(FrontRack+RearRack)/2;

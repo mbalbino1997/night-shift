@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 
 enum class ECustomerLine : uint8 {
-    Meeting, Receipt, Briefcase, Clock, Cat, Tuesday, Followed, Hurry, Pay, Late, Thanks, Coffee, Milk, Snack, Entry, None
+    Meeting, Receipt, Briefcase, Clock, Cat, Tuesday, Followed, Hurry, Pay, Late, Thanks, Coffee, Milk, Snack, Entry, None, Sister
 };
 
 namespace ShiftDialogue {
@@ -21,6 +21,9 @@ namespace ShiftDialogue {
         const TCHAR* File;
         FTextSet Caption;
     };
+    inline constexpr FRecording Sister={TEXT("Sister.pcm"),{
+        TEXT("You forgot to serve my sister."),TEXT("Hai dimenticato di servire mia sorella."),
+        TEXT("Olvidaste atender a mi hermana."),TEXT("Tu as oublié de servir ma sœur.")}};
     constexpr int32 Variations=4;
     inline constexpr FRecording Lines[]={
         {TEXT("Meeting.pcm"),{TEXT("They moved the board meeting to seven. Again."),

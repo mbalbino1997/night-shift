@@ -1,0 +1,89 @@
+// All dimensions are in centimetres. The material importer specializes
+// SurfaceID per finish, so unused branches are eliminated by the compiler.
+struct FinishNoise {
+    float hash(float2 q) {
+        float3 v=frac(q.xyx*float3(.1031,.1030,.0973));
+        v+=dot(v,v.yzx+33.33);
+        return frac((v.x+v.y)*v.z);
+    }
+    float grain(float2 p) {
+        float2 i=floor(p),f=frac(p);
+        f=f*f*(3.-2.*f);
+        return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),
+                    lerp(hash(i+float2(0,1)),hash(i+1.),f.x),f.y);
+    }
+    float2 edge(float2 p,float2 size) {
+        return abs(frac(p/size+.5)-.5)*size;
+    }
+};
+FinishNoise n;
+float3 w=World.xyz;
+float2 uv=w.xy;
+if(SurfaceID==1 || SurfaceID==2 || SurfaceID==6)
+    uv=float2(abs(w.x)>785. ? w.y : w.x,w.z);
+if(SurfaceID==4) uv=float2(w.x+w.y,w.z);
+if(SurfaceID==5) uv=w.xy+float2(.7,.36)*w.z;
+float pixel=max(.01,length(fwidth(uv))*.55);
+float fade=1.-smoothstep(.18,1.3,pixel);
+float dust=(n.grain(uv*2.85)-.5)*fade;
+float mottling=n.grain(uv*.041)-.5;
+float clouds=n.grain(uv*.013)-.5;
+float3 tint;
+float rough;
+if(SurfaceID==0) {
+    // Waxed composite tile, old grout and embedded mineral chips.
+    float2 tile=floor(uv/50.);
+    float2 e=n.edge(uv,50.);
+    float d=min(e.x,e.y);
+    float joint=1.-smoothstep(.10-pixel,.23+pixel,d);
+    float edgeWear=1.-smoothstep(.2,1.55,d);
+    float tone=n.hash(tile)-.5;
+    float2 stone=uv*1.4;
+    float fleck=n.hash(floor(stone));
+    float specks=(smoothstep(.29,.44,abs(fleck-.5))*
+        (1.-smoothstep(.13,.41,length(frac(stone)-.5))))*fade;
+    float2 local=frac(uv/50.)*50.-float2(24,18)-tone*19.;
+    float scuff=(1.-smoothstep(.09,.44+pixel,abs(length(local)-18.)))*
+        smoothstep(.5,.8,tone+.5)*smoothstep(10.,17.,local.x)*fade;
+    float tracks=smoothstep(.15,.43,n.grain(uv*float2(.014,.19))-.38);
+    tint=lerp(float3(.437,.424,.363),float3(.343,.382,.347),step(.99,frac((tile.x+tile.y)*.5)*2.));
+    tint*=1.+tone*.13+clouds*.11+mottling*.12+dust*.24+specks*(fleck-.6)*.84-edgeWear*.11-scuff*.52-tracks*.053;
+    tint=lerp(tint,float3(.102,.102,.083),joint);
+    rough=.247+.09*mottling+.055*clouds+.065*dust+.037*tone+.36*joint+.12*edgeWear+.21*scuff+.035*tracks;
+} else if(SurfaceID==1) {
+    // Patchy, rolled paint. Stains collect above the dado and below the ceiling.
+    float drip=smoothstep(.29,.76,n.grain(uv*float2(.17,.013)));
+    float aging=exp(-abs(uv.y-106.)*.046)+.7*exp(-abs(uv.y-297.)*.062);
+    tint=lerp(float3(.61,.581,.475),float3(.395,.343,.235),aging*(.22+.57*drip));
+    tint*=1.+mottling*.11+clouds*.13+dust*.21;
+    rough=.78+dust*.13;
+} else if(SurfaceID==2) {
+    float2 e=n.edge(uv-float2(0,6),float2(20,10));
+    float d=min(e.x,e.y);
+    float joint=1.-smoothstep(.06-pixel,.21+pixel,d);
+    float v=n.hash(floor((uv-float2(0,6))/float2(20,10)))-.5;
+    tint=lerp(float3(.206,.331,.297)*(1.+v*.20+clouds*.08+dust*.05),float3(.104,.126,.112),joint);
+    rough=.265+.07*v+.33*joint+.06*mottling;
+} else if(SurfaceID==3) {
+    float2 e=n.edge(uv,float2(100,50));
+    float d=min(e.x,e.y);
+    float crack=1.-smoothstep(.21-pixel,.44+pixel,d);
+    float holes=smoothstep(.27,.42,dust);
+    tint=float3(.59,.58,.52)*(1.+clouds*.13+mottling*.08+dust*.21-.56*holes-.68*crack);
+    rough=.91;
+} else if(SurfaceID==4) {
+    float lines=(n.grain(uv*float2(.037,5.))-.5)*fade;
+    tint=float3(.373,.396,.397)*(1.+lines*.38+mottling*.09+dust*.072);
+    rough=.32+.13*lines+.07*mottling;
+} else if(SurfaceID==5) {
+    float flakes=smoothstep(.20,.39,abs(dust));
+    tint=float3(.283,.291,.263)*(1.+mottling*.06+dust*.15+flakes*dust*.84);
+    rough=.325+dust*.07+mottling*.07;
+} else {
+    // Punched slots in the air return on the back of the cold cases.
+    float2 slot=abs(frac(uv/float2(2.4,1.45))-.5)*float2(2.4,1.45);
+    float vent=(1.-smoothstep(.13,.27+pixel,length(float2(max(0.,slot.x-.52),slot.y))))*fade;
+    tint=float3(.193,.219,.225)*(1.+dust*.16-.88*vent);
+    rough=.51+.23*vent;
+}
+return float4(tint,saturate(rough));

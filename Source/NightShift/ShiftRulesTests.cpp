@@ -27,11 +27,12 @@ bool FSetupTest::RunTest(const FString& Parameters) {
         TestEqual(TEXT("Midnight keeps the opener"),Setup.RowFor(Shift.Hour),Row);
         const EVisit Initial=Setup.Versions[Row];
         TSet<EVisit> Modes;
-        for(int32 Step=0;Step<3;++Step) {
+        const int32 Count=Row==1?4:3;
+        for(int32 Step=0;Step<Count;++Step) {
             Setup.Cycle(Row);
             Modes.Add(Setup.Versions[Row]);
         }
-        TestTrue(TEXT("All versions cycle independently"),Modes.Num()==3 && Setup.Versions[Row]==Initial);
+        TestTrue(TEXT("All versions cycle independently"),Modes.Num()==Count && Setup.Versions[Row]==Initial);
     }
     return true;
 }
@@ -125,6 +126,24 @@ bool FFeedTest::RunTest(const FString& Parameters) {
         if(FCString::Strcmp(File,TEXT("Soul"))==0) TestTrue(TEXT("Full shout before blackout"),Duration<=Cut-Shout);
         if(FCString::Strcmp(File,TEXT("Noticed"))==0) TestTrue(TEXT("No overlapping dialogue"),Duration<=Shout-Speak);
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSisterTest,"NightShift.Incidents.Sister",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSisterTest::RunTest(const FString& Parameters) {
+    using namespace NightSister;
+    TestTrue(TEXT("Only the elder has a sister"),NightEncounter::IsThreat(EVisit::Sister,3,false) &&
+        !NightEncounter::IsThreat(EVisit::Sister,2,true) && !NightEncounter::IsThreat(EVisit::Sister,0,true));
+    TestTrue(TEXT("Hidden before and after the offer"),Reach(.5f)==0 && Reach(2.2f)==0);
+    TestTrue(TEXT("The sister grips before moving the milk"),Grip(1.1f)>.9f && Offer(.97f).IsNearlyZero());
+    TestTrue(TEXT("Both hands meet at pickup"),Reach(1.48f)==1 && Grip(1.48f)==1 && Offer(1.48f).Equals(Offer(1.72f)));
+    TestTrue(TEXT("Release before arm withdraws"),Grip(1.82f)==0 && Reach(1.82f)>.8f);
+    TArray<uint8> Samples;
+    TestTrue(TEXT("Her warning has English audio"),FFileHelper::LoadFileToArray(Samples,*ShiftDialogue::Path(ShiftDialogue::Sister))
+        && Samples.Num()>ShiftDialogue::SampleRate && Samples.Num()%2==0);
+    FShiftRules Shift;
+    TestTrue(TEXT("Refusal advances"),Shift.Resolve(true,EShiftAnomaly::Sister) && Shift.Hour==1);
+    TestTrue(TEXT("Fatal sale resets"),!Shift.Resolve(false,EShiftAnomaly::Sister) && Shift.Hour==0);
     return true;
 }
 

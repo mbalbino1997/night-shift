@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\BuildAndRun.ps1 -UE "C:\path\
 Use -BuildOnly to compile without starting the game, or -Editor to open the editor. The store is constructed at runtime; in the editor use Play. The default map is the built-in Entry map.
 
 ## Controls
-Click a name to select the first customer or press 1, 2 or 3. Up and Down also cycle through the list. Click the version beside any name to cycle through Normal, Anomaly and Random. Space changes the selected customer's version. V, B and M change the versions of the businessman, older woman and frightened man respectively.
+Click a name to select the first customer or press 1, 2 or 3. Up and Down also cycle through the list. Click the version beside a name to cycle through the available visits. For the older woman, B cycles through Normal, Clock, Shelf hand and Random. Start BuildAndRun.ps1 with -ShelfHand to open the menu with her new visit selected. Space changes the selected customer's version. V, B and M change the versions of the businessman, older woman and frightened man respectively.
 
 Use the left and right arrows to choose Italian, English, Spanish, French or subtitles off. Voices always play in English. Click Start shift or press Enter to read Ronny's instructions. Press N or Enter to put the note down. N opens it again near the till. Reading pauses the customers and the waiting clock.
 
@@ -37,13 +37,15 @@ Run the full setup script after updating so that Unreal refreshes the facial rig
 | 2 | Older woman | Silver hair, wire glasses, necklace, tilted head. Checks the clock and bends down to pick up a single carton of milk. |
 | 3 | Frightened man | Hoodie, dark watch, energy drink and jerky. Checks behind him on entry and says someone followed him. He glances back at the door, taps one foot and speaks again after 6, 13 and 22 seconds at the till. |
 
-The selected customer arrives at midnight. The other two follow in menu order at 02:00 and 04:00, wrapping from the bottom to the top. Each person's version follows them in the schedule. Random gives either version an equal chance on each attempt. The default shift starts with the businessman. Only the frightened man defaults to Anomaly. Resolve all three visits to finish at 06:00.
+The selected customer arrives at midnight. The other two follow in menu order at 02:00 and 04:00, wrapping from the bottom to the top. Each person's version follows them in the schedule. Random gives each customer a 50% chance of an anomaly. For the older woman, anomalous visits split evenly between the clock and the shelf hand. The default shift starts with the businessman. Only the frightened man defaults to Anomaly. Resolve all three visits to finish at 06:00.
 
 The businessman sometimes looks straight at camera 02 as he turns into the aisle. Watch his eyes and mouth. The rest of his routine, including the phone and the coffee, stays the same. Accepting payment from the anomalous customer triggers an automatic turn toward the TV, a sudden loud scream and a jump scare at the counter.
 
 If you refuse him, watch the front window under OPEN 24 HOURS. Press E by the till to pick up the phone. After ten seconds unanswered, the call goes to speaker. Once Ronny finishes, you have ten seconds to reach the inside of the front door and press E to turn the key. It is enough to start turning before the timer expires. The door returns to automatic operation once it is safe. Accepting his payment or missing the deadline returns you to midnight.
 
-The older woman normally studies the clock for 4.5 seconds. On her anomalous visit she stops for seven seconds and sheds black tears. The tears vanish before she shops. Both hands and the readout below the clock run backward from her arrival hour for the rest of the shift, even after she leaves. The HUD still shows the scheduled hour. Refuse her to see her stare, smile and walk away. Taking payment ends the shift and returns you to midnight.
+On the Shelf hand visit the older woman follows her usual route. Watch the top of the milk carton in the open dairy case. A second hand wearing her ring passes it to her. If served, she collects the milk and turns back to ask about her sister. Footsteps approach before the lights go out and the shift resets. Refuse her to advance.
+
+The older woman normally studies the clock for 4.5 seconds. On her Clock visit she stops for seven seconds and sheds black tears. The tears vanish before she shops. Both hands and the readout below the clock run backward from her arrival hour for the rest of the shift, even after she leaves. The HUD still shows the scheduled hour. Refuse her to see her stare, smile and walk away. Taking payment ends the shift and returns you to midnight.
 
 The hurried customer speaks and looks over his shoulder as he enters. He scans the aisles and leans towards you as he pleads for service on every visit. After he sets down both items, compare his movements with camera 03 (C). The normal feeds show him as he is. In the anomaly, only the customer stands still on camera. You can close and reopen the monitor safely until you decide.
 

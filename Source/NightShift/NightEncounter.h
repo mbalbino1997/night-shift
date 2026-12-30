@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 
-enum class EVisit : uint8 { Strange, Random, Ordinary };
+enum class EVisit : uint8 { Strange, Random, Ordinary, Sister };
 
 // Rows stay tied to people. The starting row rotates the order, never the clock.
 struct FShiftSetup {
@@ -11,13 +11,18 @@ struct FShiftSetup {
     int32 RowFor(int32 Round) const { return (First+Round)%Count; }
     void Cycle(int32 Row) {
         auto& Value=Versions[Row];
-        Value=Value==EVisit::Ordinary?EVisit::Strange:Value==EVisit::Strange?EVisit::Random:EVisit::Ordinary;
+        switch(Value) {
+        case EVisit::Ordinary: Value=EVisit::Strange; break;
+        case EVisit::Strange: Value=Row==1?EVisit::Sister:EVisit::Random; break;
+        case EVisit::Sister: Value=EVisit::Random; break;
+        case EVisit::Random: Value=EVisit::Ordinary; break;
+        }
     }
 };
 
 enum class EIncident : uint8 {
     None, Aisle, Interference, Lunge, Grin, Exit, Window, Ring, Call, Deadline,
-    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick, Feed, Soul
+    TurnKey, Safe, Rush, Blackout, QuietSmile, LastTick, Feed, Soul, Sister, Footsteps
 };
 
 namespace NightEncounter {
@@ -42,6 +47,7 @@ namespace NightEncounter {
         return Elapsed<Seconds && Player.X>-795 && FVector::Dist2D(Player,Lock)<161.;
     }
     inline bool IsThreat(EVisit Visit,int32 Profile,bool Draw) {
+        if(Visit==EVisit::Sister) return Profile==3;
         return (Profile==2 || Profile==3 || Profile==0) && (Visit==EVisit::Strange || (Visit==EVisit::Random && Draw));
     }
     inline float Reveal(float Time) {
@@ -52,6 +58,20 @@ namespace NightEncounter {
     inline float RefusalReveal(float Time) {
         return FMath::SmoothStep(RefusalStare,RefusalStare+.65f,Time);
     }
+}
+
+namespace NightSister {
+    // Times are on the milk pickup clip, running at 79 percent speed.
+    inline float Reach(float T) {
+        return FMath::SmoothStep(.54f,1.05f,T)*(1-FMath::SmoothStep(1.76f,2.14f,T));
+    }
+    inline float Grip(float T) {
+        return FMath::SmoothStep(.87f,1.13f,T)*(1-FMath::SmoothStep(1.55f,1.80f,T));
+    }
+    inline FVector Offer(float T) {
+        return FVector(0,11*FMath::SmoothStep(1.06f,1.48f,T),3*FMath::SmoothStep(.98f,1.33f,T));
+    }
+    constexpr float Steps=2.65f;
 }
 
 namespace NightClock {

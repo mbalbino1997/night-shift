@@ -4,6 +4,9 @@
 #include "Engine/StaticMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
 namespace {
@@ -15,7 +18,107 @@ void ANightShiftMode::DecorFinish(AStaticMeshActor* Actor,const FString& Name) {
     if(auto* Material=LoadObject<UMaterialInterface>(nullptr,*Path))
         Actor->GetStaticMeshComponent()->SetMaterial(0,Material);
 }
+namespace {
+// Fine hardware shares seven batches across the store. None of it adds
+// collision, nav obstacles or extra lights to the security camera passes.
+void ShelfHardware(UWorld* World) {
+    auto* Stand=World->SpawnActor<AActor>();
+    auto* Root=NewObject<USceneComponent>(Stand);
+    Root->SetMobility(EComponentMobility::Static);
+    Stand->SetRootComponent(Root);
+    Root->RegisterComponent();
+    enum Finish { Shadow, Chrome, Enamel, Copper, Teal, Safety, Fluorescent, Count };
+    const FLinearColor Tints[]={
+        {.032f,.037f,.034f},{.4f,.42f,.415f},{.72f,.7f,.63f},{.54f,.057f,.031f},
+        {.031f,.197f,.138f},{.93f,.58f,.068f}
+    };
+    UInstancedStaticMeshComponent* Batch[Count]={};
+    auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    auto* Basic=LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    for(int I=0;I<Count;++I) {
+        auto* Parts=NewObject<UInstancedStaticMeshComponent>(Stand);
+        Batch[I]=Parts;
+        Parts->SetupAttachment(Root);
+        Parts->SetMobility(EComponentMobility::Static);
+        Parts->SetStaticMesh(Cube);
+        Parts->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Parts->SetCastShadow(false);
+        if(I==Fluorescent)
+            Parts->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/GeneratedDecor/M_lamp.M_lamp")));
+        else if(auto* Tint=UMaterialInstanceDynamic::Create(Basic,Parts)) {
+            Tint->SetVectorParameterValue(TEXT("Color"),Tints[I]);
+            Parts->SetMaterial(0,Tint);
+        }
+        Parts->RegisterComponent();
+    }
+    auto Part=[&](Finish F,FVector At,FVector Size,FRotator Angle=FRotator::ZeroRotator) {
+        Batch[F]->AddInstance(FTransform(Angle,At,Size*.01));
+    };
+    for(int Y:{StoreLayout::FrontRack,StoreLayout::RearRack}) {
+        const auto Stripe=Y==StoreLayout::FrontRack?Copper:Teal;
+        for(int S:{-1,1}) {
+            Part(Chrome,{-145.,Y+S*34.,5},{549,2,6});
+            Part(Shadow,{-145.,Y+S*35.,9},{549,1,1.8});
+            for(double X:{-425.,135.}) {
+                // Reinforced corners, enamel caps and bolt heads on both end panels.
+                Part(Chrome,{X,Y+S*37.,94},{10.4,1.7,161});
+                Part(Stripe,{X,Y+S*38.,96},{6,.55,154});
+                Part(Shadow,{X,Y+S*37.,11},{11.6,4,9});
+                for(double Z:{19.,62.,109.,159.})
+                    Part(Enamel,{X,Y+S*38.4,Z},{1.4,.48,1.4});
+            }
+            for(int Bay=1;Bay<4;++Bay) {
+                double X=-425.+Bay*140;
+                Part(Chrome,{X,Y+S*6.,96},{3,1.4,158});
+                for(int H=26;H<172;H+=5)
+                    Part(Shadow,{X,Y+S*6.8,double(H)},{.84,.39,2.4});
+            }
+            for(double Z:{18.,66.,114.,162.}) {
+                Part(Shadow,{-145,Y+S*39.4,Z-3.1},{553,.59,1.1});
+                Part(Enamel,{-145,Y+S*39.55,Z+2.99},{553,.58,.64});
+                for(int Group=0;Group<7;++Group) {
+                    const double X=-376.+77*Group;
+                    for(double Edge:{-12.1,12.1})
+                        Part(Chrome,{X+Edge,Y+S*40.1,Z},{.65,.69,6.1});
+                    if((Group+int(Z/48)+S+Y)%5==0) {
+                        Part(Safety,{X+14,Y+S*40.2,Z-.6},{3.5,.7,7.5});
+                        Part(Copper,{X+14,Y+S*40.6,Z+1.6},{3.5,.23,1.4});
+                    }
+                }
+                if(Z>20) for(double X:{-285.,-145.,-5.})
+                    Part(Chrome,{X,Y+S*19.,Z-5.6},{1.1,27,1.45},FRotator(0,0,-S*14));
+            }
+        }
+    }
+    for(double X=-560;X<=340;X+=180) {
+        Part(Shadow,{X,-401,22},{158,2,2});
+        Part(Teal,{X,-401,200},{158,2,4});
+        for(int S:{-1,1}) {
+            Part(Chrome,{X+S*79,-403,112},{1.7,4,178});
+            Part(Shadow,{X+S*80,-401,112},{1.5,1.7,181});
+            Part(Fluorescent,{X+S*77,-415,114},{1.4,1.3,175});
+        }
+        for(double Z:{29.,73.,117.,161.}) {
+            Part(Shadow,{X,-403.9,Z-3.2},{153,.8,.67});
+            Part(Enamel,{X,-403.85,Z+3.1},{153,.8,.62});
+            Part(Fluorescent,{X,-412,Z-2.05},{145,2.4,.49});
+            const int Case=FMath::RoundToInt((X+560.)/180.);
+            const int Level=FMath::RoundToInt((Z-29.)/44.);
+            const int Slots=StoreLayout::ColdSlots(Case,Level);
+            for(int K=0;K<=Slots;++K)
+                Part(Chrome,{X-70.+K*140./Slots,-448,Z+2.06},{.44,53,.54});
+        }
+    }
+    for(double X:{-585.,-190.,205.,600.}) for(double Y:{-225.,225.}) {
+        for(double End:{-118.,118.}) Part(Chrome,{X+End,Y,293},{3,34,6});
+        for(double Side:{-18.,18.}) Part(Chrome,{X,Y+Side,294.5},{247,1.1,4.5});
+        for(int I=-3;I<=3;++I) Part(Enamel,{X+I*31.,Y,289.4},{.79,34,1.35});
+    }
+}
+}
+
 void ANightShiftMode::BuildStoreDetails() {
+    ShelfHardware(GetWorld());
     auto B=[this](FVector P,FVector S,FLinearColor C,bool Coll=false) {
         auto* A=Shape(P,S,C,Coll); Fixtures.Add(A); return A;
     };
@@ -67,7 +170,7 @@ void ANightShiftMode::BuildStoreDetails() {
     Poster(FVector(-432,StoreLayout::FrontRack,124),54,74,180,TEXT("sale"));
     Poster(FVector(-432,StoreLayout::RearRack,124),54,74,180,TEXT("chips"));
     for(int Side:{-1,1}) {
-        B(FVector(0,Side*489,54),FVector(15.8,.019,1.02),FLinearColor(.29f,.38f,.34f));
+        DecorFinish(B(FVector(0,Side*489,54),FVector(15.8,.019,1.02),Green),TEXT("dado"));
         B(FVector(0,Side*487,106),FVector(15.8,.035,.065),Steel);
         for(int Post=-750;Post<790;Post+=100)
             B(FVector(Post,Side*487,57),FVector(.015,.022,.90),FLinearColor(.20f,.27f,.24f));
@@ -93,7 +196,7 @@ void ANightShiftMode::BuildStoreDetails() {
     Poster(FVector(-786,-185,149),52,69,0,TEXT("sale"));
     // Back counter: stock cabinets, work surface, notices and supply bins.
     B(FVector(748,64,43),FVector(.78,4.0,.86),FLinearColor(.38f,.34f,.27f),true);
-    B(FVector(748,64,88),FVector(.84,4.06,.045),Steel,true);
+    DecorFinish(B(FVector(748,64,88),FVector(.84,4.06,.045),Steel,true),TEXT("laminate"));
     for(int I=0;I<5;++I) {
         const double Y=-96+I*80;
         B(FVector(707,Y,43),FVector(.035,.76,.77),FLinearColor(.55f,.49f,.39f));
@@ -140,7 +243,7 @@ void ANightShiftMode::BuildStoreDetails() {
     Sign(FVector(388,29,143),FRotator(0,90,0),TEXT("SWEET DEAL"),4,FColor(246,231,172));
     for(int J=0;J<3;++J) AddStock(J%2?3:2,FVector(375+J*12,12,125),0.f,FVector::ZeroVector,false);
     B(FVector(418,-73,116),FVector(.18,.23,.05),Ink);
-    for(int J=0;J<4;++J) C(FVector(414+J*3,-75+J%2*4,120),FVector(.025,.025,.009),Steel);
+    for(int J=0;J<4;++J) C(FVector(414+J*3,-75+J%2*4,118.95),FVector(.025,.025,.009),Steel);
     // Bag holder and cashier coffee; sit off the active checkout surface.
     B(FVector(458,19,59),FVector(.34,.32,.04),Steel);
     B(FVector(458,28,83),FVector(.025,.025,.49),Steel);

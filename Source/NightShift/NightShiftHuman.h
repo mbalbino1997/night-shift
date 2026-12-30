@@ -20,6 +20,7 @@ public:
         Fixation=Stare; Gape=Scream; Grin=Smile; HeadRoll=Twist;
     }
     void SetVault(float Load,float Air) { VaultLoad=Load; VaultAir=Air; }
+    void OfferMilk(FVector Base,float Reach,float Grip);
     void SetBlackTears(float Amount);
     void SetPossession(float Amount);
     FVector HeadWorld() const;
@@ -114,6 +115,8 @@ private:
     void OffsetBone(int32 Bone,FVector Delta);
     int32 Spine=INDEX_NONE, Pelvis=INDEX_NONE;
     int32 Finger[2]={INDEX_NONE,INDEX_NONE};
+    UPROPERTY() TObjectPtr<UPoseableMeshComponent> ShelfArm;
+    void AddWeddingBand(UPoseableMeshComponent* Wearer);
     UPROPERTY() TObjectPtr<UPoseableMeshComponent> Body;
     UPROPERTY() TObjectPtr<USkeletalMesh> Model;
     TArray<FTransform> Rest, Local, Component, RestComponent;

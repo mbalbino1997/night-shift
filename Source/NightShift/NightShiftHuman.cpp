@@ -181,7 +181,7 @@ bool ANightShiftHuman::Init(int32 Profile) {
     Body->SetForcedLOD(1);
     if(Body->BoneSpaceTransforms.Num()!=Rest.Num()) return false;
     Body->SetRelativeScale3D(FVector(Scale));
-    if(Profile==3) FitGlasses();
+    if(Profile==3) { FitGlasses(); AddWeddingBand(Body); }
     if(Profile==2) {
         if(!InitRawSource()) return false;
         CalibratePhoneContact();

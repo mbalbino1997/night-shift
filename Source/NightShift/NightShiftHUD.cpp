@@ -79,6 +79,7 @@ void ANightShiftHUD::DrawHUD() {
             Local(TEXT("Still on camera"),TEXT("Immobile in video"),TEXT("Inmóvil en vídeo"),TEXT("Immobile à l’écran"))
         };
         auto Option=[&](EVisit Version) {
+            if(Version==EVisit::Sister) return Local(TEXT("Shelf hand"),TEXT("La mano"),TEXT("La mano"),TEXT("La main"));
             if(Version==EVisit::Strange) return Local(TEXT("Anomaly"),TEXT("Anomalia"),TEXT("Anomalía"),TEXT("Anomalie"));
             if(Version==EVisit::Random) return Local(TEXT("Random"),TEXT("Casuale"),TEXT("Aleatorio"),TEXT("Aléatoire"));
             return Local(TEXT("Normal"),TEXT("Normale"),TEXT("Normal"),TEXT("Normal"));
@@ -106,7 +107,9 @@ void ANightShiftHUD::DrawHUD() {
             Button(Toggle[I],421,Y,209,55,Pine,LightPine);
             Box(434,Y+13,29,29,Panel);
             Print(Toggle[I].GetFName().ToString(),449,Y+16,22,Mint,24,true);
-            Print(Option(Setup.Versions[I]),477,Y+14,26,Setup.Versions[I]==EVisit::Strange?Warm:Cream,121);
+            const auto Version=Setup.Versions[I];
+            Print(I==1 && Version==EVisit::Strange?Local(TEXT("Clock"),TEXT("Orologio"),TEXT("Reloj"),TEXT("Horloge")):Option(Version),
+                477,Y+14,26,(Version==EVisit::Strange || Version==EVisit::Sister)?Warm:Cream,121);
             Print(TEXT(">"),604,Y+15,23,Mint,20);
         }
         Box(94,474,536,1,Line);
@@ -121,12 +124,14 @@ void ANightShiftHUD::DrawHUD() {
         Print(Local(TEXT("[ENTER]    Start shift"),TEXT("[INVIO]    Inizia il turno"),TEXT("[INTRO]    Iniciar turno"),TEXT("[ENTRÉE]    Commencer")),362,573,31,Pine,480,true);
         Print(Local(TEXT("Backspace opens this menu and resets the shift"),TEXT("Backspace riapre il menu e azzera il turno"),TEXT("Retroceso abre el menú y reinicia el turno"),TEXT("Retour arrière ouvre le menu et réinitialise le service")),362,635,18,Mint,534,true);
         const EVisit Selected=Setup.Versions[Setup.First];
-        const FString Summary=Selected==EVisit::Strange?
+        const FString Summary=Selected==EVisit::Sister?
+            Local(TEXT("Anomaly   /   The hand in the fridge"),TEXT("Anomalia   /   La mano nel frigo"),TEXT("Anomalía   /   La mano en la nevera"),TEXT("Anomalie   /   La main dans le frigo")):
+            Selected==EVisit::Strange?
             FString::Printf(TEXT("%s   /   %s"),Option(Selected),Anomalies[Setup.First]):FString(Option(Selected));
         Box(736,557,478,103,Glass);
         Box(736,557,6,103,Red);
         Print(FString::Printf(TEXT("00:00    /    %s"),Customers[Setup.First]),765,574,34,Cream,424);
-        Print(Summary,766,619,23,Selected==EVisit::Strange?Warm:Mint,421);
+        Print(Summary,766,619,23,(Selected==EVisit::Strange || Selected==EVisit::Sister)?Warm:Mint,421);
         return;
     }
     if(Shift->IsReading()) {
